@@ -54,7 +54,18 @@ IZIN_KIP="${TUR_IZIN:-bypassPermissions}"
 # verilirse açıkça uygulanır ve devralınan değer temizlenir. Verilmezse davranış ESKİSİ GİBİ.
 EFOR_ARG=(); ORTAM=(env)
 if [ -n "${TUR_INCELEYICI_EFFORT:-}" ]; then
-  EFOR_ARG=(--effort "$TUR_INCELEYICI_EFFORT"); ORTAM=(env -u CLAUDE_EFFORT)
+  # 19 Eyl 2026 — ÖLÇÜLDÜ (PROJED): claude CLI 2.0.24 '--effort' bayrağını bilmiyor.
+  # Bayrak körlemesine geçirilince claude boş stdout ile düşüyor, adaptör JSON
+  # ayrıştıramıyor ("ayrıştırma hatası: Expecting value: line 1 column 1"), devral
+  # inceleyiciyi koşturamıyor ve işaretçi hizasız kalıyordu: F114 paketi 0/15 kapandı,
+  # aynı hata 23:38 koşusunu da (rc=3) düşürmüştü. Üç profil etkileniyordu:
+  # PROJED · PROJEF · PROJEC. Artık yetenek yoklanır: destekleniyorsa
+  # uygulanır, desteklenmiyorsa sessizce atlanır — bayrak geri gelirse kendiliğinden işler.
+  if claude --help 2>/dev/null | grep -q -- '--effort'; then
+    EFOR_ARG=(--effort "$TUR_INCELEYICI_EFFORT"); ORTAM=(env -u CLAUDE_EFFORT)
+  else
+    echo "inceleyici: bu 'claude' sürümü --effort bilmiyor — düşünme düzeyi uygulanmadı (TUR_INCELEYICI_EFFORT=$TUR_INCELEYICI_EFFORT)" >&2
+  fi
 fi
 # bash 3.2 + set -u: boş dizi "${D[@]}" açılımı "unbound variable" verir — ${D[@]+...} kalıbı şart.
 "${ORTAM[@]}" claude -p --output-format json --model "$MODEL" --permission-mode "$IZIN_KIP" ${EFOR_ARG[@]+"${EFOR_ARG[@]}"} \
