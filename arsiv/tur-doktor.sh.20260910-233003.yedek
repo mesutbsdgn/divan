@@ -1,0 +1,498 @@
+#!/usr/bin/env bash
+# tur-doktor.sh — tur-promptu sağlık denetimi.
+#
+# Tanımlı BÜTÜN profilleri tarar; her projenin köprüsünü, dalını, işaretçisini ve
+# adaptörlerini denetler; sonra projeler ARASI çakışmaları arar (aynı dizin, iç içe
+# dizin, aynı proje adı, aynı dal). Hiçbir şeyi değiştirmez — yalnız okur ve
+# düzeltme komutunu yazar.
+#
+#   tur-doktor                bütün profiller
+#   tur-doktor PROJEA PROJEF   yalnız bunlar
+#
+# Çıkış kodu: 0 temiz (uyarı olabilir) · 1 en az bir HATA var
+set -uo pipefail
+PROFILLER="${TUR_PROFILLER:-$HOME/.agents/skills/tur/profiller}"
+VERI=$(mktemp); trap 'rm -f "$VERI"' EXIT
+
+# Profilleri alt kabukta sourceleyip değerleri TSV olarak dök ($HOME açılmış hâlde).
+for f in "$PROFILLER"/*.env; do
+  [ -e "$f" ] || continue
+  ad=$(basename "$f" .env)
+  if [ $# -gt 0 ]; then
+    istendi=0
+    for s in "$@"; do [ "$s" = "$ad" ] && istendi=1; done
+    [ "$istendi" = 1 ] || continue
+  fi
+  (
+    set -a; . "$f" >/dev/null 2>&1; set +a
+    kok="${TUR_KOK:-}"; kok="${kok/#\$HOME/$HOME}"
+    printf '%s\t' "$ad" "${TUR_PROJE:-}" "$kok" "${TUR_FAZ:-}" "${TUR_IZINLI_YOLLAR:-}" \
+      "${TUR_MOD:-kod}" "${TUR_ETKIN:-1}" "${TUR_UYGULAYICI_RUNNER:-}" \
+      "${TUR_INCELEYICI_RUNNER:-}" "${TUR_SURUCU:-}" "${TUR_YOL_HARITASI:-}" \
+      "${TUR_UYGULAYICI_MODEL:-}" "${TUR_MAX:-}" "${TUR_IZIN:-}"
+    printf '\n'
+  ) >> "$VERI"
+done
+
+[ -s "$VERI" ] || { echo "denetlenecek profil yok ($PROFILLER)" >&2; exit 1; }
+
+PROFILLER="$PROFILLER" python3 - "$VERI" <<'PY'
+import collections, hashlib, os, pathlib, re, subprocess, sys
+
+VERI = pathlib.Path(sys.argv[1])
+KOK_SKILL = pathlib.Path(os.environ.get("PROFILLER")).parent
+YH = KOK_SKILL / "scripts" / "yol-haritasi.py"
+
+ALANLAR = ("ad proje kok faz izinli mod etkin uygulayici inceleyici surucu "
+           "yolharitasi model max izin").split()
+
+def kos(*a, cwd=None):
+    try:
+        r = subprocess.run(a, cwd=cwd, capture_output=True, text=True, timeout=20)
+        return r.returncode, r.stdout.strip(), r.stderr.strip()
+    except Exception as e:
+        return 99, "", str(e)
+
+projeler = []
+for satir in VERI.read_text(encoding="utf-8").splitlines():
+    p = satir.split("\t")
+    if len(p) < len(ALANLAR):
+        continue
+    projeler.append(dict(zip(ALANLAR, p)))
+
+HATA, UYARI, KURULMAMIS = [], [], []
+
+def hata(ad, mesaj, cozum=""):
+    HATA.append((ad, mesaj, cozum))
+
+def uyari(ad, mesaj, cozum=""):
+    UYARI.append((ad, mesaj, cozum))
+
+def tur_no(ad):
+    m = re.search(r"_Tur0*(\d+)_", ad)
+    return int(m.group(1)) if m else None
+
+# Kosan donguleri bir kez topla
+_, ps, _ = kos("bash", "-lc", "pgrep -fl '^bash .*scripts/tur-dongu' || true")
+kosanlar = ps
+
+print("═" * 74)
+print(f"tur-promptu sağlık denetimi · {len(projeler)} profil")
+print("═" * 74)
+
+for pr in projeler:
+    ad, kok = pr["ad"], pr["kok"]
+    satirlar = []
+    d = pathlib.Path(kok) if kok else None
+
+    if pr["etkin"] == "0":
+        print(f"\n▸ {ad}\n    · KİLİTLİ (TUR_ETKIN=0) — denetlenmedi")
+        continue
+
+    # --- profil alanları
+    for alan, isim in (("proje", "TUR_PROJE"), ("kok", "TUR_KOK"), ("izinli", "TUR_IZINLI_YOLLAR")):
+        if not pr[alan]:
+            hata(ad, f"{isim} tanımsız", f"düzenle: {os.environ['PROFILLER']}/{ad}.env")
+
+    if not kok:
+        print(f"\n▸ {ad}\n    ✗ TUR_KOK yok")
+        continue
+
+    if not d.is_dir():
+        # Hic kurulmamis profil ARIZA degildir; yalniz o projeyi baslatmaya
+        # kalkarsan engeldir. Kullanmadigin 7 profil "hata" diye listelenirse
+        # denetim raporu gurultuye doner ve okunmaz olur.
+        KURULMAMIS.append((ad, kok))
+        print(f"\n▸ {ad}\n    · kurulmamış (worktree yok) → tur-baslat --kur {ad}")
+        continue
+
+    # --- git
+    rc, _, _ = kos("git", "rev-parse", "--is-inside-work-tree", cwd=kok)
+    if rc != 0:
+        hata(ad, f"git deposu değil: {kok}")
+        print(f"\n▸ {ad}\n    ✗ git deposu değil")
+        continue
+    _, dal, _ = kos("git", "branch", "--show-current", cwd=kok)
+    _, sha, _ = kos("git", "rev-parse", "--short", "HEAD", cwd=kok)
+    _, kirli, _ = kos("git", "status", "--porcelain", cwd=kok)
+    kirli_n = len([x for x in kirli.splitlines() if x.strip()])
+    pr["dal"] = dal
+
+    if not dal:
+        hata(ad, f"detached HEAD ({sha}) — döngü dal adı olmadan koşmaz",
+             f"git -C {kok} checkout <dal>")
+        satirlar.append(f"✗ dal: DETACHED HEAD ({sha})")
+    elif dal in ("main", "master") and pr["mod"] != "kopru":
+        hata(ad, f"'{dal}' üzerinde gözetimsiz döngü koşmaz",
+             f"ayrı dal aç: git -C {kok} checkout -b claude/{ad.lower()}-tur-dongu")
+        satirlar.append(f"✗ dal: {dal} (döngü reddeder)")
+    else:
+        satirlar.append(f"· dal: {dal or '(kopru)'} @ {sha} · {kirli_n} kirli dosya")
+
+    # --- köprü
+    prompts, reports = d / "prompts", d / "reports"
+    aktif = prompts / "ACTIVE_TURN.md"
+    if not prompts.is_dir() or not reports.is_dir():
+        hata(ad, "köprü dizinleri eksik (prompts/ reports/)",
+             f"mkdir -p {kok}/prompts {kok}/reports")
+        satirlar.append("✗ köprü: prompts/ veya reports/ yok")
+    elif not aktif.is_file() or aktif.stat().st_size == 0:
+        hata(ad, "prompts/ACTIVE_TURN.md yok ya da boş — döngü başlamaz",
+             "ilk turu Biçim 1 ile elle kur")
+        satirlar.append("✗ köprü: ACTIVE_TURN.md yok/boş")
+    else:
+        # işaretçi tazeliği
+        raporlar = [f.name for f in reports.glob(f"{pr['proje']}_*_Tur*_raporu.md")]
+        nolar = [n for n in (tur_no(x) for x in raporlar) if n]
+        son = max(nolar) if nolar else 0
+        icerik = aktif.read_text(encoding="utf-8", errors="replace")
+        # Surucunun yontemi: once isaretci mi (kucuk dosya, icinde prompt yolu),
+        # sonra bayt bayt esitlik, en son tum metinde regex. Blok A ile baslayan
+        # promptlarda tur numarasi ilk 400 baytta GECMEZ (olculdu: PROJEF).
+        pno = None
+        if len(icerik) < 2048:
+            mh = re.search(r"prompts/([A-Za-z0-9_.-]+\.md)", icerik)
+            if mh and "ACTIVE_TURN" not in mh.group(1):
+                pno = tur_no(mh.group(1))
+        if pno is None:
+            for f in prompts.glob(f"{pr['proje']}_*_Tur*.md"):
+                if f.name == "ACTIVE_TURN.md":
+                    continue
+                try:
+                    if f.read_bytes() == aktif.read_bytes():
+                        pno = tur_no(f.name)
+                        break
+                except Exception:
+                    pass
+        if pno is None:
+            m = re.search(r"Tur0*(\d+)", icerik)
+            pno = int(m.group(1)) if m else None
+        if pno is None:
+            uyari(ad, "ACTIVE_TURN.md içinde tur numarası okunamadı")
+            satirlar.append(f"⚠ işaretçi: tur numarası okunamadı · son rapor Tur{son:02d}")
+        elif pno <= son:
+            hata(ad, f"işaretçi hizasız: ACTIVE_TURN Tur{pno:02d}, son rapor Tur{son:02d} — "
+                     f"sonraki tur promptu üretilmemiş, döngü başlamaz",
+                 f"tur baslat/faz bunu KENDİ koşturur (5.7.0). Yalnız hizalayıp durmak için: "
+                 f"tur devral {ad}")
+            satirlar.append(f"✗ işaretçi: Tur{pno:02d} hizasız (son rapor Tur{son:02d})")
+        else:
+            satirlar.append(f"· işaretçi: Tur{pno:02d} taze (son rapor Tur{son:02d})")
+
+        # ikiz rapor (kanonik + konulu ad aynı tur için)
+        # Grup anahtari PROJE ONEKI + tur numarasi olmali. Yalniz numaraya bakinca
+        # ayni dizinde yasayan iki farkli projenin raporlari ikiz sanilir
+        # (olculdu: projec.v3 icinde PROJEJ_* ve PROJEC_* raporlari).
+        gruplar = collections.defaultdict(list)
+        for f in reports.glob("*_raporu.md"):
+            n = tur_no(f.name)
+            onek = f.name.split("_")[0]
+            if n and onek == pr["proje"]:
+                gruplar[(onek, n)].append(f)
+        # ONARILMIS ikizi uyari sayma. Olcut onarim betiginkiyle AYNI olmali:
+        # surucunun dosyasi (kullanim tablosunu tasiyan) hala kisa kalmissa sorun var.
+        def _tablo(f):
+            try:
+                return "Tur kullanımı (otomatik)" in f.read_text(encoding="utf-8", errors="replace")
+            except Exception:
+                return False
+        def _onarilmis(f):
+            try:
+                return "_(ikiz rapor onarımı:" in f.read_text(encoding="utf-8", errors="replace")
+            except Exception:
+                return False
+        bozuk = []
+        for (_, n), fs in gruplar.items():
+            if len(fs) < 2 or any(_onarilmis(f) for f in fs):
+                continue
+            surucun = [f for f in fs if _tablo(f)]
+            hedef = surucun[0] if len(surucun) == 1 else min(fs, key=lambda f: f.stat().st_size)
+            kaynak = max((f for f in fs if f != hedef), key=lambda f: f.stat().st_size)
+            fark = kaynak.stat().st_size - hedef.stat().st_size
+            if fark >= 200:
+                bozuk.append((n, hedef.stat().st_size, kaynak.stat().st_size, fark))
+        if bozuk:
+            n, kucuk, buyuk, _ = max(bozuk, key=lambda x: x[3])
+            uyari(ad, f"{len(bozuk)} turda onarılmamış ikiz rapor (en büyük fark Tur{n}: "
+                      f"{kucuk} B / {buyuk} B) — inceleyici kısa olanı doğrulamış olabilir",
+                  f"tur onar {ad}   (önce kuru çalışma, sonra --uygula)")
+            satirlar.append(f"⚠ onarılmamış ikiz: {len(bozuk)} tur")
+
+        # PREFIX FREEZE — Blok A turlar arasinda bayt bayt ayni kalmali (SKILL §5).
+        # Kirildigi tur cache'siz faturalanir; olculmus vaka 5 tur (7 Eyl 2026).
+        adli = sorted((f for f in prompts.glob(f"{pr['proje']}_*_Tur*.md")
+                       if f.name != "ACTIVE_TURN.md"),
+                      key=lambda f: tur_no(f.name) or 0)[-6:]
+        if len(adli) >= 2:
+            imzalar, marker_yok = [], []
+            for f in adli:
+                try:
+                    ham = f.read_text(encoding="utf-8", errors="replace")
+                except Exception:
+                    continue
+                parca = re.split(r"(?m)^=== BLOK B", ham, maxsplit=1)
+                if len(parca) == 1:
+                    marker_yok.append(f.name)
+                    continue
+                blok_a = parca[0]
+                blok_b_boyut = len(("=== BLOK B" + parca[1]).encode("utf-8"))
+                imzalar.append((tur_no(f.name) or 0,
+                                hashlib.md5(blok_a.encode("utf-8")).hexdigest()[:10],
+                                len(blok_a.encode("utf-8")), blok_b_boyut, f.name))
+            if marker_yok:
+                uyari(ad, f"{len(marker_yok)} promptta '=== BLOK B' ayracı yok "
+                          f"(ör. {marker_yok[-1][:52]}) — prefix dondurulamaz",
+                      "prompt şablonu: resources/prompt_template.md")
+                satirlar.append(f"⚠ blok ayracı yok: {len(marker_yok)} prompt")
+            if imzalar:
+                # Olculen sey imza SAYISI degil, DEGISIM SAYISI (gecis noktasi).
+                # SKILL §5 bilincli "Blok A surum yukseltmesi"ne izin verir: gerekcesi
+                # rapora yazilir, sonraki turlar yeni metni bayt bayt kullanir. Tek
+                # gecis bunun imzasidir; iki ve ustu kayma demektir. Eski olcut (imza
+                # sayisi > 1) mesru bir yukseltmeyi 6 tur boyunca kapi gibi tutuyordu.
+                gecisler = [(a, b) for a, b in zip(imzalar, imzalar[1:]) if a[1] != b[1]]
+                if len(gecisler) >= 2:
+                    ilk, son = imzalar[0], imzalar[-1]
+                    hata(ad, f"BLOK A KAYIYOR: son {len(imzalar)} turda {len(gecisler)} kez "
+                             f"değişti (Tur{ilk[0]}={ilk[1]} → Tur{son[0]}={son[1]}) — "
+                             f"önbellek her değişimde kırıldı",
+                         "Blok A'yı sabitle: awk '/^=== BLOK B/{exit} {print}' "
+                         "prompts/ACTIVE_TURN.md | md5   — bu md5 her turda aynı olmalı")
+                    satirlar.append(f"✗ Blok A: {len(gecisler)} kez değişti (donmamış)")
+                elif len(gecisler) == 1:
+                    onc, sonr = gecisler[0]
+                    uyari(ad, f"Blok A sürüm yükseltmesi: Tur{onc[0]}={onc[1]} → "
+                              f"Tur{sonr[0]}={sonr[1]} — o tur önbelleksiz faturalandı",
+                          "Bilinçliyse gerekçeyi rapora yaz; bundan sonraki turlar yeni "
+                          "metni bayt bayt aynen kullanmalı. Değilse eski metne dön.")
+                    satirlar.append(f"⚠ Blok A: Tur{sonr[0]}'da yükseldi ({sonr[1]} · {sonr[2]} B)")
+                else:
+                    satirlar.append(f"· Blok A: donmuş ({imzalar[-1][1]} · {imzalar[-1][2]} B)")
+                # Boyut kapisi: Blok B <= 6 KB, toplam <= 9 KB (SKILL §3)
+                sonu = imzalar[-1]
+                if sonu[3] > 6144 or (sonu[2] + sonu[3]) > 9216:
+                    uyari(ad, f"prompt büyük: Blok B {sonu[3]} B (tavan 6144), "
+                              f"toplam {sonu[2] + sonu[3]} B (tavan 9216)",
+                          "Blok B'de tekrar var: dosya listesi, sayaçlar ve kabul "
+                          "kriterleri tek bölümde durmalı (SKILL §5)")
+                    satirlar.append(f"⚠ prompt boyutu: Blok B {sonu[3]} B")
+
+    # --- DUR dosyası
+    dur = d / ".tur-DUR"
+    if dur.is_file():
+        if kok in kosanlar:
+            satirlar.append("· DUR dosyası var, döngü koşuyor — duracak")
+        else:
+            uyari(ad, "artık .tur-DUR dosyası duruyor (döngüyü ENGELLEMEZ, sürücü başta siler)",
+                  f"rm {dur}")
+            satirlar.append("⚠ artık .tur-DUR (zararsız)")
+
+    # --- adaptörler
+    for alan, isim in (("uygulayici", "uygulayıcı"), ("inceleyici", "inceleyici")):
+        yol = pr[alan]
+        if not yol:
+            continue
+        y = pathlib.Path(os.path.expandvars(yol.replace("$HOME", os.path.expanduser("~"))))
+        if not y.is_file():
+            hata(ad, f"{isim} adaptörü yok: {yol}")
+            satirlar.append(f"✗ {isim} adaptörü yok")
+        elif not os.access(y, os.X_OK):
+            hata(ad, f"{isim} adaptörü çalıştırılabilir değil: {yol}", f"chmod +x {y}")
+            satirlar.append(f"✗ {isim} adaptörü chmod gerekiyor")
+
+    # OpenCode adaptorleri sagalayici anahtarini ORTAMDAN alir ({env:VAR}).
+    # Anahtar ~/.config/dashscope.env gibi bir dosyadan .zshrc ile geliyorsa
+    # ETKILESIMSIZ kabukta (nohup, cron, LaunchAgent) TANIMSIZ olur ve her tur
+    # rc=5 ile duser. Dongu baslatilacak ortamda anahtarin cozuldugunu dogrula.
+    if any("opencode" in pathlib.Path(pr[k] or "").name for k in ("uygulayici", "inceleyici")):
+        cfg = pathlib.Path.home()/".config/opencode/opencode.json"
+        if cfg.is_file():
+            gerekli = set(re.findall(r"\{env:([A-Z0-9_]+)\}", cfg.read_text(encoding="utf-8")))
+            eksik = sorted(v for v in gerekli if not os.environ.get(v))
+            if eksik:
+                uyari(ad, f"OpenCode adaptörü seçili ama ortamda tanımsız anahtar: "
+                          f"{', '.join(eksik)} — bu kabuktan başlatılan koşu rc=5 ile düşer",
+                      "başlatmadan önce yükle (ör. `. ~/.config/dashscope.env`) ya da "
+                      "arka plan koşusu için profile export ekle")
+                satirlar.append(f"⚠ anahtar yok: {', '.join(eksik)}")
+
+    inc_ad = pathlib.Path(pr["inceleyici"]).name or "openclaw.sh (varsayılan)"
+    if "openclaw" in inc_ad:
+        uyari(ad, "inceleyici openclaw.sh — DOSYA YAZAMAZ: sonraki promptu üretemez, "
+                  "faz mührü atamaz", "profilde claude-inceleyici.sh kullan")
+        satirlar.append(f"⚠ inceleyici: {inc_ad} (dosya yazamaz)")
+    else:
+        satirlar.append(f"· inceleyici: {inc_ad}")
+
+    # Gozetimsiz kosuda hicbir izin "sor"da kalamaz (SKILL §6.D D3).
+    if not pr["izin"] and "bekle" not in pathlib.Path(pr["uygulayici"] or "").name:
+        uyari(ad, "TUR_IZIN tanımsız — adaptörün varsayılanı geçerli olur; "
+                  "gözetimsiz koşuda onay bekleyen bir araç döngüyü askıya alır",
+              f'profile ekle: TUR_IZIN="bypassPermissions"')
+        satirlar.append("⚠ TUR_IZIN tanımsız")
+
+    if pr["surucu"]:
+        s = pathlib.Path(pr["surucu"].replace("$HOME", os.path.expanduser("~")))
+        if not s.is_file():
+            hata(ad, f"TUR_SURUCU yolu yok: {pr['surucu']}", "tam yol yaz, dosya adı yetmez")
+            satirlar.append("✗ TUR_SURUCU yolu yok")
+
+    # --- izinli yollar gerçekten var mı
+    yok = [y for y in pr["izinli"].split() if not (d / y).exists()]
+    if yok and pr["mod"] != "kopru":
+        uyari(ad, f"TUR_IZINLI_YOLLAR içinde olmayan yol: {' '.join(yok)}")
+        satirlar.append(f"⚠ izinli yollar: {' '.join(yok)} yok")
+
+    # --- proje kartı: "bu proje nasıl surdurulur" projenin ICINDE yazili mi?
+    kart = d / "TUR_KARTI.md"
+    if not kart.is_file():
+        uyari(ad, "TUR_KARTI.md yok — yeni bir sohbet açan ajan yol haritasını, "
+                  "güncelleme usulünü ve komutları göremez",
+              f"tur kart {ad} --uygula")
+        satirlar.append("⚠ proje kartı yok")
+    else:
+        icerik = kart.read_text(encoding="utf-8", errors="replace")
+        yh_ad = pathlib.Path(pr["yolharitasi"]).name if pr["yolharitasi"] else "YOL_HARITASI.md"
+        if (d / yh_ad).is_file() or pathlib.Path(pr["yolharitasi"] or "").is_file():
+            if "Yol haritası:** yok" in icerik:
+                uyari(ad, "TUR_KARTI.md bayat — yol haritası var ama kart 'yok' diyor",
+                      f"tur kart {ad} --uygula")
+                satirlar.append("⚠ proje kartı bayat")
+            else:
+                satirlar.append("· proje kartı: güncel")
+        else:
+            satirlar.append("· proje kartı: var")
+
+    # --- yol haritası
+    yh_yol = pathlib.Path(pr["yolharitasi"] or (d / "YOL_HARITASI.md"))
+    if yh_yol.is_file():
+        rc, out, err = kos(str(YH), "--dosya", str(yh_yol), "dogrula")
+        if rc == 0:
+            satirlar.append(f"· yol haritası: {out.split(':')[-1].strip()}")
+        else:
+            hata(ad, f"yol haritası biçimi bozuk: {yh_yol.name}",
+                 f"{YH} --dosya {yh_yol} dogrula")
+            satirlar.append("✗ yol haritası bozuk")
+    else:
+        # Depoda duran ama profile bagli olmayan yol haritasini yakala
+        bulunan = []
+        for aday in (d / "YOL_HARITASI.md", d / "docs" / "YOL_HARITASI.md"):
+            if aday.is_file():
+                bulunan.append(aday)
+        if not bulunan:
+            kokler = []
+            rc, out, _ = kos("git", "rev-parse", "--show-toplevel", cwd=kok)
+            if rc == 0 and out:
+                kokler.append(pathlib.Path(out))
+            # worktree ise ana deponun koku --git-common-dir'in bir ustudur
+            rc, out, _ = kos("git", "rev-parse", "--path-format=absolute",
+                             "--git-common-dir", cwd=kok)
+            if rc == 0 and out:
+                kokler.append(pathlib.Path(out).parent)
+            for k in kokler:
+                for aday in (k / "YOL_HARITASI.md", k / "docs" / "YOL_HARITASI.md"):
+                    if aday.is_file() and aday not in bulunan:
+                        bulunan.append(aday)
+        if bulunan:
+            uyari(ad, f"yol haritası diskte var ama profil göstermiyor: {bulunan[0]}",
+                  f'profile ekle: TUR_YOL_HARITASI="{bulunan[0]}"')
+            satirlar.append(f"⚠ yol haritası bağlı değil ({bulunan[0].name})")
+        else:
+            satirlar.append("· yol haritası: yok (isteğe bağlı)")
+
+    print(f"\n▸ {ad}   [{pr['proje']} / {pr['faz']}]")
+    print(f"    {kok.replace(os.path.expanduser('~'), '~')}")
+    for s in satirlar:
+        print(f"    {s}")
+
+# ── PROJELER ARASI ÇAKIŞMA ────────────────────────────────────────────────
+print("\n" + "═" * 74)
+print("çakışma denetimi")
+print("═" * 74)
+
+canli = [p for p in projeler if p["etkin"] != "0" and p["kok"] and pathlib.Path(p["kok"]).is_dir()]
+carpisma = 0
+
+ayni = collections.defaultdict(list)
+for p in canli:
+    ayni[os.path.realpath(p["kok"])].append(p["ad"])
+for yol, adlar in ayni.items():
+    if len(adlar) > 1:
+        carpisma += 1
+        hata(" & ".join(adlar), f"AYNI DİZİNİ paylaşıyorlar: {yol}",
+             "her profil kendi worktree'sinde koşmalı — biri için ayrı worktree aç")
+        print(f"  ✗ aynı dizin: {', '.join(adlar)}")
+
+for a in canli:
+    for b in canli:
+        if a is b:
+            continue
+        ya, yb = os.path.realpath(a["kok"]), os.path.realpath(b["kok"])
+        if ya != yb and yb.startswith(ya + os.sep):
+            carpisma += 1
+            uyari(f"{a['ad']} ⊃ {b['ad']}",
+                  f"{b['ad']} dizini {a['ad']} dizininin İÇİNDE: {yb}",
+                  f"{a['ad']} koşarken {b['ad']}'in dosyalarını görebilir; "
+                  f"TUR_IZINLI_YOLLAR'ın dışarı taşmadığından emin ol")
+            print(f"  ⚠ iç içe: {b['ad']} ⊂ {a['ad']}")
+
+ad_esle = collections.defaultdict(list)
+for p in canli:
+    ad_esle[p["proje"]].append(p["ad"])
+for proje, adlar in ad_esle.items():
+    if len(adlar) > 1:
+        carpisma += 1
+        uyari(" & ".join(adlar), f"AYNI TUR_PROJE adı: '{proje}' — rapor/prompt dosya adları "
+                                 f"birbirinin aynısı olur",
+              "dizinler ayrıysa dosyalar çakışmaz ama karışıklık kaçınılmaz; ad ver")
+        print(f"  ⚠ aynı proje adı '{proje}': {', '.join(adlar)}")
+
+dal_esle = collections.defaultdict(list)
+for p in canli:
+    if p.get("dal"):
+        dal_esle[p["dal"]].append(p["ad"])
+for dal, adlar in dal_esle.items():
+    if len(adlar) > 1:
+        carpisma += 1
+        hata(" & ".join(adlar), f"AYNI DAL: '{dal}' — iki döngü aynı dala commit atar",
+             "her profil kendi dalında koşmalı")
+        print(f"  ✗ aynı dal '{dal}': {', '.join(adlar)}")
+
+if carpisma == 0:
+    print("  ✓ çakışma yok")
+
+# ── ÖZET ──────────────────────────────────────────────────────────────────
+print("\n" + "═" * 74)
+if kosanlar:
+    print("ŞU AN KOŞAN DÖNGÜ VAR:")
+    for s in kosanlar.splitlines():
+        print(f"  {s[:110]}")
+    print()
+
+if KURULMAMIS:
+    print(f"KURULMAMIŞ ({len(KURULMAMIS)}) — profil var, worktree yok. "
+          f"Kullanmayacaksan sorun değil:")
+    for ad, kok in KURULMAMIS:
+        print(f"  · {ad}   → tur-baslat --kur {ad}")
+    print()
+
+if HATA:
+    print(f"HATA ({len(HATA)}) — bunlar düzeltilmeden döngü koşmaz ya da yanlış koşar:")
+    for ad, m, c in HATA:
+        print(f"  ✗ {ad}: {m}")
+        if c:
+            print(f"      → {c}")
+if UYARI:
+    print(f"\nUYARI ({len(UYARI)}) — koşar ama bilmen gerekiyor:")
+    for ad, m, c in UYARI:
+        print(f"  ⚠ {ad}: {m}")
+        if c:
+            print(f"      → {c}")
+if not HATA and not UYARI and not KURULMAMIS:
+    print("✓ hepsi temiz")
+
+print("═" * 74)
+# Tek proje sorulduysa kurulmamis olmasi da engeldir; toplu taramada degildir.
+tekil_kurulmamis = bool(KURULMAMIS) and len(projeler) == 1
+sys.exit(1 if (HATA or tekil_kurulmamis) else 0)
+PY

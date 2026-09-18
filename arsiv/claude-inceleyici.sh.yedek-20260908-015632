@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# İnceleyici adaptörü — Claude Code ile (OpenClaw'a alternatif).
+# Rapor doğrular, CURRENT_STATE + ACIK_SORUNLAR günceller, sonraki promptu YAZAR.
+# Dosya yazması gerektiği için Write/Edit yetkisi var; kod dizinlerine dokunmaz.
+set -uo pipefail
+GIRDI="$1"; CIKTI="$2"
+MODEL="${TUR_INCELEYICI_MODEL_CLAUDE:-sonnet}"
+HEDEF="${TUR_SSH_HEDEF:-}"
+TMP=$(mktemp)
+
+EK="Sen İNCELEYİCİSİN, kod yazmazsın. Yalnız köprü dosyalarını güncellersin:
+prompts/, reports/, CURRENT_STATE.md, ACIK_SORUNLAR.md, ARCHIVE_LOG.md.
+Ürün kaynak kodunu DEĞİŞTİRME. Commit atma. Deploy etme."
+[ -n "$HEDEF" ] && EK="$EK
+Doğrulama için uzak sunucuya 'ssh $HEDEF' ile salt-okunur komut gönderebilirsin."
+
+ARACLAR=(Read Grep Glob Write Edit)
+[ -n "$HEDEF" ] && ARACLAR+=("Bash(ssh $HEDEF:*)")
+ARACLAR+=("Bash(git log:*)" "Bash(git show:*)" "Bash(git diff:*)" "Bash(git status:*)")
+
+claude -p --output-format json --model "$MODEL" --permission-mode acceptEdits \
+  --append-system-prompt "$EK" --allowed-tools "${ARACLAR[@]}" \
+  < "$GIRDI" > "$TMP" 2>"$TMP.err"
+
+python3 - "$TMP" "$CIKTI" <<'PY'
+import json,sys,pathlib
+try: d=json.load(open(sys.argv[1]))
+except Exception as e: print(f"ayrıştırma hatası: {e}",file=sys.stderr); sys.exit(3)
+if d.get("is_error"):
+    s=json.dumps(d)[:400].lower()
+    sys.exit(2 if any(w in s for w in ("quota","rate limit","usage limit")) else 3)
+t=d.get("result") or ""
+if not t.strip(): sys.exit(3)
+pathlib.Path(sys.argv[2]).write_text(t, encoding="utf-8")
+u=d.get("usage",{}) or {}
+sayac=u.get("input_tokens",0)+u.get("cache_creation_input_tokens",0)+u.get("output_tokens",0)
+c=d.get("total_cost_usd",0) or 0
+pathlib.Path(".tur-kullanim-inceleyici").write_text(f"{sayac} 0 {c}\n", encoding="utf-8")
+print(f"inceleyici: sayaç {sayac:,} · ${c:.4f} · {d.get('num_turns',0)} iç tur", file=sys.stderr)
+PY
+rc=$?; rm -f "$TMP" "$TMP.err"; exit $rc

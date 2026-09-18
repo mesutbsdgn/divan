@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# CLI'si olmayan uygulamalar için: istek dosyaya yazılır, cevap dosyası beklenir.
+# Sen ChatGPT / Antigravity / hangi uygulamaysa orada işi yapar, çıktıyı $2'ye kaydedersin.
+set -uo pipefail
+GIRDI="$1"; CIKTI="$2"
+BEKLE_DK="${TUR_BEKLE_DK:-45}"
+ETIKET="${TUR_BEKLE_ETIKET:-uygulama}"
+rm -f "$CIKTI"
+printf '\n╔══ ELLE TUR ══╗\n  Uygulama : %s\n  Oku      : %s\n  Yaz      : %s\n  Süre     : %s dk\n╚══════════════╝\n' \
+  "$ETIKET" "$GIRDI" "$CIKTI" "$BEKLE_DK" >&2
+command -v osascript >/dev/null && osascript -e "display notification \"$ETIKET turu bekleniyor\" with title \"tur-promptu\"" 2>/dev/null || true
+son=$(( $(date +%s) + BEKLE_DK*60 ))
+while [ "$(date +%s)" -lt "$son" ]; do
+  [ -f "$TUR_KOK/.tur-DUR" ] && { echo "DUR görüldü" >&2; exit 4; }
+  [ -s "$CIKTI" ] && { sleep 2; echo "cevap alındı: $CIKTI" >&2; exit 0; }
+  sleep 10
+done
+echo "bekleme süresi doldu ($BEKLE_DK dk)" >&2; exit 5

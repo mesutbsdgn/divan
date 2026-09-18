@@ -1,0 +1,10 @@
+- **DİKKAT, KOD BU MAC'TE DEĞİL.** Kod sunucuda: `ssh ssh-host-ornek`, dizin
+  `/opt/projef`. Bütün kod değişikliklerini ve testleri sunucuda yap.
+  Mac'teki kopyaya kod yazma; Mac'te yalnız `prompts`, `reports`, `docs`.
+- Test koşucusu `backend` klasörünü kendi çalışma dizini yapar. Yolu `tests/...`
+  diye ver; `backend/tests/...` yazarsan "dosya bulunamadı" alırsın. Örnek:
+  `ssh ssh-host-ornek 'cd /opt/projef && bash tools/test_kos.sh tests/test_x.py'`
+- **Defterde 27 kabul satırı yanlış yol yazıyor** (`backend/tests/...`). Bilinen
+  arıza, düzeltmesi kullanıcının kararı. Defteri düzeltmeye kalkma; kapıyı doğru
+  yolla koştur ve rapora hangi yolu kullandığını yaz.
+- Prod konteynerinde `pytest` koşulmaz.

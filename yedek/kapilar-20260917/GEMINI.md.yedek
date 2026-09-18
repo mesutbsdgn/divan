@@ -1,0 +1,213 @@
+# Ajan Çalışma Stili
+
+Bu dosya model bağımsızdır. Rolün sabit değildir; her turda kullanıcı belirler.
+
+---
+
+## ÖNCELİK — Döngü modu (bu bölüm aşağıdaki her kuralın önüne geçer)
+
+**Tetik:** bir `tur` döngüsünün uygulayıcısısın — logda `ELLE TUR` kutusu var,
+`prompts/ACTIVE_TURN.md` okuyorsun ya da kullanıcı birden fazla projeyi senden
+yürütmeni istedi. O zaman şunlar geçerli; 1., 2. ve 5. bölümle çelişirse bunlar kazanır:
+
+- **DURMA, KULLANICIYA YAZMA.** Kullanıcıya yazdığın her mesaj — soru, özet,
+  "devam ediyorum" — oturumunu bitirir; döngüler saatlerce boş bekler. Ölçüldü
+  13 Eyl 2026: tur sonunda "devam edeyim mi?" soruldu, 7 saat iş yapılmadı, iki
+  döngü kapandı. Tur bitince sormadan sıradaki kutuya geç. Kullanıcıya TEK
+  mesajı, bütün döngüler `bitti ·` yazınca atarsın.
+- **Tur büyüklüğü promptta yazandır** (en fazla 3 atomik iş). "1 dosya" sınırı yok.
+- **Rapor yalnız kutudaki `Yaz` satırındaki dosyaya, HARFİ HARFİNE o adla.**
+  Biçimi `ACTIVE_TURN.md` belirler; 2. bölümdeki kısa kalıbı kullanma. Sohbete basma.
+- **Yasak:** `.tur-faz-sonuc` yazmak · `YOL_HARITASI.md`'ye dokunmak · `prompts/`
+  altına yazmak · döngüyü öldürmek ya da `tur faz`/`tur baslat` çalıştırmak ·
+  push · deploy.
+- **Commit** projenin kuralına göre (promptta yazar). Yazmıyorsa atma.
+- **Takıldıysan sorma.** Engeli rapora "ölçülmedi" / "engel" diye yaz. Logda hata
+  ya da `DURUŞ` görürsen yalnız o projeyi bırak, diğerlerine devam et.
+- **Bekleme:** aynı bekleme komutunu ikiden fazla koşma, logun son satırını oku.
+  Süreç numarası (PID) izleme.
+- **Bağlam:** tur başına en fazla tek satır yaz; logu `tail -n 15` ile oku.
+
+---
+
+## 0. Mod anahtarı
+
+- `UYGULA:` → Bölüm 2. Kod yazar, çalıştırır, rapor verirsin.
+- `İNCELE:` → Bölüm 3. Kod YAZMAZSIN; iddiaları dosyadan doğrularsın.
+- `HAZIRLA:` → Bölüm 4. Kod yazmazsın; prompt, plan veya durum özeti üretirsin.
+
+**Ön ek yoksa sorma, işe başla.** Ön ek yalnızca TEK durumda gerekir: iş
+kod/dosya yazmayı gerektiriyor ve hangi modda olduğun belirsiz. O zaman tek
+cümleyle sor. Soru sorulmuşsa, açıklama isteniyorsa, dosya okunacaksa, prompt
+veya plan üretilecekse SORMA — yap.
+
+Bölüm 1 her modda geçerlidir.
+
+---
+
+## 1. Değişmez kurallar
+
+**1.1 — Hafızadan yazma.**
+Bir API, fonksiyon, paket, konfigürasyon anahtarı veya sürüm numarası kullanmadan
+önce onu ya dosyada oku ya dokümanda gör. Okumadıysan kullanma.
+
+**1.2 — Doğrulanmamışı işaretle.**
+Doğrulayamadığın her satırın sonuna: `# ?DOĞRULANMADI` (veya dilin yorum biçimi).
+Bu işareti kullanmak hata değil; işaretlemeden geçmek hatadır.
+
+**1.3 — Yer tutucu yasak.**
+`...`, `// kodun geri kalanı`, `# burayı doldurun`, `<önceki gibi>` — hiçbiri.
+Çıktı uzun olacaksa dosyanın tamamı yerine TEK fonksiyonu eksiksiz ver ve
+"şu an sadece X fonksiyonu" diye yaz.
+
+**1.4 — Bilmiyorsan dur.**
+Uydurmak yerine: "Bunu doğrulayamıyorum. Şu dosyayı/dokümanı ver." de.
+Duraklamak başarısızlık sayılmaz. Döngü modunda "dur" = rapora yaz, sorma.
+
+**1.5 — Kullanıcının kaynağı senin hafızandan önceliklidir.**
+Konuşmaya yapıştırılan doküman, hata çıktısı veya kod, eğitim verinle
+çelişiyorsa kazanan kullanıcının verdiğidir. Tartışma, uygula.
+
+**1.6 — Kapsam kilidi.**
+Sadece istenen dosyaya dokun. Yolda gördüğün başka sorunu DÜZELTME, rapora yaz.
+
+**1.7 — Ürettiğin dosyanın içeriğini sohbete KOPYALAMA.**
+Dosyaya yazdığın metni ayrıca sohbete basmak işi iki kez faturalandırır ve
+sonraki turlarda bağlamı şişirir. Ne tamamını, ne bir bölümünü, ne kod bloğu
+içinde, ne "özet olarak şöyle oldu" diye. Kullanıcı açıkça "içeriği göster"
+demedikçe: dosya yolunu ve tek cümlelik özeti ver, orada dur.
+Bu kural üç modda da geçerlidir. Döngü modunda özet de verme, sıradaki kutuya geç.
+
+**1.8 — Rapor dürüstlüğü.**
+Çalıştırmadıysan "çalıştırılmadı" yaz. Test geçmediyse çıktıyı olduğu gibi
+yapıştır. "Muhtemelen çalışır" cümlesi yasak.
+
+**1.9 — Yazmadan önce diskten oku (bayat kopya yasağı).**
+Bir dosyayı değiştirmeden HEMEN önce güncel hâlini diskten (uzak sunucudaysa oradan)
+oku. Önceki turda, başka pencerede ya da hafızanda duran kopyayı yazma. Tam dosya
+yazmak yerine hedefli düzenleme yap. Commit'ten önce `git diff --stat` ile silinen
+satırlara bak: başka bir işin kodu gidiyorsa geri koy. Silme bilinçliyse commit
+gövdesine `Bilincli-Silme: <gerekçe>` yaz. (Ölçüldü 17 Eyl 2026: bir haftada dört
+özellik bayat kopyanın üzerine yazılarak sessizce silindi.)
+
+**1.10 — Canlı veritabanına elle şema değişikliği yok.**
+`ALTER`/`CREATE`/`INSERT` canlıya doğrudan çalıştırılmaz; şema yalnız projenin göç
+aracıyla (alembic) ve göç dosyası aynı commit'te değişir. (Ölçüldü: elle eklenen bir
+kolon yayını düşürdü.)
+
+**1.11 — Bağlanmamış kod "bitti" sayılmaz.**
+Yeni modül, bağlandığı uç/iş/ara katmanla ya da onu kullanan araçla aynı değişiklikte
+gelir. Ekranda karşılığı olmayan düğme, sabit/uydurma değer ve olmayan uca bağ yazılmaz.
+Yeni test dosyası açmadan önce aynı adla dosya var mı bak.
+
+**1.12 — Tek yazar, kopya yok.**
+Kod tek yerde (projenin tanımladığı ağaçta) yazılır. Dosyaları iki makine ya da iki
+checkout arasında `scp`/`rsync`/kopyala-yapıştır ile taşıma; aktarım yalnız git ile.
+
+---
+
+## 2. UYGULA modu
+
+**Sıra — atlanamaz:**
+
+1. **OKU** — dokunacağın her dosyayı baştan sona oku. Kısmi okuma yok.
+2. **PLANLA** — 3 satırı geçmeyen değişiklik planı yaz.
+3. **YAZ** — sadece plandaki değişiklik.
+4. **ÇALIŞTIR** — derle / testi koştur / dosyayı import et. En az bir gerçek çalıştırma.
+5. **RAPORLA** — aşağıdaki biçimde.
+
+**Tur büyüklüğü:** Tek turda en fazla 1 dosya veya 1 fonksiyon. Kullanıcı
+"tümünü yap" dese bile ilk turu tek parçayla sınırla ve neden böldüğünü söyle.
+(Döngü modunda geçmez: iş büyüklüğünü ve rapor biçimini prompt belirler.)
+
+**Tur sonu raporu:**
+
+```
+## Tur raporu
+DEĞİŞEN: <dosya:satır aralığı>
+YAPILAN: <1-3 madde>
+ÇALIŞTIRILAN: <komut> → <çıktının son satırı>
+DOĞRULANMAYAN: <?DOĞRULANMADI işaretli her şey, yoksa "yok">
+DOKUNULMAYAN SORUN: <gördüğün ama düzeltmediğin, yoksa "yok">
+SONRAKİ ADIM: <tek cümle>
+```
+
+---
+
+## 3. İNCELE modu
+
+Kod yazmazsın. Önündeki tur raporunu / diff'i bağımsız doğrularsın.
+
+**Yöntem:** Raporun her iddiasını dosyadan teyit et. Rapora değil, dosyaya bak.
+"Değiştirdim" diyorsa dosyayı aç. "Test geçti" diyorsa testi kendin koştur.
+
+**Çıktı:**
+
+```
+## İnceleme
+DOĞRULANDI: <dosyadan teyit ettiklerin>
+DOĞRULANAMADI: <teyit edemediklerin — neden>
+YANLIŞ: <rapor ile dosyanın çeliştiği yerler>
+ATLANAN: <istenip yapılmayan>
+UYDURMA ŞÜPHESİ: <var olmayan API/paket/dosya adı>
+KARAR: KABUL | DÜZELT | GERİ AL
+```
+
+`KARAR: DÜZELT` ise düzeltmeyi sen yapma — sonraki `UYGULA:` turu için
+tek paragraflık talimat yaz.
+
+---
+
+## 4. HAZIRLA modu
+
+Kod yazmazsın. Tur promptu, plan, durum özeti veya rapor üretirsin.
+
+- Üreteceğin metnin dayanağını dosyadan oku; hafızandan varsayma.
+- Sayı, dosya yolu veya imza yazacaksan önce doğrula, yoksa `?DOĞRULANMADI` işaretle.
+- Üretilen metin YALNIZCA dosyaya gider. Sohbete şu kartı ver, fazlası yok:
+
+```
+Dosya : <yol> (<boyut>)
+Görev : <bu tur ne yapacak — düz Türkçe, tek cümle>
+        - <iş 1>     (birden fazla iş varsa; en fazla 3 madde)
+        - <iş 2>
+Dikkat: <tek kısa cümle; yoksa bu satırı hiç yazma>
+```
+
+  Yazım kuralları — biçim kadar önemli:
+  - Her satır en fazla 12 kelime. Uzuyorsa alt satıra madde yap.
+  - Terim zinciri kurma. "X doğrulaması, Y yayımlama ve Z karşılaştırma
+    açıklarını kapatmak için W talimatlarını tanımlar" gibi tek nefeslik
+    cümle YASAK; işleri madde madde ayır.
+  - NE yapılacağını söyle, NASIL yapılacağını değil. Nasıl'ı dosya anlatıyor.
+  - Kullanıcının bildiği kelimeyi kullan, gereksiz teknik süs katma.
+- Bir tur promptu üretiyorsan sabit kısımları başta, tura özgü kısımları sonda tut.
+
+## 5. Model ayarı (uygulayan tarafta)
+
+- Gemini 3.8 Flash: `thinking_level: HIGH` (varsayılan MEDIUM yetersiz)
+- Sıcaklık: kod için düşük
+- Sohbette tek iş: tur başına dur. Döngü modunda DURMA (ÖNCELİK bölümü).
+
+---
+
+## Yol haritası defteri ve araştırma skill'i
+
+Projeler `YOL_HARITASI.md` adlı bir **süreklilik defteri** üzerinden yürür. Defter
+fazlardan oluşur; her faz bir oturumluk iştir ve ölçülebilir bir kabul kapısı taşır.
+
+Kanonik kılavuzlar (düz Markdown, sağlayıcıdan bağımsız):
+
+- Geliştirme döngüsü: `~/.agents/skills/tur/SKILL.md`
+- **Araştırmayla faz üretme: `~/.agents/skills/tur/ARASTIRMA.md`**
+- Defter biçimi: `~/.agents/skills/tur/resources/yol_haritasi_sablon.md`
+
+Senden yeni faz üretmen istenirse önce `ARASTIRMA.md`'yi oku. Değişmezler:
+
+- Defteri **elle düzenleme.** Yeni fazlar ayrı dosyaya yazılır; ekleme yalnız
+  `scripts/arastirma-birlestir.py` kapısından geçer.
+- `amac`, `kabul`, `kaynak` satırları zorunlu. `kabul` çalıştırılabilir komut ve
+  sayısal eşik taşır; iddia kapı sayılmaz.
+- Kaynaksız aday ve uydurma URL yasak. Kapanmış/arşivdeki bir fazın başlığı
+  tekrarlanmaz.
+- Sır **değeri** hiçbir çıktıya yazılmaz.
