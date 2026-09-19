@@ -4,9 +4,17 @@
 set -uo pipefail
 GIRDI="$1"; CIKTI="$2"
 MODEL="${TUR_UYGULAYICI_MODEL:-sonnet}"
+# 19 Eyl 2026 — isteğe bağlı: TUR_CLAUDE_BIN (PATH Homebrew'un eski girişsiz claude 2.0.24'ünü bulabiliyor)
+# ve TUR_UYGULAYICI_EFFORT (verilmezse başlatan oturumun CLAUDE_EFFORT=xhigh'ı DEVRALINIR — Opus'ta çok pahalı).
+# İkisi de verilmezse davranış ESKİSİ GİBİ.
+CLAUDE_BIN="${TUR_CLAUDE_BIN:-claude}"
+EFOR_ARG=(); ORTAM=(env)
+if [ -n "${TUR_UYGULAYICI_EFFORT:-}" ] && "$CLAUDE_BIN" --help 2>/dev/null | grep -q -- '--effort'; then
+  EFOR_ARG=(--effort "$TUR_UYGULAYICI_EFFORT"); ORTAM=(env -u CLAUDE_EFFORT)
+fi
 IZIN="${TUR_IZIN:-acceptEdits}"
 TMP=$(mktemp); BASLANGIC=$(date +%s)
-claude -p --output-format json --model "$MODEL" --permission-mode "$IZIN" < "$GIRDI" > "$TMP" 2>"$TMP.err"
+"${ORTAM[@]}" "$CLAUDE_BIN" -p --output-format json --model "$MODEL" --permission-mode "$IZIN" ${EFOR_ARG[@]+"${EFOR_ARG[@]}"} < "$GIRDI" > "$TMP" 2>"$TMP.err"
 BASLANGIC="$BASLANGIC" python3 - "$TMP" "$CIKTI" <<'PY'
 import json,sys,pathlib
 try: d=json.load(open(sys.argv[1]))
