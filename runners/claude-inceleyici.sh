@@ -5,6 +5,10 @@
 set -uo pipefail
 GIRDI="$1"; CIKTI="$2"
 MODEL="${TUR_INCELEYICI_MODEL_CLAUDE:-sonnet}"
+# 19 Eyl 2026 — TUR_CLAUDE_BIN (isteğe bağlı): çağrılacak claude ikilisi. Döngü bir oturumdan
+# başlatılınca PATH Homebrew'un eski claude 2.0.24'ünü buluyordu: "hesabın Claude Code erişimi
+# yok — /login" ve --effort bilinmiyor (ölçüldü, PROJEC/PROJED). Verilmezse ESKİSİ GİBİ `claude`.
+CLAUDE_BIN="${TUR_CLAUDE_BIN:-claude}"
 HEDEF="${TUR_SSH_HEDEF:-}"
 TMP=$(mktemp)
 
@@ -61,14 +65,14 @@ if [ -n "${TUR_INCELEYICI_EFFORT:-}" ]; then
   # aynı hata 23:38 koşusunu da (rc=3) düşürmüştü. Üç profil etkileniyordu:
   # PROJED · PROJEF · PROJEC. Artık yetenek yoklanır: destekleniyorsa
   # uygulanır, desteklenmiyorsa sessizce atlanır — bayrak geri gelirse kendiliğinden işler.
-  if claude --help 2>/dev/null | grep -q -- '--effort'; then
+  if "$CLAUDE_BIN" --help 2>/dev/null | grep -q -- '--effort'; then
     EFOR_ARG=(--effort "$TUR_INCELEYICI_EFFORT"); ORTAM=(env -u CLAUDE_EFFORT)
   else
     echo "inceleyici: bu 'claude' sürümü --effort bilmiyor — düşünme düzeyi uygulanmadı (TUR_INCELEYICI_EFFORT=$TUR_INCELEYICI_EFFORT)" >&2
   fi
 fi
 # bash 3.2 + set -u: boş dizi "${D[@]}" açılımı "unbound variable" verir — ${D[@]+...} kalıbı şart.
-"${ORTAM[@]}" claude -p --output-format json --model "$MODEL" --permission-mode "$IZIN_KIP" ${EFOR_ARG[@]+"${EFOR_ARG[@]}"} \
+"${ORTAM[@]}" "$CLAUDE_BIN" -p --output-format json --model "$MODEL" --permission-mode "$IZIN_KIP" ${EFOR_ARG[@]+"${EFOR_ARG[@]}"} \
   --append-system-prompt "$EK" --allowed-tools "${ARACLAR[@]}" \
   < "$GIRDI" > "$TMP" 2>"$TMP.err"
 
