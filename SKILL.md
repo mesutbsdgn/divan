@@ -1015,6 +1015,11 @@ geçerdi. → `TUR_DEFTER_KORUMA=1` (uygulayıcı defteri değiştirirse sürüc
 `scripts/muhur-olcum-yerel.sh` (HEAD'in geçici worktree'si + `TUR_MUHUR_TAM_PAKET_KOMUTU` ile tam
 paket) · `TUR_COMMIT=1`. Paket düzeni: bir komut = 10 faz → `tur faz PROJE 10`. Açık kalan:
 `tur harita PROJE isaretle` hâlâ mühürsüz tik atabilir (insan aracı; döngü kullanmaz).
+**5.34.0 daraltması (19 Eyl, PROJEC Tur291):** tam geri alma, aynı pencerede insanı yöneten
+oturumun yazdığı kullanıcı kararı notunu sildi — koruma yazanı ayırt edemez. Artık yalnız TİK
+geri alınır (`scripts/defter-tik-koru.py`: başlık işareti + yeni `- bitti:` satırı); notlar
+serbest. Yardımcı çalışamazsa güvenli taraf tam geri almadır. Yine de kural: koşu sürerken
+deftere yazma, kararları turlar arasında yaz.
 
 ---
 

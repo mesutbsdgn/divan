@@ -201,7 +201,7 @@ for (( t=1; t<=MAX_TUR; t++ )); do
   # uyari basildi. Yanlis alarm gercek bir bos turu gorunmez kilar.
   _HEAD_BAS=$(git rev-parse HEAD 2>/dev/null || echo yok)
   # 5.33.0 — DEFTER KORUMASI (isteğe bağlı, TUR_DEFTER_KORUMA=1). Tiki yalnız betik atar;
-  # uygulayıcı defteri elle değiştirirse değişiklik geri alınır. Ölçüldü 17 Eyl 2026, PROJEC:
+  # uygulayıcı turunda faz işareti değişirse geri alınır (5.34.0: yalnız tik, notlar serbest). Ölçüldü 17 Eyl 2026, PROJEC:
   # Gemini F212'yi inceleyici kararı OLMADAN [x] yaptı ve kanıt satırına kendi "İNCELEYİCİ
   # ONAYI" ifadesini yazdı; .tur-faz-sonuc koruması bu yolu kapsamıyordu.
   _DEFTER_ONCE=""
@@ -211,9 +211,20 @@ for (( t=1; t<=MAX_TUR; t++ )); do
   "$UYG" "$GIRDI_PROMPT" "$RAPOR"; rc=$?
   if [ -n "$_DEFTER_ONCE" ]; then
     if ! cmp -s "$_DEFTER_ONCE" "$YOLH"; then
-      log "⚠ ROL İHLALİ: uygulayıcı yol haritasını değiştirdi — değişiklik GERİ ALINDI (tiki yalnız betik atar)"
-      cp "$YOLH" "reports/defter-ihlali-Tur${NO}.md" 2>/dev/null || true
-      cp "$_DEFTER_ONCE" "$YOLH"
+      # 5.34.0 — yalnız TİK geri alınır (başlık işareti + `- bitti:` satırı); notlar korunur.
+      # Ölçüldü 19 Eyl 2026, PROJEC Tur291: tam geri alma, aynı pencerede yazılan kullanıcı
+      # kararı notunu sildi. Yardımcı çalışamazsa güvenli taraf: tam geri alma.
+      _IHLAL_KOPYA=$(mktemp); cp "$YOLH" "$_IHLAL_KOPYA"
+      _TIK=$(python3 "$(dirname "$YH")/defter-tik-koru.py" "$_DEFTER_ONCE" "$YOLH"); _trc=$?
+      case $_trc in
+        0)  log "defter: uygulayıcı turunda metin değişti, faz işaretleri aynı — dokunulmadı" ;;
+        10) cp "$_IHLAL_KOPYA" "reports/defter-ihlali-Tur${NO}.md" 2>/dev/null || true
+            log "⚠ ROL İHLALİ: uygulayıcı turunda faz işareti değişti — yalnız işaretler geri alındı: $_TIK (notlar korundu)" ;;
+        *)  cp "$_IHLAL_KOPYA" "reports/defter-ihlali-Tur${NO}.md" 2>/dev/null || true
+            cp "$_DEFTER_ONCE" "$YOLH"
+            log "⚠ defter tik koruması çalışamadı (rc=$_trc) — güvenli taraf: defter TAMAMEN geri alındı" ;;
+      esac
+      rm -f "$_IHLAL_KOPYA"
     fi
     rm -f "$_DEFTER_ONCE"
   fi
