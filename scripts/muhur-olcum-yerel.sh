@@ -20,8 +20,13 @@
 #
 # Yorumlayıcı: projenin .venv'i (worktree'de yoksa ana checkout'unki). Çıplak python3
 # eksik paketle sahte kırmızı üretir (ölçüldü 11 Eyl, PROJEC: 39 toplama hatası).
+#
+# 19 Eyl 2026 — `--yalniz-tam-paket`: yalnız 1. adımı koşar (kabul testi yok). Mühür kapısı her tur
+# sonunda bunu çağırır (TUR_MUHUR_HER_TUR_TAM_PAKET=1). Aynı HEAD bu turda zaten ölçüldüyse tam paket
+# YENİDEN koşulmaz (dosyanın ilk satırı HEAD'i taşır) — "bitti" turunda çift ~4 dk ödenmez.
 set -uo pipefail
-[ $# -gt 0 ] || { echo "kullanım: muhur-olcum-yerel.sh tests/<dosya>.py ..." >&2; exit 2; }
+YALNIZ_TP=0; [ "${1:-}" = "--yalniz-tam-paket" ] && { YALNIZ_TP=1; shift; }
+[ $# -gt 0 ] || [ "$YALNIZ_TP" = 1 ] || { echo "kullanım: muhur-olcum-yerel.sh [--yalniz-tam-paket] tests/<dosya>.py ..." >&2; exit 2; }
 
 kok=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "⛔ git deposu değil: $PWD" >&2; exit 2; }
 ana=$(dirname "$(git -C "$kok" rev-parse --path-format=absolute --git-common-dir)")
@@ -30,7 +35,11 @@ py="$kok/.venv/bin/python"; [ -x "$py" ] || py="$ana/.venv/bin/python"
 sha=$(git -C "$kok" rev-parse --short HEAD)
 
 # 1) Tam paket — önce koşar, çıktısı kapının ayrıştırdığı akışa KARIŞMAZ
-if [ -n "${TUR_MUHUR_TAM_PAKET_KOMUTU:-}" ] && [ -n "${TUR_MUHUR_TAM_PAKET_DOSYASI:-}" ]; then
+tp_ilk=$(head -1 "$kok/${TUR_MUHUR_TAM_PAKET_DOSYASI:-/yok}" 2>/dev/null || true)
+if [ -n "${TUR_MUHUR_TAM_PAKET_KOMUTU:-}" ] && [ -n "${TUR_MUHUR_TAM_PAKET_DOSYASI:-}" ] \
+   && printf '%s' "$tp_ilk" | grep -q "HEAD ${sha:0:7}"; then
+  echo "[muhur-olcum] tam paket bu HEAD'de zaten ölçüldü (${sha:0:7}) — yeniden koşulmadı" >&2
+elif [ -n "${TUR_MUHUR_TAM_PAKET_KOMUTU:-}" ] && [ -n "${TUR_MUHUR_TAM_PAKET_DOSYASI:-}" ]; then
   tp_log=$(mktemp)
   ( cd "$kok" && eval "$TUR_MUHUR_TAM_PAKET_KOMUTU" ) >"$tp_log" 2>&1
   ozet=$(grep -E '\bin [0-9.]+s\b' "$tp_log" | grep -E 'passed|failed|error' | tail -1)
@@ -46,6 +55,11 @@ if [ -n "${TUR_MUHUR_TAM_PAKET_KOMUTU:-}" ] && [ -n "${TUR_MUHUR_TAM_PAKET_DOSYA
     > "$kok/$TUR_MUHUR_TAM_PAKET_DOSYASI"
   echo "[muhur-olcum] tam paket: ${ozet:-ÖZET YOK}" >&2
   rm -f "$tp_log"
+fi
+
+if [ "$YALNIZ_TP" = 1 ]; then
+  ilk=$(head -1 "$kok/${TUR_MUHUR_TAM_PAKET_DOSYASI:-/yok}" 2>/dev/null || true)
+  printf '%s' "$ilk" | grep -qE "HEAD ${sha:0:7} · [1-9][0-9]* passed / 0 failed / 0 error" && exit 0 || exit 1
 fi
 
 # 2) Kabul testleri — HEAD'in geçici worktree'si

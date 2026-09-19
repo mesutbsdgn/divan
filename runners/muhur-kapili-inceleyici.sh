@@ -35,6 +35,35 @@ GUNLUK="reports/muhur-kapisi.log"
 
 "$ASIL" "$@"; rc=$?
 [ "$rc" -eq 0 ] || exit "$rc"
+
+# 19 Eyl 2026 — HER TUR TAM PAKET (isteğe bağlı, TUR_MUHUR_HER_TUR_TAM_PAKET=1). Tam paket yalnız
+# "bitti" kararında ölçülüyordu. Ölçüldü (PROJEC F06, Tur290/291): "devam" turları beyansız iki
+# skip ekledi, 3 test kırmızıya döndü, birkaç tur kimse fark etmedi; push kancası yakaladı.
+# Artık her tur sonunda HEAD ölçülür (aynı HEAD ikinci kez koşulmaz). Kırmızıysa ACIK_SORUNLAR.md'ye
+# en üst öncelik yazılır; art arda TUR_MUHUR_KIRMIZI_DUR (varsayılan 2) tur kırmızı kalırsa .tur-DUR
+# konur — kırmızı ağaç üstüne iş yığılmasın. Kararı ve çıkış kodunu DEĞİŞTİRMEZ.
+if [ "${TUR_MUHUR_HER_TUR_TAM_PAKET:-0}" = 1 ] && [ -n "${TUR_MUHUR_TAM_PAKET_DOSYASI:-}" ] \
+   && [ -n "${TUR_MUHUR_TAM_PAKET_KOMUTU:-}" ]; then
+  mkdir -p reports
+  bash "$(cd "$(dirname "$0")/.." && pwd)/scripts/muhur-olcum-yerel.sh" --yalniz-tam-paket >/dev/null 2>&1; ht_rc=$?
+  HT_SHA="$(git rev-parse --short HEAD)"
+  HT_SATIR="$(grep -m1 -E '^## Tam paket — HEAD' "$TUR_MUHUR_TAM_PAKET_DOSYASI" 2>/dev/null || true)"
+  HT_SAYAC=".tur-tam-paket-kirmizi"
+  if [ "$ht_rc" -eq 0 ]; then
+    rm -f "$HT_SAYAC"
+    printf '%s · tur sonu tam paket ✓ · %s\n' "$(date '+%F %T')" "${HT_SATIR#\#\# }" >> "$GUNLUK"
+  else
+    HT_N=$(( $(cat "$HT_SAYAC" 2>/dev/null || echo 0) + 1 )); echo "$HT_N" > "$HT_SAYAC"
+    printf '%s · tur sonu tam paket ✗ (%s. ardışık) · %s\n' "$(date '+%F %T')" "$HT_N" "${HT_SATIR:-özet yok}" >> "$GUNLUK"
+    printf '\n## ⚠ TAM PAKET KIRMIZI — HEAD `%s` (%s, %s. ardışık tur)\n\n- %s\n- Sonraki tur ÖNCE bunu onarmalı: kırmızı ağaç üstüne yeni iş yığılmaz. Ayrıntı `%s`.\n' \
+      "$HT_SHA" "$(date '+%F %R')" "$HT_N" "${HT_SATIR:-tam paket özeti yok — ölçüm koşmadı}" "$TUR_MUHUR_TAM_PAKET_DOSYASI" >> ACIK_SORUNLAR.md
+    if [ "$HT_N" -ge "${TUR_MUHUR_KIRMIZI_DUR:-2}" ]; then
+      touch .tur-DUR
+      printf -- '- ⛔ %s tur üst üste kırmızı → `.tur-DUR` kondu; döngü bu turdan sonra temiz durur. İnsan bakmalı.\n' "$HT_N" >> ACIK_SORUNLAR.md
+      echo "mühür kapısı: tam paket $HT_N tur üst üste kırmızı → .tur-DUR" >&2
+    fi
+  fi
+fi
 [ -s "$KARAR" ] || exit 0                       # karar yok → kapılanacak mühür yok
 
 SATIR="$(head -1 "$KARAR")"

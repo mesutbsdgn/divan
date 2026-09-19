@@ -1020,6 +1020,11 @@ oturumun yazdığı kullanıcı kararı notunu sildi — koruma yazanı ayırt e
 geri alınır (`scripts/defter-tik-koru.py`: başlık işareti + yeni `- bitti:` satırı); notlar
 serbest. Yardımcı çalışamazsa güvenli taraf tam geri almadır. Yine de kural: koşu sürerken
 deftere yazma, kararları turlar arasında yaz.
+**5.35.0 — her tur tam paket (19 Eyl, PROJEC F06):** tam paket yalnız "bitti" kararında ölçülüyordu;
+"devam" turları beyansız iki skip ekledi, 3 test birkaç tur kırmızı kaldı, fark eden push kancası oldu.
+`TUR_MUHUR_HER_TUR_TAM_PAKET=1` → mühür kapısı her tur sonunda HEAD'i ölçer (aynı HEAD bir kez);
+kırmızıysa ACIK_SORUNLAR'a en üst öncelik yazar, art arda `TUR_MUHUR_KIRMIZI_DUR` (2) tur kırmızıysa
+`.tur-DUR` koyar. Şimdilik yalnız `scripts/muhur-olcum-yerel.sh` kullanan profillerde (PROJEC).
 
 ---
 
