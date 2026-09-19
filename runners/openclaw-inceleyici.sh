@@ -122,6 +122,11 @@ GIRDI="$1"; CIKTI="$2"
 MODEL="${TUR_INCELEYICI_MODEL:-qwen-token-plan/deepseek-v4.1-flash}"
 YEDEK="${TUR_INCELEYICI_YEDEK:-$MODEL}"
 ZAMAN="${TUR_INCELEYICI_TIMEOUT:-1800}"
+# İzole ajan şart (19 Eyl 2026 ölçümü): `openclaw agent --session-id` tek başına
+# "Multiple agents are configured... Pass --agent <id>" hatası verir; squash başına
+# oturum sahibi açık olmalı. Uygulayıcı adaptörüyle aynı kalıp: TUR_OPENCLAW_AJAN'a düşer.
+AJAN="${TUR_INCELEYICI_AJAN:-${TUR_OPENCLAW_AJAN:-}}"
+[ -n "$AJAN" ] || { echo "TUR_INCELEYICI_AJAN (ya da TUR_OPENCLAW_AJAN) tanımsız — --agent olmadan inceleyici oturumu açılamaz" >&2; exit 5; }
 KOK="${TUR_KOK:-$PWD}"
 TMP=$(mktemp); GIRDI_TAM=$(mktemp); trap 'rm -f "$TMP" "$TMP.err" "$GIRDI_TAM"' EXIT
 [ -s "$GIRDI" ] || { echo "girdi talimatı boş: $GIRDI" >&2; exit 3; }
@@ -159,7 +164,7 @@ PY
 
 kos(){
   local SID; SID=$(uuidgen 2>/dev/null || python3 -c 'import uuid; print(uuid.uuid4())')
-  openclaw agent --json --timeout "$ZAMAN" --session-id "$SID" --model "$1" \
+  openclaw agent --agent "$AJAN" --json --timeout "$ZAMAN" --session-id "$SID" --model "$1" \
     --message-file "$GIRDI_TAM" 2>"$TMP.err" \
     | grep -vE '^\[(diagnostic|model-fallback)' | sed -n '/^{/,$p' > "$TMP"
   python3 - "$TMP" "$TMP.metin" <<'PY'
