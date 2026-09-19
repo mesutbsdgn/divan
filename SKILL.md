@@ -1025,6 +1025,14 @@ deftere yazma, kararları turlar arasında yaz.
 `TUR_MUHUR_HER_TUR_TAM_PAKET=1` → mühür kapısı her tur sonunda HEAD'i ölçer (aynı HEAD bir kez);
 kırmızıysa ACIK_SORUNLAR'a en üst öncelik yazar, art arda `TUR_MUHUR_KIRMIZI_DUR` (2) tur kırmızıysa
 `.tur-DUR` koyar. Şimdilik yalnız `scripts/muhur-olcum-yerel.sh` kullanan profillerde (PROJEC).
+**E11 — OpenClaw gateway'i yeniden başlatmak koşuları öldürür (19 Eyl, ölçüldü).** Gözcü ve paket
+nöbetçileri `openclaw cron` işi olarak gateway'in launchd görevi içinde yaşar; plist'te
+`AbandonProcessGroup` yok, `openclaw gateway restart` görevin süreç grubunu kapatır. 19:00'daki
+yeniden başlatma (EDGAR_USER_AGENT için) PROJEF koşusunu Tur344'ün ölçüm aşamasında iz bırakmadan
+kesti — günlükte kapanış satırı yok, `.paket-basladi` kilidi bayat kaldı. "Uçuşta ajan çağrısı yok"
+yetmez. → Yeniden başlatmadan önce: `pgrep -fl 'tur-dongu|paket-nobetci|tur_olcum'` BOŞ olmalı ve
+`openclaw cron list`'teki paket gözcüleri durdurulmalı. Gateway ortamı `~/.config/openclaw/gateway.env`
+(ya da `~/.openclaw/.env`) ile verilir; açılışta yüklenir, mevcut değeri ezmez.
 
 ---
 
