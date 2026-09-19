@@ -44,6 +44,28 @@ set -a; . "$P"; set +a
 # oncelik: bayrak > profil/ortam > varsayilan
 ARZ_MODEL="${ARZ_MODEL:-${TUR_ARASTIRMA_MODEL:-sonnet}}"
 PLAN_MODEL="${PLAN_MODEL:-${TUR_PLANCI_MODEL:-opus}}"
+
+# ── ARAŞTIRMA MOTORU BANNERI (19 Eyl 2026) ─────────────────────────────────
+# Ölçüldü: bir orkestratör (Gemini/Antigravity/Claude Code/OpenClaw) düz
+# `tur arastir` koşunca araştırma SESSİZCE profil varsayılanı Sonnet ile koştu ve
+# ~$35 Claude kotası harcadı — kullanıcı "$0/Gemini ile yaptım" sandı. Orkestratör
+# ajan araştırma LLM'i DEĞİLDİR; hangi model koşuyorsa BURADA açıkça yazılır,
+# Claude modeliyse kota uyarısı basılır. "Tüm uygulamalar doğru olanı görsün."
+_ARZ_RUNNER_AD=$(basename "${RUNNER:-claude-arastirmaci.sh}" .sh)
+{
+  echo "──────────────────────────────────────────────────────────────"
+  echo "ARAŞTIRMA MOTORU · adaptör: $_ARZ_RUNNER_AD"
+  echo "  araştırmacı: $ARZ_MODEL   ·   plancı: $PLAN_MODEL"
+  case " $ARZ_MODEL $PLAN_MODEL " in
+    *" "sonnet*|*opus*|*haiku*|*claude*|*sonnet" "*)
+      echo "  ⚠ CLAUDE MODELİ — bu koşu CLAUDE KOTASI harcar (ölçüldü: 40 faz ≈ \$35)."
+      echo "    \$0 için: TUR_ARASTIRMA_RUNNER + TUR_ARASTIRMA_MODEL/TUR_PLANCI_MODEL ver."
+      echo "    (ölçüldü: GLM bulut oturum kotası ağır araştırmayı kaldırmıyor;"
+      echo "     Antigravity araştırmacı adaptörü YOK — orkestratör ≠ araştırma modeli.)" ;;
+    *) echo "  (Claude-dışı model — Claude kotası harcamaz.)" ;;
+  esac
+  echo "──────────────────────────────────────────────────────────────"
+} >&2
 KOK="${TUR_KOK:?profilde TUR_KOK yok}"
 HARITA="${TUR_YOL_HARITASI:-$KOK/YOL_HARITASI.md}"
 [ -d "$KOK" ] || { echo "proje kökü yok: $KOK" >&2; exit 1; }

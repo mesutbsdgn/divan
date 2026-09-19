@@ -25,3 +25,10 @@ tarihi uzatma. Bunlar insan kararıdır.
 **5. Kapı biçimi:** kabul komutu depo sanal ortamıyla yazılır (`.venv/bin/python -m pytest …`);
 bağlama fazının kabulü ÇAĞRI YERİNİ ölçer (çağrıyı kaldır → test kırmızı). Bağlanan modülün
 `bagsiz.bilinen` satırı aynı fazda silinir (kit kuralınca serbest).
+
+**6. Araştırma modeli (ölçüldü 19 Eyl 2026):** araştırma AĞIR iştir; tek güvenilir
+web-araştırmacı Claude/Sonnet'tir (40 faz ≈ $35 Claude kotası, ölçüldü). GLM bulut
+oturum kotası bu yükte "session usage limit" veriyor; Antigravity araştırmacı adaptörü
+yok. Bir Gemini/Antigravity oturumu `tur arastir` KOŞABİLİR ama araştırma LLM'i yine
+profil modelidir (Sonnet) — orkestratör ≠ araştırma modeli. `tur arastir` başında model
+bannerı + Claude kota uyarısı basar; sessiz kota harcaması bu turda kapatıldı.
