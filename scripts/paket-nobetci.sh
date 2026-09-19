@@ -53,7 +53,11 @@ GUNLUK="${PAKET_NOBETCI_GUNLUK:-${TUR_PAKET_GUNLUK_DIR:-$HOME/.tur-paket/$PROJE}
 mkdir -p "$(dirname "$GUNLUK")"
 SONUC_DOSYA="$(dirname "$GUNLUK")/son-cikis.txt"
 say(){ printf '[%s] %s\n' "$(date '+%H:%M:%S')" "$*" | tee -a "$GUNLUK"; }
-cikis(){ printf 'rc=%s %s · %s\n' "$1" "$(date '+%Y-%m-%d %H:%M:%S')" "${2:-—}" >"$SONUC_DOSYA"; exit "$1"; }
+cikis(){ printf 'rc=%s %s · %s\n' "$1" "$(date '+%Y-%m-%d %H:%M:%S')" "${2:-—}" >"$SONUC_DOSYA"
+  if [ "$1" != "0" ]; then
+    osascript -e "display notification \"rc=$1 · ${2:-durdu}\" with title \"tur paket nobetcisi: $PROJE\"" >/dev/null 2>&1 || true
+  fi
+  exit "$1"; }
 
 sayac(){ grep -c '^## \[x\]' "$YOLH" 2>/dev/null || echo 0; }
 # Başlatılabilir (bağımlılığı/engeli olmayan) faz var mı? Yoksa döngü iş üretemez.
