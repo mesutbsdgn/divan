@@ -160,6 +160,10 @@ SONRAKI=$(cat "$IS/.sonraki-kimlik")
 TUM=$(grep -oE '^### [a-z-]+' "$RES/arastirma_eksenleri.md" | awk '{print $2}')
 [ -n "$EKSENLER" ] && TUM=$(echo "$EKSENLER" | tr ',' '\n')
 SAYI=$(echo "$TUM" | grep -c .)
+# ÖLÇÜLDÜ 21 Eyl 2026 (PROJEC · ollama/glm-5.3-flash:cloud): 8 eksen aynı anda tek
+# OpenClaw gateway'inden geçince 6'sı 1830000 ms'de zaman aşımına düştü, yalnız 2'si
+# üretti (guvenlik 15 · sahadan 5 aday). Yavaş/ucuz modellerde eksen sayısını `--eksen`
+# ile 3-4'e indir ya da turu bölerek koş; gateway eş zamanlı tur sayısıyla tıkanıyor.
 log "aşama 2/4 — $SAYI eksen paralel koşacak · model $ARZ_MODEL · eksen başına $ADAY aday"
 
 # md5 macOS, md5sum Linux — ikisi de yoksa denetim atlanir, kosu durmaz.
