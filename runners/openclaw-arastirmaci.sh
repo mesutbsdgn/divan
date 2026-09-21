@@ -13,11 +13,18 @@ set -uo pipefail
 GIRDI="$1"; CIKTI="$2"
 MODEL="${TUR_ARASTIRMA_MODEL:?TUR_ARASTIRMA_MODEL gerekli}"
 ZAMAN="${TUR_ARASTIRMA_TIMEOUT:-1800}"
+# ÖLÇÜLDÜ 21 Eyl 2026 (PROJEC): birden çok ajan tanımlıysa `openclaw agent` sahipsiz tur
+# kabul etmiyor — "Multiple agents are configured, but agent turn has no explicit owner".
+# Uygulayıcı ve inceleyici adaptörleri `--agent` veriyordu, araştırmacı VERMİYORDU; bu yüzden
+# araştırma turu çoklu ajan kurulumunda hiç koşamıyordu. Aynı kalıp buraya da kondu.
+AJAN="${TUR_ARASTIRMA_AJAN:-${TUR_OPENCLAW_AJAN:-}}"
+AJAN_ARG=(); [ -n "$AJAN" ] && AJAN_ARG=(--agent "$AJAN")
 TMP=$(mktemp); trap 'rm -f "$TMP" "$TMP.err"' EXIT
 
 [ -s "$GIRDI" ] || { echo "girdi promptu boş: $GIRDI" >&2; exit 3; }
 
-openclaw agent --json --timeout "$ZAMAN" --model "$MODEL" --message-file "$GIRDI" 2>"$TMP.err" \
+openclaw agent "${AJAN_ARG[@]}" --json --timeout "$ZAMAN" --model "$MODEL" \
+  --message-file "$GIRDI" 2>"$TMP.err" \
   | grep -vE '^\[(diagnostic|model-fallback)' \
   | sed -n '/^{/,$p' > "$TMP"
 
