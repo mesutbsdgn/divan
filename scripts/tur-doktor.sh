@@ -291,7 +291,21 @@ for pr in projeler:
                 # 2026, PROJEF: iki mesru duzeltme — yeni kilit maddesi ve Blok
                 # A'dan tur numaralarinin cikarilmasi — sonra Tur115-117 sabit).
                 _duragan = len({s for _, s, _, _, _ in imzalar[-3:]}) == 1 and len(imzalar) >= 3
-                if len(gecisler) >= 2 and not _duragan:
+                # A→B→A: gecici sapma geri alinmis, son 2 tur pencerenin ilk (kanonik)
+                # imzasina donmus. Bu kayma degil onarimdir; kapiyi kapali tutmak
+                # duzelten projeyi 3. tura kadar kilitler, ama 3. tur ancak kapi
+                # acilinca kosabilir (olculdu 23 Eyl 2026, PROJEC: Tur346-347'de
+                # Blok A'ya tek bos satir girdi, Tur348'de geri alindi, Paket 06
+                # rc=4 ile hic tur kosmadan durdu).
+                _geri_dondu = (len(imzalar) >= 3 and not _duragan
+                               and imzalar[-1][1] == imzalar[-2][1] == imzalar[0][1])
+                if _geri_dondu and len(gecisler) >= 2:
+                    son = imzalar[-1]
+                    uyari(ad, f"Blok A geçici olarak saptı ({len(gecisler)} geçiş) ama son 2 tur "
+                              f"kanonik imzaya döndü ({son[1]}) — kayma onarılmış",
+                          "Bundan sonraki turlar bu metni bayt bayt aynen kullanmalı.")
+                    satirlar.append(f"⚠ Blok A: kanonik imzaya dönüldü ({son[1]})")
+                elif len(gecisler) >= 2 and not _duragan:
                     ilk, son = imzalar[0], imzalar[-1]
                     hata(ad, f"BLOK A KAYIYOR: son {len(imzalar)} turda {len(gecisler)} kez "
                              f"değişti (Tur{ilk[0]}={ilk[1]} → Tur{son[0]}={son[1]}) — "
