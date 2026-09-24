@@ -25,6 +25,7 @@
 #   tur onar PROJE [--uygula]     geçmiş turların ikiz raporlarını onar
 #   tur tani [PROJE…]             sağlık denetimi
 #   tur kapi kur|olc|durum|beyanlar|bagsiz|guncelle|sina [PROJE]
+#   tur ikili [PROJE [UYG INC [--uygula]]] | --envanter   uygulayıcı/inceleyici seç + denetle
 #                                 evrensel kapı kiti (ezilme · bağsız · beyan · kilit)
 #   tur kayit                     ortak skill bağlantılarını doğrula
 #   tur surum                     sürüm ve kurulum yolları
@@ -117,6 +118,8 @@ case "$KOMUT" in
   kapi|kapı|kapilar)
            exec "$KOK/scripts/tur-kapi.sh" "$@" ;;
 
+  ikili|kombo)
+           exec python3 "$KOK/scripts/tur-ikili.py" "$@" ;;
   kart)    if [ -z "${1:-}" ] || [ "${1#-}" != "$1" ]; then exec "$KART" --hepsi "$@"; fi
            P="$1"; shift; exec "$KART" --proje "$P" "$@" ;;
 

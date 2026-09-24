@@ -72,7 +72,7 @@ kos(){   # $1 = model
   local MESAJ="$GIRDI_TEMIZ" deneme=0 EK="0 0 0 0 0"
   local DEVAM_MSJ; DEVAM_MSJ=$(mktemp)
   printf '%s\n' "Önceki adımında oturum araçsız özet kipine düştü ve işin YARIDA kesildi; araçların geri geldi." \
-    "Kaldığın yerden DEVAM ET ve turu bitir: kodu yaz, commit'le, bash tools/test_uzak.sh ile ölç, raporu yaz." \
+    "Kaldığın yerden DEVAM ET ve turu bitir: kodu yaz, commit'le, Blok A'daki test komutuyla ölç, raporu yaz." \
     "Daha önce okuduğun dosyaları yeniden okuma; yalnız düzenleyeceğin dosyayı düzenlemeden hemen önce diskten oku." > "$DEVAM_MSJ"
   while :; do
     openclaw agent --agent "$AJAN" --json --timeout "$ZAMAN" --session-id "$SID" \

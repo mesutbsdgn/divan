@@ -334,6 +334,13 @@ if [ "$DEVRAL" = 1 ]; then
         exit 1
       fi
     fi
+    # BLOK A KORUMASI (5.34.0) — döngüdekiyle aynı: donmuş metni model değil betik koyar.
+    _BLOKA_DOS="${TUR_BLOKA_DOSYASI:-$(dirname "$P")/${PROJE}.blok-a.md}"
+    if [ -f "$_BLOKA_DOS" ]; then
+      _BLOKA_SONUC=$(python3 "$HOME/.agents/skills/tur/scripts/blok-a-sabitle.py" --donmus "$_BLOKA_DOS" \
+                     --proje "$TUR_PROJE" prompts 2>&1) || true
+      echo "· devral: $_BLOKA_SONUC"
+    fi
     rm -f .tur-inceleyici.md .tur-ozet.md .tur-faz-sonuc
     echo "· devral: hizalandı → Tur$SONRAKI"
   fi
@@ -359,16 +366,24 @@ if [ -f "$YOLH" ]; then
   [ -n "${TUR_FAZ_HEDEF:-}" ] && printf '│ faz hedefi : %s faz kapanınca dur\n' "$TUR_FAZ_HEDEF"
 fi
 UM="${TUR_UYGULAYICI_MODEL:-sonnet}"
-IM="${TUR_INCELEYICI_MODEL_CLAUDE:-${TUR_INCELEYICI_MODEL:-?}}"
 UR="$(basename "${TUR_UYGULAYICI_RUNNER:-claude.sh}" .sh)"
-IR="$(basename "${TUR_INCELEYICI_RUNNER:-openclaw.sh}" .sh)"
+IR="$(basename "${TUR_INCELEYICI_RUNNER:-claude-inceleyici.sh}" .sh)"
+# 5.35.0: her adaptör modeli kendi değişkeninden okur; bant da oradan göstersin
+# (eskiden codex inceleyicide TUR_INCELEYICI_MODEL'deki ölü değer görünüyordu).
+IEK=""
+[ "$IR" = muhur-kapili-inceleyici ] && { IR="$(basename "${TUR_INCELEYICI_ASIL_RUNNER:-?}" .sh)"; IEK=" + mühür kapısı"; }
+case "$IR" in
+  claude-inceleyici) IM="${TUR_INCELEYICI_MODEL_CLAUDE:-sonnet}";;
+  codex-inceleyici)  IM="${TUR_INCELEYICI_MODEL_CODEX:-gpt-5.6-terra}";;
+  *)                 IM="${TUR_INCELEYICI_MODEL:-?}";;
+esac
 case "$UR" in
   bekle) printf '│ uygulayıcı : ELLE — %s\n' "${TUR_BEKLE_ETIKET:-sen}";;
   *)     printf '│ uygulayıcı : %s  [%s]\n' "$UM" "$UR";;
 esac
 case "$IR" in
   openclaw) printf '│ inceleyici : %s  [Alibaba token paketi]\n' "${TUR_INCELEYICI_MODEL:-?}";;
-  *)        printf '│ inceleyici : %s  [%s]\n' "$IM" "$IR";;
+  *)        printf '│ inceleyici : %s  [%s%s]\n' "$IM" "$IR" "$IEK";;
 esac
 [ -n "${TUR_SSH_HEDEF:-}" ] && printf '│ sunucu     : %s (salt SSH)\n' "$TUR_SSH_HEDEF"
 printf '│ dokunulur  : %s\n' "${TUR_IZINLI_YOLLAR:-—}"

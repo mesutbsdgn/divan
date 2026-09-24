@@ -16,8 +16,25 @@ ROL="${TUR_ARASTIRMA_ROL:-arastirmaci}"
 MODEL="${TUR_ARASTIRMA_MODEL:?TUR_ARASTIRMA_MODEL gerekli — ör. bailian-cli/qwen3.8-max}"
 SURE="${TUR_ARASTIRMA_TIMEOUT:-3600}"
 TMP=$(mktemp); ERR="$TMP.err"
+BASLANGIC=$(date +%s)
 
 [ -s "$GIRDI" ] || { echo "girdi promptu boş: $GIRDI" >&2; exit 3; }
+
+# ⚠️ ÜRÜN DOSYASI KAZANIR (21 Eyl 2026, ölçüldü). Ajanın ürünü sohbet metni DEĞİL,
+# promptta adı verilen dosyadır; boru hattı da onu arar (`eksen-<slug>.md` ·
+# `yeni-fazlar.md`). GLM-5.3-flash koşusunda ajan 13 KB'lık raporu yazdı ama son
+# sohbet mesajı üretmedi; adaptör "ajan metin üretmedi" deyip yapılmış işi çöpe attı.
+# Codex uygulayıcısında 19 Eyl'de düzeltilen kusurun kardeşi. Artık metin yoksa ÖNCE
+# ürün dosyasına bakılır; o da yoksa hata verilir. ⚠️ HAM METNE GERİ DÜŞÜLMEZ (12 Eyl
+# dersi korundu): kurtarılan şey ajanın YAZDIĞI dosyadır, olay akışındaki çöp metin değil.
+URUN="${TUR_ARASTIRMA_CIKTI_DOSYASI:-}"
+if [ -z "$URUN" ] && [ -n "${TUR_ARASTIRMA_IS:-}" ]; then
+  if [ "$ROL" = "planci" ]; then URUN="$TUR_ARASTIRMA_IS/yeni-fazlar.md"
+  else
+    _slug=$(basename "$GIRDI" .md); _slug="${_slug#prompt-}"
+    URUN="$TUR_ARASTIRMA_IS/eksen-${_slug}.md"
+  fi
+fi
 
 EK="Sen ARAŞTIRMACISIN, kod yazmazsın. Ürün kaynak kodunu DEĞİŞTİRME.
 Yol haritasına, prompts/ ve reports/ altına YAZMA. Commit atma, push etme, deploy etme.
@@ -47,7 +64,7 @@ if [ -f "$TMP.timeout" ]; then
   rm -f "$TMP" "$ERR" "$TMP.timeout"; exit 6
 fi
 
-ORC="$ORC" python3 - "$TMP" "$CIKTI" <<'PY'
+ORC="$ORC" URUN="${URUN:-}" BASLANGIC="$BASLANGIC" python3 - "$TMP" "$CIKTI" <<'PY'
 import json, os, sys, pathlib
 
 # OpenCode olay akisi: satir basina bir JSON. Hata olaylari da ayni akista gelir.
@@ -85,7 +102,24 @@ if hatalar:
 
 metin = metin.strip()
 if not metin:
-    print("ARAŞTIRMACI HATASI: ajan metin üretmedi", file=sys.stderr)
+    #: Sohbet metni yok — ajan ürünü dosyaya yazmış olabilir. Ölçüt: dosya VAR, DOLU ve
+    #: bu koşuda dokunulmuş. Üçü birden tutmazsa hata; "belki vardır" kabul edilmez.
+    urun = os.environ.get("URUN", "").strip()
+    bas = float(os.environ.get("BASLANGIC", "0") or 0)
+    u = pathlib.Path(urun) if urun else None
+    if u and u.exists() and u.stat().st_size > 0 and u.stat().st_mtime >= bas:
+        print(f"araştırmacı: sohbet metni yok, ÜRÜN DOSYASI var → {u} "
+              f"({u.stat().st_size} bayt)", file=sys.stderr)
+        pathlib.Path(sys.argv[2]).write_text(
+            f"(sohbet özeti üretilmedi; ürün dosyası yazıldı: {u} · "
+            f"{u.stat().st_size} bayt)\n", encoding="utf-8")
+        pathlib.Path(sys.argv[2] + ".kullanim").write_text("0 0\n", encoding="utf-8")
+        sys.exit(0)
+    if urun:
+        print(f"ARAŞTIRMACI HATASI: ne sohbet metni ne ürün dosyası ({urun})",
+              file=sys.stderr)
+    else:
+        print("ARAŞTIRMACI HATASI: ajan metin üretmedi", file=sys.stderr)
     sys.exit(3)
 if int(os.environ.get("ORC", "0")) != 0:
     print(f"ARAŞTIRMACI HATASI: opencode rc={os.environ['ORC']}", file=sys.stderr)

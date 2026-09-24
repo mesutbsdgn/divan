@@ -20,7 +20,7 @@ MALIYET_TAVANI="${TUR_MALIYET_TAVANI:-0}" # 0 = sınırsız · örn. 5.00
 TOP_TOK=0; TOP_USD=0   # kod = yerelde yazar+commit'ler · kopru = yalnız prompt/rapor taşır
 IZINLI_YOLLAR="${TUR_IZINLI_YOLLAR:?TUR_IZINLI_YOLLAR gerekli — git add -A yasağının karşılığı}"
 UYG="${TUR_UYGULAYICI_RUNNER:-$RUNNERS/claude.sh}"
-INC="${TUR_INCELEYICI_RUNNER:-$RUNNERS/openclaw.sh}"
+INC="${TUR_INCELEYICI_RUNNER:-$RUNNERS/claude-inceleyici.sh}"   # 5.35.0: openclaw.sh dosya yazamaz
 # YOL HARITASI — fazlarin tek gercek kaynagi. Yoksa dongu eskisi gibi calisir.
 YOLH="${TUR_YOL_HARITASI:-$KOK/YOL_HARITASI.md}"
 YH="${TUR_YH_BETIK:-$HOME/.agents/skills/tur/scripts/yol-haritasi.py}"
@@ -318,7 +318,15 @@ Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>"; then log "commit $(git l
   fi
 
   # 3) İNCELEYİCİ
-  [ -f "$DUR" ] && { log "DUR — inceleyici atlandı"; break; }
+  # 23 Eyl 2026 — `tur dur` "koşan tur bitince" der; eskiden uygulayıcı kod yazmış olsa da inceleyici
+  # atlanıyordu → incelenmemiş, mühürsüz iş kalıyordu (PROJEG Tur03'te zararsız yakalandı).
+  # Artık yalnız turda hiçbir değişiklik yoksa atlanır; varsa inceleyici koşar, döngü sonra durur (131).
+  if [ -f "$DUR" ]; then
+    if [ "$(git rev-parse HEAD 2>/dev/null)" = "$_HEAD_BAS" ] && [ -z "$(git status --porcelain --untracked-files=no 2>/dev/null)" ]; then
+      log "DUR — bu turda değişiklik yok, inceleyici atlandı"; break
+    fi
+    log "DUR — turda değişiklik var: yarım iş kalmasın diye inceleyici koşuyor, ardından durulacak"
+  fi
   SON=$(printf '%02d' $((10#$NO + 1)))
   SABLON="${TUR_TALIMAT_SABLON:-$HOME/.agents/skills/tur/resources/inceleyici_talimat.md}"
   [ -f "$SABLON" ] || { log "inceleyici şablonu yok: $SABLON"; break; }
@@ -398,7 +406,29 @@ PY
     log "   karar inceleyicinin hükmüdür; dosya siliniyor, mühür ATILMAYACAK"
   fi
   rm -f .tur-faz-sonuc
+  # 23 Eyl 2026 — KASTEN BOZMA İZİ (PROJEG Tur01): uygulayıcı kasten bozmayı geri almadan bitirdi,
+  # sürücü commit'i bozuk kodu kaydetti. Turun eklediği satırlarda bozma işareti aranır (test dosyaları hariç).
+  if [ "$_HEAD_BAS" != yok ]; then
+    _BOZ=$(git diff "$_HEAD_BAS" HEAD -- . ':(exclude)*test*' ':(exclude)*.md' 2>/dev/null \
+      | grep -E '^\+[^+]' | grep -iE 'kasten[ _-]?bozma|KASTEN|mutation[ _-]?test|geçici olarak (kaldırıldı|yorumlandı)' | head -3)
+    if [ -n "$_BOZ" ]; then
+      log "⚠ KASTEN BOZMA İZİ turun commit'inde: $(printf '%s' "$_BOZ" | head -1 | cut -c1-110)"
+      printf '\n## ⚠ Tur%s — kasten bozma izi commit'"'"'te (%s)\n\n- Turun eklediği üründe bozma işareti var; geri alınmamış olabilir. Sonraki tur ÖNCE bunu doğrulamalı.\n```\n%s\n```\n' \
+        "$NO" "$(date +%F)" "$_BOZ" >> ACIK_SORUNLAR.md
+    fi
+  fi
+  _HEAD_INC=$(git rev-parse HEAD 2>/dev/null || echo yok)
   "$INC" .tur-inceleyici.md .tur-ozet.md; rc=$?
+  # 23 Eyl 2026 — İNCELEYİCİ ROL SINIRI (PROJEG Tur01: Codex inceleyici ürün kodunu kendisi düzeltip
+  # commit'ledi). Geri alınmaz — düzeltme doğru olabilir — ama görünür kılınır; insan karar verir.
+  if [ "$_HEAD_INC" != yok ] && [ "$(git rev-parse HEAD 2>/dev/null)" != "$_HEAD_INC" ]; then
+    _URUN=$(git diff --name-only "$_HEAD_INC" HEAD 2>/dev/null | grep -vE '^(prompts/|reports/|docs/YOL_HARITASI|CURRENT_STATE|ACIK_SORUNLAR|ARCHIVE_LOG|TUR_KARTI)' | head -5)
+    if [ -n "$_URUN" ]; then
+      log "⚠ ROL İHLALİ: inceleyici ürün dosyası commit'ledi → $(printf '%s' "$_URUN" | tr '\n' ' ' | cut -c1-120)"
+      printf '\n## ⚠ Tur%s — inceleyici ürün kodu değiştirdi (%s)\n\n- Dosyalar: %s\n- İnceleyici kod yazmaz; değişikliği insan gözden geçirmeli (`git log %s..HEAD`).\n' \
+        "$NO" "$(date +%F)" "$(printf '%s' "$_URUN" | tr '\n' ' ')" "${_HEAD_INC:0:12}" >> ACIK_SORUNLAR.md
+    fi
+  fi
   case $rc in
     0) : ;;
     4) log "DUR — temiz duruş"; break ;;
@@ -446,6 +476,21 @@ PY
   YENI_HASH=$(md5 -q prompts/ACTIVE_TURN.md 2>/dev/null || md5sum prompts/ACTIVE_TURN.md | cut -d' ' -f1)
   [ "$ONCEKI_HASH" = "$YENI_HASH" ] && { log "ACTIVE_TURN.md değişmedi — kısır döngü riski, duruluyor"; break; }
   log "inceleyici tamam → Tur${SON} promptu hazır"
+
+  # ── BLOK A KORUMASI (5.34.0) ───────────────────────────────────────────
+  # Donmuş Blok A'yı model değil sürücü yerleştirir. Ölçüldü 19 Eyl 2026, PROJEF:
+  # bir günde üç kayma, üç biçim (fazla boş satır · yazım bozulması · eski sürüme dönüş);
+  # "bayt bayt kopyala" kuralı yazılıydı ve durdurmadı. Dosya yoksa koruma kapalıdır.
+  # Bilinçli Blok A yükseltmesi = profildeki donmuş dosyayı insan günceller.
+  _BLOKA_DOS="${TUR_BLOKA_DOSYASI:-$(dirname "$(dirname "$YH")")/profiller/${PROJE}.blok-a.md}"
+  if [ -f "$_BLOKA_DOS" ]; then
+    _BLOKA_SONUC=$(python3 "$(dirname "$YH")/blok-a-sabitle.py" --donmus "$_BLOKA_DOS" --proje "$PROJE" prompts 2>&1); _BLOKA_RC=$?
+    case "$_BLOKA_RC:$_BLOKA_SONUC" in
+      0:*"geri yüklendi"*) log "⚠ Blok A: inceleyici kaydırdı → sürücü geri yükledi · $_BLOKA_SONUC" ;;
+      0:*) : ;;
+      *) log "⚠ Blok A koruması çalışmadı (rc=$_BLOKA_RC): $_BLOKA_SONUC" ;;
+    esac
+  fi
 
   # ── TUR SAĞLIK KONTROLÜ ────────────────────────────────────────────────
   # Bir tur "başarılı" (rc=0) dönüp yine de HİÇBİR İŞ YAPMAMIŞ olabilir: adaptör
@@ -511,10 +556,17 @@ PY
   if [ "$YOLH_VAR" = 1 ]; then
     if [ -s .tur-faz-sonuc ]; then
       KARAR_SATIRI=$(head -1 .tur-faz-sonuc)
-      if "$YH" --dosya "$YOLH" uygula .tur-faz-sonuc --tur "Tur${NO}" >/dev/null 2>&1; then
+      # 23 Eyl 2026: aracin hata ciktisi >/dev/null'a gidiyordu. F246 tiki dustu,
+      # gunlukte yalnizca "sebep: bilinmiyor" kaldi ve neden olculemedi (elle ayni
+      # komut saniyeler sonra GECTI). Cikti artik gunluge dusuyor.
+      _UYG_CIKTI=$("$YH" --dosya "$YOLH" uygula .tur-faz-sonuc --tur "Tur${NO}" 2>&1); _UYG_RC=$?
+      if [ "$_UYG_RC" = 0 ]; then
         log "yol haritası: $KARAR_SATIRI"
       else
-        log "yol haritası: karar işlenemedi → $KARAR_SATIRI"
+        log "yol haritası: karar işlenemedi (rc=$_UYG_RC) → $KARAR_SATIRI"
+        printf '%s\n' "$_UYG_CIKTI" | tail -6 | while IFS= read -r _satir; do
+          [ -n "$_satir" ] && log "   araç: $_satir"
+        done
         # DUSEN "BITTI" KARARI BIR DURUS SEBEBIDIR, LOG SATIRI DEGIL.
         # Olculdu 12 Eyl 2026, PROJEF: F43 ve F44 icin inceleyici bagimsiz ssh
         # ile olcup "bitti" dedi; ikisi de bagimlisi F42 kapanmadigi icin dustu ve
@@ -537,7 +589,24 @@ PY
               "display notification \"$PROJE: faz mührü reddedildi — döngü durdu\" with title \"tur · duruş\"" 2>/dev/null
             break ;;
           *)
-            log "   ('devam' kararı tik istemez; duruş gerekmiyor)" ;;
+            # 23 Eyl 2026 (ölçüldü, PROJEC Tur335–342): inceleyici karar satırını sözlük
+            # DIŞI bir sözcükle yazdı ("F244 kaldi · …"). Ayrıştırıcı reddetti, bu dal onu
+            # 'devam' sanıp sessizce devam etti: sekiz tur aynı faza harcandı, 1,28M token
+            # gitti, 0 faz kapandı. Çözülemeyen karar bir 'devam' DEĞİLDİR — kararın ne
+            # olduğu bilinmiyor demektir. Bilinmeyen kararla devam etmek para yakıyor.
+            case "$_SEBEP" in
+              *"çözülemedi"*|*"cozulemedi"*)
+                log "⛔ DURUŞ: karar satırı çözülemedi — geçerli sözcükler yalnız 'bitti', 'devam', 'engelli'"
+                log "   yazılan satır: $KARAR_SATIRI"
+                log "   karar dosyası: $KOK/$_ISL"
+                log "   sonraki tur bunu kendiliğinden düzeltmez; satır elle düzeltilip yeniden işlenmeli:"
+                log "     tur harita $PROJE uygula $_ISL --tur Tur${NO}"
+                command -v osascript >/dev/null && osascript -e \
+                  "display notification \"$PROJE: karar satırı çözülemedi — döngü durdu\" with title \"tur · duruş\"" 2>/dev/null
+                break ;;
+              *)
+                log "   ('devam' kararı tik istemez; duruş gerekmiyor)" ;;
+            esac ;;
         esac
       fi
     else

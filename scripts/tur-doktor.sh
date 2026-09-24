@@ -38,11 +38,13 @@ done
 
 [ -s "$VERI" ] || { echo "denetlenecek profil yok ($PROFILLER)" >&2; exit 1; }
 
+TUR_BECERI_KOK="$(cd "$(dirname "$0")/.." && pwd)" \
+TUR_IKILI="$(cd "$(dirname "$0")" && pwd)/tur-ikili.py" TUR_PROFILLER="$PROFILLER" \
 PROFILLER="$PROFILLER" python3 - "$VERI" <<'PY'
 import collections, hashlib, json, os, pathlib, re, subprocess, sys
 
 VERI = pathlib.Path(sys.argv[1])
-KOK_SKILL = pathlib.Path(os.environ.get("PROFILLER")).parent
+KOK_SKILL = pathlib.Path(os.environ.get("TUR_BECERI_KOK") or pathlib.Path(os.environ.get("PROFILLER")).parent)  # 5.35.0: profil klasörü başka yerdeyse de doğru
 YH = KOK_SKILL / "scripts" / "yol-haritasi.py"
 
 ALANLAR = ("ad proje kok faz izinli mod etkin uygulayici inceleyici surucu "
@@ -484,13 +486,26 @@ for pr in projeler:
                       "arka plan koşusu için profile export ekle")
                 satirlar.append(f"⚠ anahtar yok: {', '.join(eksik)}")
 
-    inc_ad = pathlib.Path(pr["inceleyici"]).name or "openclaw.sh (varsayılan)"
-    if "openclaw" in inc_ad:
-        uyari(ad, "inceleyici openclaw.sh — DOSYA YAZAMAZ: sonraki promptu üretemez, "
-                  "faz mührü atamaz", "profilde claude-inceleyici.sh kullan")
-        satirlar.append(f"⚠ inceleyici: {inc_ad} (dosya yazamaz)")
+    inc_ad = pathlib.Path(pr["inceleyici"]).name or "claude-inceleyici.sh (varsayılan)"
+    if inc_ad == "openclaw.sh":
+        # 5.35.0: uyarıdan HATAya. Dosya yazamayan inceleyiciyle döngü ya ilk turda
+        # işaretçi hizasız kalıp durur ya da boşa kota yakar; başlamamalı.
+        hata(ad, "inceleyici openclaw.sh — DOSYA YAZAMAZ: sonraki promptu üretemez, "
+                 "faz mührü atamaz", f"tur ikili {ad} <uygulayıcı> claude:sonnet --uygula")
+        satirlar.append(f"✗ inceleyici: {inc_ad} (dosya yazamaz)")
     else:
         satirlar.append(f"· inceleyici: {inc_ad}")
+
+    # 5.35.0: model ↔ motor uyumu. Her adaptör modeli başka değişkenden okur;
+    # yanlış değişkene yazılan model ya da motorda olmayan model burada yakalanır.
+    _ikili = pathlib.Path(os.environ.get("TUR_IKILI", ""))
+    if _ikili.is_file():
+        _r = subprocess.run(["python3", str(_ikili), "--denetle", ad],
+                            capture_output=True, text=True)
+        for _s in _r.stdout.splitlines():
+            _m = _s.split(": ", 1)[-1]
+            hata(ad, f"kombinasyon: {_m}", f"tur ikili {ad}   (mevcut modeller: tur ikili --envanter)")
+            satirlar.append(f"✗ kombinasyon: {_m}")
 
     # Gozetimsiz kosuda hicbir izin "sor"da kalamaz (SKILL §6.D D3).
     if not pr["izin"] and "bekle" not in pathlib.Path(pr["uygulayici"] or "").name:

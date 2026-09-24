@@ -98,6 +98,31 @@ class Harita:
         self.fazlar = []
         self._ayristir()
         self.arsiv_bitmis = self._arsiv_bitmisleri()
+        self.arsiv_kirik = self._arsiv_imleri({"!", "-"})
+
+    def _arsiv_imleri(self, imler):
+        """Arsive tasinmis fazlarin kimlikleri — verilen imlerle sinirli.
+
+        5.16.0 — _arsiv_bitmisleri() yalniz [x] okuyordu. IPTAL [-] ya da ENGELLI [!]
+        bir faz arsive tasinirsa erisilmez() onu goremez: ona bagli acik faz artik
+        "kirik zincir" sayilmaz, plana yazilir ve dongu her turda kapatamayacagi isi
+        kovalar. Olculdu 23 Eyl 2026, PROJEF: arsivde zaten 1 adet [-] faz vardi.
+        """
+        bulunan = set()
+        for ad in (self.yol.stem + "_ARSIV" + self.yol.suffix,
+                   "YOL_HARITASI_ARSIV.md", "ARCHIVE_LOG.md"):
+            a = self.yol.parent / ad
+            if not a.is_file() or a == self.yol:
+                continue
+            try:
+                ham = a.read_text(encoding="utf-8", errors="replace")
+            except Exception:
+                continue
+            for satir in ham.splitlines():
+                m = BASLIK.match(satir)
+                if m and m.group(1) in imler:
+                    bulunan.add(m.group(2).upper())
+        return bulunan
 
     def _arsiv_bitmisleri(self):
         """Arsive tasinmis kapanmis fazlarin kimlikleri.
@@ -188,7 +213,8 @@ class Harita:
         kalkmadikca zincir acilmaz. Plana yazmak dongunun kapatamayacagi bir isi
         kovalamasidir. Olculdu 9 Eyl 2026, PROJEC: 5 tur, 0 faz — plan F03/F05/
         F06/F07 diyordu, F03 -> F02[!], F05 -> F04[!], F06 -> F05, F07 -> F06."""
-        kirik = {f.fid for f in self.fazlar if f.im in ("!", "-")}
+        kirik = ({f.fid for f in self.fazlar if f.im in ("!", "-")}
+                 | getattr(self, "arsiv_kirik", set()))
         while True:
             yeni = {f.fid for f in self.fazlar
                     if f.fid not in kirik and any(d in kirik for d in f.bagimli)}
@@ -329,6 +355,244 @@ def k_sonraki(a):
     return 0
 
 
+def _arsivden_blok(h, fid):
+    """Arsive tasinmis fazin blogunu bulur — 'goster' arsivi de gormeli.
+
+    5.16.0 — Arsivleme sonrasi kapanmis faz canli defterde yok; `goster F174` "faz yok"
+    diyip ajani yine kabuk komutlariyla dosya aramaya iterdi. Kapi ile aracin gorusu
+    ayni olmali: dogrula arsivdeki fazi tanimli sayiyorsa goster de basabilmeli.
+    """
+    fid = fid.upper()
+    for ad in (h.yol.stem + "_ARSIV" + h.yol.suffix, "YOL_HARITASI_ARSIV.md", "ARCHIVE_LOG.md"):
+        a = h.yol.parent / ad
+        if not a.is_file() or a == h.yol:
+            continue
+        satirlar = a.read_text(encoding="utf-8", errors="replace").splitlines()
+        bas = None
+        for i, satir in enumerate(satirlar):
+            m = BASLIK.match(satir)
+            if m and m.group(2).upper() == fid:
+                bas = i
+            elif bas is not None and satir.startswith("## "):
+                return a.name, "\n".join(satirlar[bas:i]).rstrip()
+        if bas is not None:
+            return a.name, "\n".join(satirlar[bas:]).rstrip()
+    return None, None
+
+
+def k_goster(a):
+    """Fazi KIMLIGINE gore basar — defterde arama yapmadan.
+
+    5.15.0 — Olculdu 23 Eyl 2026, PROJEF: defter 522 KB / 211 faz. Tur promptu
+    fazin kimligini veriyor ama blogu vermiyordu; kimlige gore basan komut da yoktu.
+    Uygulayici blogu bulmak icin her turda 5-8 deneme-yanilma kabugu kosturuyordu
+    (`grep -A 40 "^- \\[ \\] F247"` gibi yanlis desenler, sonra ust uste binen
+    `sed -n '2697,2800p'` pencereleri); her cagri tum konusmayi yeniden gonderdigi
+    icin bedeli blogun kendisinin (2,6 KB) kat kat ustundeydi. Tek komut = tek blok.
+    """
+    h = Harita(dosya_sec(a.dosya))
+    ilk = True
+    tanimli = {x.fid for x in h.fazlar}
+    for fid in a.faz:
+        if fid.upper() not in tanimli:
+            ad, blok = _arsivden_blok(h, fid)
+            if blok:
+                if not ilk:
+                    print()
+                ilk = False
+                print(f"<!-- {fid.upper()} arşivde: {ad} -->")
+                print(blok)
+                continue
+        f = h.bul(fid)
+        if not ilk:
+            print()
+        ilk = False
+        print(h.blok(f))
+        if a.bagimli:
+            bitti = h.bitmisler()
+            if f.bagimli:
+                print()
+                print("<!-- bagimliliklar (bu blok disindan) -->")
+                for d in f.bagimli:
+                    if d in h.arsiv_bitmis:
+                        print(f"- {d} · [x] arsivde (kapanmis)")
+                        continue
+                    hedef = next((x for x in h.fazlar if x.fid == d), None)
+                    if hedef is None:
+                        print(f"- {d} · TANIMSIZ — defterde yok")
+                    else:
+                        print(f"- {d} · [{hedef.im}] {hedef.baslik}"
+                              + ("" if d in bitti else "  ← HENUZ KAPANMADI"))
+    return 0
+
+
+def k_arsivle(a):
+    """Kapanmis [x] fazlari arsive tasir — canli defteri kucultur, hicbir satiri silmez.
+
+    5.16.0 — Olculdu 23 Eyl 2026, PROJEF: canli defter 522 KB / 211 faz, bunun
+    205'i KAPANMIS. Uygulayici her turda o defterin icinde blok ariyor; arsiv dosyasi
+    zaten vardi ama kapanmislar tasinmamisti. Tasima guvenli: _arsiv_bitmisleri()
+    arsivdeki [x] kimlikleri 'bitmisler' kumesine katar, yani 'bagimli: F13' zinciri
+    kirilmaz (bkz. 5.14.0). Arastirma kapisinin 'eski bloklar bayt bayt ayni' denetimi
+    de kirilmaz: o denetim TEK birlestirme isleminin oncesi/sonrasini karsilastirir,
+    tasima sonrasi yeni taban kendiliginden gecerli olur.
+
+    Canli defterde KALANLAR: acik/engelli/iptal her faz · son N kapanmis faz (--son-bitti)
+    · acik bir fazin 'bagimli:' satirinda adi gecen kapanmis fazlar (zinciri tek dosyada
+    okunur tutmak icin).
+    """
+    import hashlib
+    import subprocess
+    h = Harita(dosya_sec(a.dosya))
+    ars = pathlib.Path(a.arsiv) if a.arsiv else h.yol.parent / (h.yol.stem + "_ARSIV" + h.yol.suffix)
+    if ars.resolve() == h.yol.resolve():
+        hata("arşiv dosyası defterin kendisi olamaz")
+
+    tasinabilir_im = {"x", "-"} if getattr(a, "iptalleri_de", False) else {"x"}
+    kapanmis = [f for f in h.fazlar if f.im in tasinabilir_im]
+    son_kume = {f.fid for f in kapanmis[-a.son_bitti:]} if a.son_bitti > 0 else set()
+    acik_bagimli = {d for f in h.fazlar if f.im != "x" for d in f.bagimli}
+    tasinacak = [f for f in kapanmis if f.fid not in son_kume and f.fid not in acik_bagimli]
+
+    if not tasinacak:
+        print("taşınacak kapanmış faz yok")
+        return 0
+
+    eski_satir = list(h.satirlar)
+    eski_ars = ars.read_text(encoding="utf-8").splitlines() if ars.is_file() else []
+    eski_bitmis = h.bitmisler()
+    eski_sonraki = [f.fid for f in h.sirali(99)]
+    eski_erisilmez = h.erisilmez()
+    bloklar = {f.fid: hashlib.md5(h.blok(f).encode()).hexdigest() for f in tasinacak}
+
+    kume = {f.bas: (f.son, f.fid) for f in tasinacak}
+    bugun_str = bugun()
+    yeni_satir, tasinan_satir, isaretciler, i, grup = [], [], [], 0, []
+    while i < len(eski_satir):
+        if i in kume:
+            son, fid = kume[i]
+            tasinan_satir.extend(eski_satir[i:son])
+            grup.append(fid)
+            i = son
+            continue
+        if grup:
+            isaretciler.append(f"- {grup[0]}–{grup[-1]} ({len(grup)} kapanmış faz) → `{ars.name}` ({bugun_str})"
+                               if len(grup) > 1 else
+                               f"- {grup[0]} (kapanmış) → `{ars.name}` ({bugun_str})")
+            yeni_satir.append(isaretciler[-1])
+            grup = []
+        yeni_satir.append(eski_satir[i]); i += 1
+    if grup:
+        isaretciler.append(f"- {grup[0]}–{grup[-1]} ({len(grup)} kapanmış faz) → `{ars.name}` ({bugun_str})"
+                           if len(grup) > 1 else
+                           f"- {grup[0]} (kapanmış) → `{ars.name}` ({bugun_str})")
+        yeni_satir.append(isaretciler[-1])
+
+    ars_basligi = f"## Arşive taşındı — {bugun_str} ({h.yol.name} · {len(tasinacak)} faz)"
+    yeni_ars = eski_ars + ["", ars_basligi, ""] + tasinan_satir
+
+    kb_once = sum(len(s) + 1 for s in eski_satir) / 1024
+    kb_sonra = sum(len(s) + 1 for s in yeni_satir) / 1024
+    print(f"defter: {h.yol.name} · {len(h.fazlar)} faz ({len(kapanmis)} kapanmış) · {kb_once:.1f} KB")
+    print(f"taşınacak: {len(tasinacak)} kapanmış faz · kalan defter {kb_sonra:.1f} KB "
+          f"(%{100 * (1 - kb_sonra / kb_once):.0f} küçülür)")
+    print(f"kalıyor: {len(h.fazlar) - len(tasinacak)} faz "
+          f"(açık/engelli {len([f for f in h.fazlar if f.im != 'x'])} · "
+          f"son {len(son_kume)} kapanmış · açık fazın bağımlısı {len(acik_bagimli & {f.fid for f in kapanmis})})")
+
+    zaten_arsivde = set()
+    for satir in eski_ars:
+        m = BASLIK.match(satir)
+        if m and m.group(2).upper() in bloklar:
+            zaten_arsivde.add(m.group(2).upper())
+    if zaten_arsivde:
+        print(f"UYARI: {len(zaten_arsivde)} fazın arşivde ESKİ bir kopyası zaten var "
+              f"({', '.join(sorted(zaten_arsivde)[:6])}{'…' if len(zaten_arsivde) > 6 else ''}); "
+              f"canlı defterdeki kopya sona eklenir, eskisi silinmez.")
+
+    # --- güvenceler ---------------------------------------------------------
+    import collections as _c
+    fark = (_c.Counter(eski_satir) + _c.Counter(eski_ars)) - (_c.Counter(yeni_satir) + _c.Counter(yeni_ars))
+    kayip = {k: v for k, v in fark.items() if k.strip()}
+    if kayip:
+        hata(f"REDDEDİLDİ — {sum(kayip.values())} satır kayboldu: {list(kayip)[:2]}", 3)
+
+    # Dogrulama, defter ve arsiv YAN YANA ve KENDI ADLARIYLA dururken yapilir: arac
+    # arsivi "<defter kok>_ARSIV.md" diye arar; aday dosyayi tek basina denetlersek
+    # tasidigimiz fazlari "tanimsiz" gorur. Olculdu 23 Eyl 2026, PROJEF: F178 -> F174.
+    import tempfile
+    _gec = tempfile.TemporaryDirectory(prefix="arsivle-")
+    aday = pathlib.Path(_gec.name) / h.yol.name
+    aday_ars = pathlib.Path(_gec.name) / ars.name
+    aday.write_text("\n".join(yeni_satir) + "\n", encoding="utf-8")
+    aday_ars.write_text("\n".join(yeni_ars) + "\n", encoding="utf-8")
+    try:
+        betik = pathlib.Path(__file__)
+        r = subprocess.run([sys.executable, str(betik), "--dosya", str(aday), "dogrula"],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            print((r.stdout or r.stderr).strip()[:600])
+            hata("REDDEDİLDİ — biçim denetimi kırmızı", 3)
+
+        yeni_h = Harita(aday)
+        yeni_ars_kumesi = set()
+        for satir in yeni_ars:
+            m = BASLIK.match(satir)
+            if m and m.group(1) == "x":
+                yeni_ars_kumesi.add(m.group(2).upper())
+        if (yeni_h.bitmisler() | yeni_ars_kumesi) != eski_bitmis:
+            eksik = eski_bitmis - (yeni_h.bitmisler() | yeni_ars_kumesi)
+            hata(f"REDDEDİLDİ — kapanmış faz kümesi değişti (kayıp: {sorted(eksik)[:5]})", 3)
+        if [f.fid for f in yeni_h.sirali(99)] != eski_sonraki:
+            hata("REDDEDİLDİ — sıradaki faz listesi değişti", 3)
+        if yeni_h.erisilmez() != eski_erisilmez:
+            f1 = eski_erisilmez ^ yeni_h.erisilmez()
+            hata(f"REDDEDİLDİ — erişilmez faz kümesi değişti: {sorted(f1)[:5]}", 3)
+        # Dogrulama YALNIZ bu calismada eklenen kuyrukta yapilir: arsivde ayni kimlikten
+        # ESKI bir kopya bulunabiliyor (olculdu 23 Eyl 2026, PROJED: F15 hem defterde
+        # hem arsivde vardi, icerikleri farkliydi). Bastan tarayan denetim eski kopyayi
+        # bulup "bayt bayt ayni degil" der — yanlis alarm; otorite canli defterden gelen
+        # kopyadir, o da kuyruktadir.
+        kuyruk = yeni_ars[len(eski_ars):]
+        for fid, md5 in bloklar.items():
+            gov = []
+            al = False
+            for satir in kuyruk:
+                m = BASLIK.match(satir)
+                if m:
+                    if al:
+                        break
+                    al = (m.group(2).upper() == fid)
+                if al:
+                    gov.append(satir)
+            if hashlib.md5("\n".join(gov).rstrip().encode()).hexdigest() != md5:
+                hata(f"REDDEDİLDİ — {fid} bloğu arşivde bayt bayt aynı değil", 3)
+        print(f"güvence: satır kaybı yok · biçim geçerli · kapanmış küme aynı ({len(eski_bitmis)}) · "
+              f"sıradaki liste aynı ({len(eski_sonraki)}) · erişilmez küme aynı "
+              f"({len(eski_erisilmez)}) · {len(bloklar)} blok md5 eşit")
+    finally:
+        pass
+
+    if not a.uygula:
+        _gec.cleanup()
+        print("\nKURU KOŞUM — hiçbir dosya değişmedi (--uygula ile taşınır)")
+        return 0
+
+    damga = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    h.yol.with_suffix(h.yol.suffix + f".arsivle-yedek-{damga}").write_text(
+        "\n".join(eski_satir) + "\n", encoding="utf-8")
+    if eski_ars:
+        ars.with_suffix(ars.suffix + f".arsivle-yedek-{damga}").write_text(
+            "\n".join(eski_ars) + "\n", encoding="utf-8")
+    import shutil
+    shutil.move(str(aday), str(h.yol))
+    shutil.move(str(aday_ars), str(ars))
+    _gec.cleanup()
+    print(f"\nTAŞINDI · defter {kb_sonra:.1f} KB · arşiv {sum(len(s) + 1 for s in yeni_ars) / 1024:.1f} KB "
+          f"· yedek: *.arsivle-yedek-{damga}")
+    return 0
+
+
 def k_isaretle(a):
     h = Harita(dosya_sec(a.dosya))
     f = h.bul(a.fid)
@@ -355,6 +619,12 @@ def k_isaretle(a):
 def k_engelle(a):
     h = Harita(dosya_sec(a.dosya))
     f = h.bul(a.fid)
+    if f.im == "x":
+        # Bitmis faz geri acilmaz: eski/bayat bir prompttan gelen karar elle
+        # kapatilmis fazi sessizce [!]/[~] yapiyordu (23 Eyl 2026, PROJEC F249:
+        # 15:12'de elle [x], 20:09'da bayat Tur349 promptu "F249 engelli" istedi).
+        print(f"{f.fid} zaten bitti — geri açılmadı ({f.meta.get('bitti', '')})")
+        return 0
     h._im_yaz(f, "!")
     h._meta_yaz(f, "engel", f"{bugun()} · {a.neden}")
     h.kaydet()
@@ -365,6 +635,12 @@ def k_engelle(a):
 def k_devam(a):
     h = Harita(dosya_sec(a.dosya))
     f = h.bul(a.fid)
+    if f.im == "x":
+        # Bitmis faz geri acilmaz: eski/bayat bir prompttan gelen karar elle
+        # kapatilmis fazi sessizce [!]/[~] yapiyordu (23 Eyl 2026, PROJEC F249:
+        # 15:12'de elle [x], 20:09'da bayat Tur349 promptu "F249 engelli" istedi).
+        print(f"{f.fid} zaten bitti — geri açılmadı ({f.meta.get('bitti', '')})")
+        return 0
     h._im_yaz(f, "~")
     if a.notu:
         h._not_ekle(f, a.notu)
@@ -577,7 +853,9 @@ def k_dogrula(a):
                 sorun.append(f"{f.fid} '{anahtar}:' satırı eksik")
         if f.im == "x" and not f.meta.get("bitti"):
             sorun.append(f"{f.fid} bitti işaretli ama 'bitti:' kanıt satırı yok")
-    arsiv = getattr(h, "arsiv_bitmis", set())
+    # 5.16.0 — arsivdeki faz TANIMSIZ degildir: [x] gibi [-]/[!] imli tasinmis fazlar da
+    # gercek tanimdir. Yoksa iptal bir fazi arsive tasimak ona bagli fazi sahipsiz gosterir.
+    arsiv = getattr(h, "arsiv_bitmis", set()) | getattr(h, "arsiv_kirik", set())
     for f in h.fazlar:
         for d in f.bagimli:
             if d not in gorulen and d not in arsiv:
@@ -654,6 +932,18 @@ def main():
     s.add_argument("-n", type=int, default=1)
     s.add_argument("--liste", action="store_true", help="tam blok yerine tek satır")
     s.set_defaults(fn=k_sonraki)
+
+    s = alt.add_parser("goster", help="fazi kimligine gore bas (defterde arama yapma)")
+    s.add_argument("faz", nargs="+", help="F313 [F314 ...]")
+    s.add_argument("--bagimli", action="store_true", help="bagimli fazlarin durum + basligini da bas")
+    s.set_defaults(fn=k_goster)
+
+    s = alt.add_parser("arsivle", help="kapanmis fazlari arsive tasi (canli defteri kucult)")
+    s.add_argument("--arsiv", help="hedef dosya (varsayilan: <defter>_ARSIV.md)")
+    s.add_argument("--son-bitti", type=int, default=10, help="son N kapanmis faz defterde kalir")
+    s.add_argument("--iptalleri-de", action="store_true", help="IPTAL [-] fazlari da tasi")
+    s.add_argument("--uygula", action="store_true")
+    s.set_defaults(fn=k_arsivle)
 
     s = alt.add_parser("isaretle", help="fazı bitti yap")
     s.add_argument("fid")

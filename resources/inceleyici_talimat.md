@@ -14,7 +14,8 @@ Doğrulanamayan iddiayı **açıkça yaz** ve sonraki turda kanıt iste.
 ### 1b. 🔴 FAZ MÜHRÜNÜ ENGELLEYEN BULGULAR (17 Eyl 2026 · Gemini dersleri)
 
 Aşağıdakilerden biri bu turun commit'lerinde varsa faz **bitti DEĞİLDİR** — karar dosyasına
-`kaldi` yaz, sebebini `ACIK_SORUNLAR.md`'ye ekle. Testlerin yeşil olması bunları ÖRTMEZ;
+`{FAZ_ID} devam · <sebep>` yaz (sözlük: yalnız `bitti`/`devam`/`engelli`), sebebini
+`ACIK_SORUNLAR.md`'ye ekle. Testlerin yeşil olması bunları ÖRTMEZ;
 hepsi testler yeşilken yaşandı.
 
 1. **Beyan.** `git log --format=%B {HEAD_BAS}..HEAD` içinde `Bilincli-Silme:` ya da
@@ -25,14 +26,14 @@ hepsi testler yeşilken yaşandı.
    dosyadan satır siliyorsa: silinen kod başka fazın işidir. Bayat kopyanın üstüne yazma
    böyle görünür.
 3. **Bağsız iş.** Faz yeni modül açtıysa, onu ürün yolundan (uç · iş · menü · komut) çağıran
-   satırı KENDİN bul. Yalnız kendi birim testinden çağrılan modül bağsızdır → kaldı.
+   satırı KENDİN bul. Yalnız kendi birim testinden çağrılan modül bağsızdır → `devam`.
    Bağsız listesine/borç listesine satır eklemek bağlamak DEĞİLDİR.
 4. **Kapıyı gevşetme.** Kapı ayarı (`.tur-kapilar.json`, bağsız/ezilme nöbetçisi, kilitli
-   test envanteri, CI adımı, kanca) değiştiyse ve fazın kendisi bu değildiyse → kaldı.
+   test envanteri, CI adımı, kanca) değiştiyse ve fazın kendisi bu değildiyse → `devam`.
 5. **Elle veritabanı/altyapı değişikliği.** Göç dosyası olmadan canlı ya da paylaşılan
-   veritabanına DDL, rapor dışı bir sunucu komutu → kaldı (PROJEF 17 Eyl kesintisi).
+   veritabanına DDL, rapor dışı bir sunucu komutu → `devam` (PROJEF 17 Eyl kesintisi).
 6. **Sahte kanıt.** Mühür/damga/kanıt dosyasını komutla değil elle yazmak, sayıyı ölçmeden
-   rapora koymak → kaldı; kanıt yeniden ölçülür.
+   rapora koymak → `devam`; kanıt yeniden ölçülür.
 
 ## 2. Açık sorunları çıkar — DÖNGÜNÜN ASIL İŞİ BU
 
@@ -68,7 +69,16 @@ madde 1'deki gibi kendin ölç. Sonra `.tur-faz-sonuc` dosyasına **tek satır**
 
 ```
 {FAZ_ID} bitti · <kanıt: ölçtüğün gerçek sayılar, commit SHA>
+{FAZ_ID} devam · <ne kaldı: ölçtüğün gerçek sayılar>
+{FAZ_ID} engelli · <dış eksik: ne yok>
 ```
+
+🔴 **İkinci sözcük tam olarak `bitti`, `devam` ya da `engelli` olmalı.** Başka hiçbir sözcük
+kabul edilmez — `kaldı`, `tamam`, `kısmi`, `açık`, `done` yazarsan satır GEÇERSİZdir: hiçbir
+tik atılmaz, dosya `.tur-faz-sonuc.islenemedi` olarak kenara konur ve **döngü durur**.
+Ölçüldü 22–23 Eyl 2026, PROJEC: bu belgenin 1b bölümü "karar dosyasına `kaldi` yaz" diyordu
+(sözlükte olmayan bir sözcük); inceleyici ona uydu, ayrıştırıcı reddetti, sekiz tur aynı faza
+harcandı, 1,28M token gitti ve tek faz kapanmadı. Çelişki 23 Eyl'de giderildi.
 
 Üç karardan biri:
 
@@ -132,6 +142,8 @@ Promptun iş bölümü **zorunlu olarak** şu sırada:
 2. **SONRA: yeni adım.** Açık sorun yoksa doğrudan buradan başla.
    `{YOL_HARITASI}` varsa yeni adımı **oradan al, kendin kapsam icat etme**:
    `bitti` yazdıysan sıradaki uygun faz, `devam` yazdıysan aynı fazın kalan işleri.
+   Defteri kabuk komutlarıyla tarama; sıradakini ve bloğu şu iki komut verir:
+   `yol-haritasi.py --dosya {YOL_HARITASI} sonraki` · `... goster {FAZ_ID} --bagimli`.
    Ürettiğin promptun §1 Kimlik bölümüne şu satırı **aynen** koy — döngü fazı buradan okur:
 
    ```
@@ -159,10 +171,37 @@ Yazdığın promptun "Atomik İşler" bölümünden önce şu blok **aynen** yer
    tamamını bağlama alma.
 4. Aynı dosyayı iki kez okuma; ilk okuduğunu hatırla.
 5. İş bitince dur. "Bir de şunu kontrol edeyim" adımları maliyeti katlar.
+6. Fazı yol haritasında ARAMA — tek komutla oku:
+   `python3 ~/.agents/skills/tur/scripts/yol-haritasi.py --dosya {YOL_HARITASI} goster {FAZ_ID} --bagimli`
+   Çıktı fazın tam bloğu + bağımlı fazların durumudur. `grep -A`, `grep -n` ve üst üste
+   binen `sed -n 'X,Yp'` pencereleriyle blok avlamak YASAK (ölçüldü 23 Eyl 2026: tur başına
+   5-8 deneme-yanılma çağrısı, oysa blok 2,6 KB ve tek çağrıda gelir).
 ```
 
 Ayrıca **kapsamı sen dar tut**: en fazla 3 atomik iş, tahminen 25 adımı aşacaksa işi ikiye böl
 ve ikinci yarıyı bir sonraki tura bırak. İki küçük tur, bir büyük turdan ucuzdur.
+
+## 4c. Commit öncesi kapı provası — ürettiğin prompta ZORUNLU olarak yaz
+
+Commit kancası her turda lint ve hızlı test paketini koşar. Kırmızıysa turun işi commit
+EDİLEMEZ, sahnede kalır ve döngü insan kararı bekler — tur boşa gider.
+
+Ölçüldü 22–23 Eyl 2026, PROJEC: üç tur üst üste bu yüzden durdu. Biri dosya sonunda
+satır sonu eksikliği (W292), biri 104 karakterlik satır (E501), biri de yeni testteki
+bildirilmemiş `skipif` idi. Üçü de commit öncesi 15 saniyelik bir koşuyla görülürdü;
+üçü de bir insanın gelip kapıyı açmasını bekledi.
+
+Yazdığın promptun SON atomik işi daima şu blok olmalı:
+
+```
+## Commit öncesi kapı provası (atlanamaz)
+1. Lint: `.venv/bin/python -m ruff check --fix .` (ya da projenin lint komutu)
+   → "All checks passed" görmeden commit etme.
+2. Hızlı test: `.tur-kapilar.json` içindeki `hizli_test` komutu
+   → "0 failed" görmeden commit etme.
+3. Yeni test dosyasında `pytest.skip` ya da `skipif` kullandıysan atlama
+   envanterine bildir; bildirmezsen envanter kapısı kırmızı olur.
+```
 
 ## 5. Sınırlar
 

@@ -128,7 +128,7 @@ ZAMAN="${TUR_INCELEYICI_TIMEOUT:-1800}"
 AJAN="${TUR_INCELEYICI_AJAN:-${TUR_OPENCLAW_AJAN:-}}"
 [ -n "$AJAN" ] || { echo "TUR_INCELEYICI_AJAN (ya da TUR_OPENCLAW_AJAN) tanımsız — --agent olmadan inceleyici oturumu açılamaz" >&2; exit 5; }
 KOK="${TUR_KOK:-$PWD}"
-TMP=$(mktemp); GIRDI_TAM=$(mktemp); trap 'rm -f "$TMP" "$TMP.err" "$GIRDI_TAM"' EXIT
+TMP=$(mktemp); GIRDI_TAM=$(mktemp); ISARET=$(mktemp); trap 'rm -f "$TMP" "$TMP.err" "$GIRDI_TAM" "$ISARET"' EXIT
 [ -s "$GIRDI" ] || { echo "girdi talimatı boş: $GIRDI" >&2; exit 3; }
 
 # UTF-8 koru (OpenClaw fatal TextDecoder) + çıktı sözleşmesini talimatın SONUNA ekle.
@@ -190,10 +190,30 @@ PY
 
 for M in "$MODEL" "$YEDEK"; do
   kos "$M"; RC=$?
-  [ "$RC" = 0 ] && break
-  echo "inceleyici modeli başarısız ($M · rc=$RC)" >&2
-  [ "$RC" = 5 ] && exit 5
+  if [ "$RC" != 0 ]; then
+    echo "inceleyici modeli başarısız ($M · rc=$RC)" >&2
+    [ "$RC" = 5 ] && exit 5
+    continue
+  fi
+  ayristir_ve_yaz "$TMP.metin" "$KOK" "$CIKTI" && exit 0
+  # 19 Eyl 2026 — ARAÇLI İNCELEYİCİ İSTİSNASI (ölçüldü: PROJEF Tur338/F250, qwen3.8-flash).
+  # Bu ajanın DOSYA YAZMA yetkisi var; blok sözleşmesini kullanmak yerine dosyaları
+  # (yeni prompt + .tur-faz-sonuc + ACIK_SORUNLAR + CURRENT_STATE) DOĞRUDAN yazabiliyor.
+  # Kural: KANIT DİSKTE VARSA tur geçerlidir.
+  _yeni=$(find "$KOK/prompts" -maxdepth 1 -name '*.md' -newer "$ISARET" ! -name 'ACTIVE_TURN.md' 2>/dev/null | head -1)
+  if [ -n "$_yeni" ] && [ -s "$KOK/.tur-faz-sonuc" ]; then
+    echo "inceleyici dosyaları DOĞRUDAN yazdı (blok yok) — kabul: $(basename "$_yeni")" >&2
+    [ -f "$KOK/prompts/ACTIVE_TURN.md" ] && cmp -s "$_yeni" "$KOK/prompts/ACTIVE_TURN.md" \
+      || cp "$_yeni" "$KOK/prompts/ACTIVE_TURN.md"
+    [ -s "$CIKTI" ] || printf 'İnceleyici dosyaları doğrudan yazdı (blok sözleşmesi kullanılmadı).\nYeni prompt: %s\nKarar: %s\n' \
+      "$(basename "$_yeni")" "$(head -1 "$KOK/.tur-faz-sonuc")" > "$CIKTI"
+    exit 0
+  fi
+  # 19 Eyl 2026 — BLoK YOK + DOSYA YOK: model yalnız özet yazdı (ölçüldü, aynı gün ikinci
+  # devral). Eskiden burada düşüyorduk; artık YEDEK modele bir şans verilir (yeni $ISARET
+  # ile), yoksa yine düşer.
+  echo "inceleyici $M artefakt üretmedi (blok yok, yeni dosya yok) — yedek denenecek" >&2
+  : > "$ISARET"
 done
-[ "${RC:-3}" = 0 ] || exit "${RC:-3}"
-ayristir_ve_yaz "$TMP.metin" "$KOK" "$CIKTI" || exit 3
-exit 0
+echo "inceleyici ne blok ne dosya üretti — tur düştü" >&2
+exit 3

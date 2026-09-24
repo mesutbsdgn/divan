@@ -85,10 +85,36 @@ bir betik yoktur — skill'i güncellemek komutu da günceller.
 | `tur yol PROJE` | yol haritası durumu |
 | `tur harita PROJE isaretle F03 --kanit "…"` | deftere elle yazar (§1b) |
 | `tur nobetci PROJE --tur 15` | döngüyü hedefe kadar ayakta tutar; durunca **sebebine bakar** (§1e) |
-| `tur paket PROJE` | **tek komut = tek paket**: sıradaki 10 fazı (`TUR_PAKET_BOYUT`) nöbetçiyle arka planda (`nohup` + `caffeinate`) koşturur; bitince **ajansız** kontrol (`TUR_PAKET_KONTROL` + tani + defter + ağaç) yazar → `~/.tur-paket/PROJE/SON/KONTROL.md`, macOS bildirimi. `--goster` · `--durum` · `--kontrol` |
+| `tur paket PROJE` | **tek komut = tek paket**: sıradaki 10 fazı (`TUR_PAKET_BOYUT`) nöbetçiyle arka planda (`nohup` + `caffeinate`, **kendi oturumunda** — başlatan süreç/geçit yeniden başlasa da ölmez, 5.34.0) koşturur; bitince **ajansız** kontrol (`TUR_PAKET_KONTROL` + tani + defter + ağaç; ölçüm komutları paketin başlangıç commit'ini `$TUR_PAKET_ONCE` olarak görür → `TUR_ARALIK="${TUR_PAKET_ONCE:-HEAD~60}..HEAD"`) yazar → `~/.tur-paket/PROJE/SON/KONTROL.md`, macOS bildirimi. `--goster` · `--durum` · `--kontrol` |
 | `tur dogrula PROJE [--ornek N]` | kapanmış fazların kapılarını YENİDEN ölçer — sonraki faz bozmuş olabilir |
 | `tur sinav` | kritik yolları sahte projede koşturur — kod değiştikten sonra ÇALIŞTIR |
 | `tur tani [PROJE…]` | sağlık denetimi (§1c) |
+| `tur ikili [PROJE [UYG INC] [--uygula]]` | uygulayıcı/inceleyici kombinasyonunu gösterir, seçer, **modelin o motorda var olduğunu** denetler (5.35.0) · `--envanter` |
+
+### Uygulayıcı / inceleyici kombinasyonu (5.35.0)
+
+Profil dosyasını elle düzenleme. Her adaptör modeli **başka değişkenden** okur (Claude
+inceleyici `TUR_INCELEYICI_MODEL_CLAUDE`, Codex inceleyici `TUR_INCELEYICI_MODEL_CODEX`,
+OpenClaw/OpenCode düz `TUR_*_MODEL`); elle yazılınca model yanlış değişkene gider ve
+sessizce varsayılan koşar. `tur ikili` doğru değişkene yazar, envanterde olmayan modeli
+reddeder, mühür kapısını korur, profili yedekler, bloğu profilin sonuna koyar.
+
+```bash
+tur ikili                                   # bütün profiller + uyum denetimi
+tur ikili --envanter                        # motor başına kullanılabilir modeller
+tur ikili PROJEA codex:gpt-5.6-luna ollama:glm-5.3:cloud --uygula          # GPT uygulayıcı · Ollama inceleyici
+tur ikili PROJEA openclaw:qwen-token-plan/deepseek-v4.1-flash sonnet --uygula  # DeepSeek (Alibaba) · Sonnet
+```
+
+| Motor | Uygulayıcı | İnceleyici | Not |
+|---|---|---|---|
+| `claude:` | ✓ | ✓ | `sonnet`/`opus`/`fable` kısayol |
+| `codex:` | ✓ | ✓ | model adları `~/.codex/models_cache.json` |
+| `openclaw:` | ✓ | ✗ | uygulayıcıda `TUR_OPENCLAW_AJAN` (izole ajan) şart; inceleyici olarak dosya yazamaz |
+| `opencode:` / `ollama:` | ✓ | ✓ | `ollama:<m>` = `opencode:ollama/<m>`; model `opencode.json` + `ollama list`'te olmalı |
+
+Varsayılan inceleyici 5.35.0'dan beri `claude-inceleyici.sh` (eskiden dosya yazamayan
+`openclaw.sh`); doktor `openclaw.sh` inceleyiciyi ve envanterde olmayan modeli **HATA** sayar.
 
 Ek bayraklar olduğu gibi geçer: `--arkaplan` · `--dk <dk>` · `--kontrol` · `--zorla`.
 Eski adlar (`tur-baslat`, `tur-doktor`) çalışmaya devam eder.
@@ -249,6 +275,35 @@ hangisi neden takıldı. Amacı tek bir soruyu her zaman cevaplayabilmektir: *d�
 
 Dosya: proje kökünde `YOL_HARITASI.md`. Betik: `scripts/yol-haritasi.py`.
 Yoksa döngü eskisi gibi çalışır — bu bölüm tamamen isteğe bağlıdır.
+
+**Defteri ASLA `grep -A` / `sed -n` ile tarama.** Defter büyür (ölçüldü 23 Eyl 2026,
+PROJEF: 522 KB · 211 faz); kimliğe göre okumanın tek doğru yolu şudur:
+
+```bash
+yol-haritasi.py --dosya docs/YOL_HARITASI.md goster F313 --bagimli   # tek blok + bağımlılık durumu
+yol-haritasi.py --dosya docs/YOL_HARITASI.md sonraki                 # sıradaki uygun fazın bloğu
+yol-haritasi.py --dosya docs/YOL_HARITASI.md sonraki -n 10 --liste   # plan: tek satırlık başlıklar
+```
+
+`goster` 2,8 KB basar; aynı bloğu kabuk komutlarıyla aramak ölçülen koşularda 5-8 tur
+deneme-yanılma ediyordu (yanlış desen → `grep -n` → üst üste binen `sed` pencereleri) ve
+her çağrı bütün konuşmayı yeniden gönderdiği için bedeli bloğun kat kat üstüne çıkıyordu.
+
+**Defter büyüdükçe kapanmışları arşive taşı.** `arsivle` canlı defteri küçültür, hiçbir
+satırı silmez; taşınan bloklar `YOL_HARITASI_ARSIV.md`ye bayt bayt aynı gider:
+
+```bash
+yol-haritasi.py --dosya docs/YOL_HARITASI.md arsivle                     # kuru koşum
+yol-haritasi.py --dosya docs/YOL_HARITASI.md arsivle --iptalleri-de --uygula
+```
+
+Canlı defterde KALAN: açık/engelli her faz · son 10 kapanmış (`--son-bitti`) · açık bir
+fazın `bagimli:` satırında adı geçen kapanmış fazlar. Beş güvence tutmazsa hiçbir dosya
+yazılmaz: satır çoklu kümesi korunur · biçim denetimi temiz · kapanmış faz kümesi aynı ·
+sıradaki faz listesi aynı · erişilmez faz kümesi aynı · taşınan her blok md5 eşit.
+Arşivdeki faz "tanımsız" sayılmaz; `goster` onu arşivden okur, `dogrula` bağımlılığını
+kabul eder. **Döngü koşarken uygulama** — mühür yazan turla yarışır; `--uygula`yı döngü
+durduğunda çalıştır.
 
 ### Biçim (v1)
 
@@ -560,11 +615,66 @@ başlatmaz, bekler. İki sürücü aynı köprüye yazarsa turlar birbirini ezer
 | `--deneme K` | yeniden başlatma tavanı (öntanımlı 3) |
 | `--bekle-pid P` | önce o süreç bitsin, taban ondan sonra alınsın |
 
+**Bütçe kapıları (5.30.0).** Profilden okunur, bayrak değildir. İkisi de **nöbetçi
+oturumu geneline** bakar ve koşu sebebinden bağımsız çalışır:
+
+| Değişken | Ne bağlar | Ne zaman koy |
+|---|---|---|
+| `TUR_NOBET_HAM_TAVANI` | oturum boyunca biriken **ham** token (öntanımlı 50.000.000) | her profilde |
+| `TUR_NOBET_USD_TAVANI` | oturum boyunca biriken **gerçek dolar** (öntanımlı 0 = kapalı) | yalnız $ raporlayan adaptörde |
+
+
 > [!WARNING]
-> Nöbetçi **kotayı denetlemez**. Kota bitince döngü `rc=2` ile temiz durur, nöbetçi
-> bunu kurtarılamaz sayıp çekilir — ama o ana kadar harcanan geri gelmez. Gece boyu
-> koşacaksan hedefleri ve model seçimini önden ölç: aynı işte Opus, Sonnet'in birkaç
-> katıdır.
+> **Döngünün kendi tavanları oturumu bağlamaz — nöbetçininkiler bağlar.**
+> 20 Eyl 2026'da ölçülen üç katmanlı arıza, bu ayrımın niçin olduğunu anlatır:
+>
+> 1. **Döngünün `TUR_TOKEN_TAVANI`'ı önbellekten okunan token'ı saymaz** (bkz.
+>    `runners/claude.sh`: `sayac=taze+yaz+cik`). Sağlayıcı ise hepsini faturalar.
+>    Ölçülen fark **6,6–11,1 kat** — yani `14000000` yazan bir tavan pratikte
+>    ~150 milyon ham token izni demektir. Fark tesadüf değil: %91 önbellek
+>    isabetinin tersidir (1 ÷ 0,09 ≈ 11).
+> 2. **Nöbetçi eskiden tavan/süre dolmasını "geçici aksaklık" sayıp yeniden
+>    başlatıyordu** — durma listesinde yoktu, varsayılan dala düşüyordu.
+> 3. **Her yeniden başlatma döngünün sayacını sıfırlıyordu** (`tur-dongu.sh`:
+>    `TOP_TOK=0`). Üç deneme = tavanın üç katı.
+>
+> Çarpım: 14M tavan × ~11 kat × 3 deneme ≈ **460 milyon token.** 18–19 Eylül'de
+> ölçülen günlük 453M ve 507M ile birebir örtüşür. Sorun "kontrolsüz döngü"
+> değildi — turlar meşru iş yapıyordu; **bütçe bağlamıyordu.**
+>
+> Bu yüzden `TUR_NOBET_HAM_TAVANI` ve `TUR_NOBET_USD_TAVANI` nöbetçide durur:
+> oturum geneline bakarlar, sebepten bağımsızdırlar, sıfırlanmazlar.
+>
+> **Ölçüm reçetesi:** gerçek faturalanan hacim
+> `grep -oE 'ham [0-9,]+' reports/nobetci-*.log` toplamıdır. Döngünün bastığı
+> "toplam N token" satırı bunu **vermez**.
+
+> [!IMPORTANT]
+> **USD tavanı koymadan önce sor: bu adaptör gerçek dolar raporluyor mu?**
+> - `claude-inceleyici.sh` → Claude CLI'ın `total_cost_usd` değerini yazar. **Evet.**
+> - `codex-*.sh` → maliyeti sabit `0` yazar, "abonelik" basar. ChatGPT aboneliğinde
+>   marjinal token ücreti yoktur. **Hayır.**
+> - `openclaw-*.sh` / `opencode.sh` (Alibaba token-plan, Ollama bulut) → ön ödemeli
+>   **kota**, dolar değil. **Hayır.**
+>
+> Cevap hayırsa USD tavanı koyma; ham tavanını kullan. `openclaw.json`'daki
+> `cost: 0` alanları bu sağlayıcılar için **doğrudur** — oraya fiyat uydurmak
+> tavanın sahte sayıyla tetiklenmesine yol açar, ki bu hiç tetiklenmemekten kötüdür.
+> 20 Eyl 2026'da PROJEF'te `TUR_MALIYET_TAVANI=120` tam bu yüzden ölüydü:
+> iki aşaması da abonelik/kota. Yanlış güven veriyordu, 0'a çekildi.
+
+> [!CAUTION]
+> **`~/.gemini/config/skills/tur` bir SEMBOLİK BAĞDIR**, ayrı kopya değil —
+> `~/.agents/skills/tur`'u gösterir, inode'lar aynıdır. PROJEF o yoldan
+> koşar ama dosya tektir; bir kez düzeltmek yeter.
+>
+> **Tuzak (20 Eyl 2026'da yaşandı):** "iki kopya var" varsayıp iki yol üzerinde
+> döngüyle yedek alırsan, ikinci tur ZATEN YAMALANMIŞ dosyayı yedekler ve ilk
+> turdaki temiz yedeği ezer — geri dönüş yolun yok olur. Yedeği **tek yoldan**
+> ve **tek kez** al; aldıktan sonra `ls -la` ile boyutunu orijinalle karşılaştır.
+>
+> Koşan betikleri her zaman `mv` ile atomik değiştir; yerinde düzenleme koşan
+> bash'i bozar.
 
 ---
 
@@ -765,6 +875,17 @@ Rapor geldiğinde sırayla şu 7 adımı işlet:
 Prompt TEK bir kod bloğu olarak üretilir ve doğrudan semantik adıyla `prompts/{PROJE}_{FAZ}_Tur{NN}_{KONU}.md` (ve otomasyon kolaylığı için `prompts/ACTIVE_TURN.md`) dosyasına yazılır:
 
 ### BLOK A: DONDURULMUŞ PREFIX (Statik — Turlar Arasında Harfi Harfine Aynı)
+
+> [!IMPORTANT]
+> **5.34.0 — Blok A'yı model değil sürücü yerleştirir.** Profil dizininde `<PROJE>.blok-a.md`
+> varsa (ya da `TUR_BLOKA_DOSYASI` verilmişse) döngü ve `tur devral`, inceleyici promptu yazdıktan
+> hemen sonra `scripts/blok-a-sabitle.py` ile Blok A'yı o dosyadan geri koyar: `ACTIVE_TURN.md` ve
+> ona bayt bayt eşit adlı prompt birlikte düzeltilir, Blok B'ye dokunulmaz, kayma günlüğe
+> `⚠ Blok A: inceleyici kaydırdı → sürücü geri yükledi` diye düşer. Niçin: 19 Eyl 2026 PROJEF'te
+> bir günde üç kayma, üç biçim (fazla boş satır · yazım bozulması · eski sürüme dönüş); "bayt bayt
+> kopyala" kuralı yazılıydı ve durdurmadı. Bilinçli yükseltme artık **insanın** işidir: donmuş
+> dosyayı güncelle (ve anayasadaki md5'i). Geçmiş bir promptu düzeltmek için:
+> `blok-a-sabitle.py --donmus profiller/<PROJE>.blok-a.md prompts/<dosya>.md`
 1. **Sistem Anayasası & Mutlak Kısıtlar:** Profildeki değişmezler, proje sabitleri koruması, CI nöbetçileri, kasten bozma ilkesi.
 2. **Standart Rapor Formatı:** Gerçek test sayıları, commit SHA'ları, kasten bozma kanıtı, sapmalar, ölçülmeyenler, süre. Raporun **`reports/ACTIVE_REPORT.md`** dosyasına ve **Blok B §1'de adı verilen** kalıcı rapor dosyasına yazılacağı şartı.
    > 🔴 Blok A'da tur numarası GEÇMEZ — `{NN}` içeren bir yol buraya yazılırsa prefix cache o satırdan itibaren çöker (ölçülmüş vaka: §6A "Prefix'i kıran tek karakter").

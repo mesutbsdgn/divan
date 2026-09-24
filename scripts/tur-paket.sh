@@ -116,12 +116,22 @@ kontrol(){
     else echo "- ✗ tur tani: HATA"; sed -n '/^HATA (/,/^UYARI/p' "$dir/tani.log" | head -12 | sed 's/^/    /'; kirmizi="$kirmizi tani"; fi
     if python3 "$YH" --dosya "$YOLH" dogrula >"$dir/defter.log" 2>&1; then echo "- ✓ defter biçimi geçerli"
     else echo "- ✗ defter biçimi bozuk: $(tail -1 "$dir/defter.log")"; kirmizi="$kirmizi defter"; fi
-    if [ -z "$(git status --porcelain 2>/dev/null)" ]; then echo "- ✓ çalışma ağacı temiz"
-    else echo "- ✗ çalışma ağacında commit'lenmemiş dosya var:"; git status --porcelain | head -8 | sed 's/^/    /'; kirmizi="$kirmizi agac"; fi
+    # Döngünün KENDİ işletim günlükleri (DONGU_GUNLUGU.md, nöbetçi logu, .tur köprü
+    # dosyaları) son faz commit'inden SONRA yazılır → paket sonunda her zaman "kirli"
+    # görünür ama bu iş değil, döngünün nefesi. Bunlar 'agac' hükmünü tetiklemez;
+    # yine de görünür kalsınlar diye listelenir. Gerçek (ürün/test/defter) kirlilik kırmızıdır.
+    dongu_gunlugu='(^| )(reports/DONGU_GUNLUGU\.md|reports/nobetci-[0-9].*\.log|reports/DONGU_[0-9].*\.log|\.tur-[A-Za-z-]*)$'
+    gercek_kirli=$(git status --porcelain 2>/dev/null | grep -vE "$dongu_gunlugu")
+    dongu_kirli=$(git status --porcelain 2>/dev/null | grep -E "$dongu_gunlugu")
+    if [ -z "$gercek_kirli" ]; then
+      echo "- ✓ çalışma ağacı temiz${dongu_kirli:+ (döngü günlükleri hariç: $(printf '%s' "$dongu_kirli" | wc -l | tr -d ' ') dosya, iş değil)}"
+    else echo "- ✗ çalışma ağacında commit'lenmemiş İŞ dosyası var:"; printf '%s\n' "$gercek_kirli" | head -8 | sed 's/^/    /'; kirmizi="$kirmizi agac"; fi
     while IFS= read -r satir; do
       [ -z "$satir" ] && continue
       i=$((i + 1))
-      bash -c "$satir" >"$dir/olcum_$i.log" 2>&1 </dev/null; rc=$?
+      # TUR_PAKET_ONCE: paketin başlangıç commit'i — ölçüm komutu aralığı pakete daraltabilsin
+      # (19 Eyl 2026: sabit HEAD~60, önceki paketin silme beyanını her pakette kırmızı gösterdi).
+      TUR_PAKET_ONCE="$once" bash -c "$satir" >"$dir/olcum_$i.log" 2>&1 </dev/null; rc=$?
       son=$(grep -av '^\s*$' "$dir/olcum_$i.log" | tail -1 | cut -c1-140)
       if [ "$rc" = 0 ]; then echo "- ✓ \`$(printf '%s' "$satir" | cut -c1-70)\` → ${son:-tamam}"
       else echo "- ✗ \`$(printf '%s' "$satir" | cut -c1-70)\` → rc $rc · ${son:-çıktı yok} (günlük: $dir/olcum_$i.log)"; kirmizi="$kirmizi olcum$i"; fi
@@ -161,7 +171,7 @@ goster)
   echo "$PROJE · defterde $n bekleyen faz · paket boyutu $BOYUT"
   echo "sıradaki paket (defter sırası; bağımlılık sırayı değiştirebilir):"
   bekleyenler | head -n "$BOYUT" | sed 's/^/  /'
-  echo "roller: uygulayıcı $(basename "${TUR_UYGULAYICI_RUNNER:-?}" .sh) · ${TUR_UYGULAYICI_MODEL:-?} │ inceleyici $(basename "${TUR_INCELEYICI_RUNNER:-?}" .sh) · ${TUR_INCELEYICI_MODEL_CLAUDE:-?} (${TUR_INCELEYICI_EFFORT:-varsayılan})"
+  echo "roller: $(python3 "$SKILL/scripts/tur-ikili.py" --satir "$PROJE" 2>/dev/null || echo '?')"   # 5.35.0: her adaptörün kendi model değişkeni
   ;;
 durum)
   p=$(kosan_paket); d=$(son_dizin)
@@ -227,12 +237,16 @@ baslat)
     fi
   fi
   DIZIN="$ARSIV/$(date +%Y%m%d-%H%M%S)"; mkdir -p "$DIZIN"
-  nohup caffeinate -is "$BEN" "$PROJE" __kos --boyut "$BOYUT" --dizin "$DIZIN" >"$DIZIN/kosu.log" 2>&1 </dev/null &
+  # Kendi oturumunda (setsid) başlar: başlatan sürecin grubundan kopar. Ölçüldü 19 Eyl 2026,
+  # PROJEF: paket OpenClaw ajanından başlatılmıştı; geçit 19:00:33'te yeniden başlayınca
+  # launchd süreç grubunu kapattı ve paket, sürücü, nöbetçi F254 turunun ortasında öldü.
+  nohup python3 -c 'import os,sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
+    caffeinate -is "$BEN" "$PROJE" __kos --boyut "$BOYUT" --dizin "$DIZIN" >"$DIZIN/kosu.log" 2>&1 </dev/null &
   pid=$!; disown 2>/dev/null || true
   echo "$pid" >"$DIZIN/pid"
   echo "PAKET BAŞLADI · $PROJE · $BOYUT faz · pid $pid (arka planda; bu terminali kapatabilirsin)"
   bekleyenler | head -n "$BOYUT" | sed 's/^/  /'
-  echo "roller: uygulayıcı ${TUR_UYGULAYICI_MODEL:-?} │ inceleyici ${TUR_INCELEYICI_MODEL_CLAUDE:-?} (${TUR_INCELEYICI_EFFORT:-varsayılan})"
+  echo "roller: $(python3 "$SKILL/scripts/tur-ikili.py" --satir "$PROJE" 2>/dev/null || echo '?')"   # 5.35.0: her adaptörün kendi model değişkeni
   echo "izle:     tur paket $PROJE --durum"
   echo "durdur:   tur dur $PROJE"
   echo "bitince:  bildirim gelir · rapor ~/.tur-paket/$PROJE/SON/KONTROL.md"
