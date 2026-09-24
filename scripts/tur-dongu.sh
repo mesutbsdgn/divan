@@ -21,6 +21,11 @@ TOP_TOK=0; TOP_USD=0   # kod = yerelde yazar+commit'ler · kopru = yalnız promp
 IZINLI_YOLLAR="${TUR_IZINLI_YOLLAR:?TUR_IZINLI_YOLLAR gerekli — git add -A yasağının karşılığı}"
 UYG="${TUR_UYGULAYICI_RUNNER:-$RUNNERS/claude.sh}"
 INC="${TUR_INCELEYICI_RUNNER:-$RUNNERS/claude-inceleyici.sh}"   # 5.35.0: openclaw.sh dosya yazamaz
+# 5.36.0 — GITHUB KİPİ (TUR_GITHUB=1): her faz güncel main'den kendi dalında (tur/<issue>-<faz>),
+# kabul GitHub test koşusundan okunur, mühürlenen fazın PR'ı birleştirilir, tur özeti Issue'ya düşer,
+# "Tur kontrol" Issue'sundaki /tur komutları okunur. Kapalıyken hiçbir satırı çalışmaz.
+GH="${TUR_GITHUB_BETIK:-$HOME/.agents/skills/tur/scripts/tur-github.sh}"
+GITHUB="${TUR_GITHUB:-0}"
 # YOL HARITASI — fazlarin tek gercek kaynagi. Yoksa dongu eskisi gibi calisir.
 YOLH="${TUR_YOL_HARITASI:-$KOK/YOL_HARITASI.md}"
 YH="${TUR_YH_BETIK:-$HOME/.agents/skills/tur/scripts/yol-haritasi.py}"
@@ -41,7 +46,7 @@ cd "$KOK" || exit 2
 [ -x "$INC" ] || { echo "inceleyici adaptörü çalıştırılabilir değil: $INC" >&2; exit 2; }
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "git deposu değil: $KOK" >&2; exit 2; }
 DAL=$(git branch --show-current)
-if [ "$MOD" = kod ]; then
+if [ "$MOD" = kod ] && [ "$GITHUB" != 1 ]; then   # GitHub kipinde ilk tur faz dalını kendisi açar
   case "$DAL" in main|master|"") echo "REDDEDİLDİ: '$DAL' üzerinde gözetimsiz döngü koşmaz." >&2; exit 3;; esac
 fi
 [ -s prompts/ACTIVE_TURN.md ] || { echo "prompts/ACTIVE_TURN.md yok/boş — ilk turu Özellik 1 ile kur." >&2; exit 4; }
@@ -128,6 +133,7 @@ yolh_etiket(){ case "${1#$2/}" in /*) printf '%s' "$1";; *) printf '%s' "${1#$2/
 son_no(){ ls -1 reports 2>/dev/null | sed -n "s/^${PROJE}_[A-Za-z0-9]*_Tur0*\([0-9]\{1,\}\)_[A-Za-z0-9_]*raporu\.md$/\1/p" | sort -n | tail -1; }
 
 for (( t=1; t<=MAX_TUR; t++ )); do
+  [ "$GITHUB" = 1 ] && bash "$GH" komut 2>/dev/null | while read -r _k _r; do log "GitHub komutu: /tur $_k${_r:+ $_r}"; done
   [ -f "$DUR" ] && { log "DUR dosyası — temiz duruş"; break; }
   gec=$(( ($(date +%s) - BAS) / 60 ))
   [ "$gec" -ge "$SURE_DK" ] && { log "süre bütçesi doldu (${gec}dk)"; break; }
@@ -164,6 +170,14 @@ for (( t=1; t<=MAX_TUR; t++ )); do
   FAZ_ID="${FAZ_ID:-—}"
   export TUR_FAZ_ID="$FAZ_ID"   # kapı kiti: gözetimsiz çekirdek beyanı etkin fazı göstermeli
   [ "$YOLH_VAR" = 1 ] && log "faz kimliği: $FAZ_ID"
+  if [ "$GITHUB" = 1 ]; then
+    if _GD=$(bash "$GH" dal "$FAZ_ID" 2>&1); then
+      [ "$_GD" != "$DAL" ] && log "GitHub kipi: faz dalı $(printf '%s' "$_GD" | tail -1)"
+      DAL=$(printf '%s' "$_GD" | tail -1)
+    else
+      log "🔴 GitHub kipi: faz dalı hazırlanamadı — $(printf '%s' "$_GD" | tail -1)"; break
+    fi
+  fi
 
   # 0a-4) RAPOR ADI SON ÇARE — etiket faz KİMLİĞİ biçimindeyse ve promptun FAZ_ID'si
   # BAŞKA BİR FAZI gösteriyorsa rapor adı FAZ_ID'den alınır.
@@ -278,9 +292,7 @@ for (( t=1; t<=MAX_TUR; t++ )); do
     if git commit -q -m "Tur${NO}: gözetimsiz döngü turu
 
 Rapor: $RAPOR · adaptör: $(basename "$UYG")
-Otomatik commit — insan incelemesi bekliyor.
-
-Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>"; then log "commit $(git log -1 --format=%h)"
+Otomatik commit — insan incelemesi bekliyor."; then log "commit $(git log -1 --format=%h)"
     else
       # 5.29.0 — Kanca reddetti. Eskiden sonuç hiç loglanmıyor, değişiklik sahnede kalıyor ve
       # SONRAKİ tur onun üstüne yazıyordu — ezilmenin tam kaynağı. Artık döngü durur.
@@ -631,6 +643,16 @@ Otomatik — kod commit'i bir önceki, bu onun defter karşılığı." 2>/dev/nu
       fi
     fi
 
+    # 5.36.0 — GitHub kipi: faz bu turda mühürlendiyse PR'ı birleştir (ya da bekle ve dur)
+    if [ "$GITHUB" = 1 ] && [ "$FAZ_ID" != "—" ] && grep -qE "^## \[x\] $FAZ_ID " "$YOLH" 2>/dev/null; then
+      if _GB=$(bash "$GH" birlestir "$FAZ_ID" 2>&1); then
+        log "GitHub kipi: $(printf '%s' "$_GB" | tail -1)"
+      else
+        log "⏸ GitHub kipi: $(printf '%s' "$_GB" | tail -1) — döngü duruyor"
+        [ "$GITHUB" = 1 ] && bash "$GH" ozet "$NO" "$FAZ_ID" >/dev/null 2>&1
+        break
+      fi
+    fi
     FAZ_SIMDI=$("$YH" --dosya "$YOLH" durum --sayi-bitti 2>/dev/null || echo "$FAZ_TABAN")
     FAZ_KAPANAN=$(( FAZ_SIMDI - FAZ_TABAN ))
     if [ "$FAZ_HEDEF" != 0 ]; then
@@ -643,6 +665,9 @@ Otomatik — kod commit'i bir önceki, bu onun defter karşılığı." 2>/dev/nu
     if ! "$YH" --dosya "$YOLH" sonraki -n 1 --liste >/dev/null 2>&1; then
       log "yol haritasında uygun faz kalmadı — temiz duruş"; break; fi
   fi
+
+  # 5.36.0 — tur özeti GitHub'a (Tur günlüğü + faz Issue'su)
+  [ "$GITHUB" = 1 ] && bash "$GH" ozet "$NO" "$FAZ_ID" >/dev/null 2>&1
 
   # BÜTÇE KAPISI — inceleyiciden SONRA: sonraki tur promptu daima üretilmiş olur
   if [ "$TOKEN_TAVANI" != 0 ] && [ "$TOP_TOK" -ge "$TOKEN_TAVANI" ]; then

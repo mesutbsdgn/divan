@@ -26,6 +26,7 @@
 #   tur tani [PROJE…]             sağlık denetimi
 #   tur kapi kur|olc|durum|beyanlar|bagsiz|guncelle|sina [PROJE]
 #   tur ikili [PROJE [UYG INC [--uygula]]] | --envanter   uygulayıcı/inceleyici seç + denetle
+#   tur github PROJE kur|durum|komut|bekci [--arka|--durdur]   GitHub kipi (5.36.0): faz dalı · PR · Issue · /tur komutları
 #                                 evrensel kapı kiti (ezilme · bağsız · beyan · kilit)
 #   tur kayit                     ortak skill bağlantılarını doğrula
 #   tur surum                     sürüm ve kurulum yolları
@@ -155,6 +156,26 @@ case "$KOMUT" in
            echo "kapı kiti sınavı (kendini kasten bozar)"
            python3 "$KOK/kapilar/tur_kapilari.py" sina | tail -1 | grep -q 'SINAV: \([0-9]*\)/\1$' || _rc=1
            exit "$_rc" ;;
+
+  github)  [ -n "${1:-}" ] && [ -n "${2:-}" ] || { echo "kullanım: tur github PROJE kur|durum|komut|bekci [--arka|--durdur]|dal F|olc|birlestir F" >&2; exit 1; }
+           _GP="$1"; shift; _PR="$KOK/profiller/$_GP.env"
+           [ -f "$_PR" ] || { echo "profil yok: $_PR" >&2; exit 1; }
+           set -a; . "$_PR" >/dev/null 2>&1; set +a
+           _GK="${TUR_KOK/#\$HOME/$HOME}"; cd "$_GK" || { echo "proje kökü yok: $_GK" >&2; exit 1; }
+           export TUR_PROJE="$_GP"
+           if [ "${1:-}" = bekci ]; then
+             case "${2:-}" in
+               --durdur) pkill -f "tur-github.sh bekci $_GP\$" && echo "bekçi durduruldu" || echo "koşan bekçi yok"; exit 0 ;;
+               --arka) mkdir -p "$HOME/.tur-paket/$_GP"; _GL="$HOME/.tur-paket/$_GP/github-bekci.log"
+                       pgrep -f "tur-github.sh bekci $_GP\$" >/dev/null && { echo "bekçi zaten koşuyor · günlük $_GL"; exit 0; }
+                       nohup python3 -c 'import os,sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
+                         bash "$KOK/scripts/tur-github.sh" bekci "$_GP" >>"$_GL" 2>&1 </dev/null &
+                       disown 2>/dev/null || true
+                       echo "bekçi arka planda (pid $!) · günlük $_GL · durdur: tur github $_GP bekci --durdur"; exit 0 ;;
+             esac
+             exec bash "$KOK/scripts/tur-github.sh" bekci "$_GP"
+           fi
+           exec bash "$KOK/scripts/tur-github.sh" "$@" ;;
 
   paket)   [ -n "${1:-}" ] || { echo "kullanım: tur paket PROJE [--goster|--durum|--kontrol] [--boyut N]" >&2; exit 1; }
            exec "$KOK/scripts/tur-paket.sh" "$@" ;;

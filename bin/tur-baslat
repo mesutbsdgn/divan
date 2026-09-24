@@ -154,8 +154,7 @@ PY
       git add .tur-kapilar.json tools/tur_kapilari.py .githooks >/dev/null 2>&1
       git commit -q -m "chore(kapi): tur kapı kiti asgari kipte kuruldu (tur baslat)" \
         -m "Bağsız ölçümü kapalı: ürün kökleri henüz ölçülmedi (tur kapi olc)." \
-        -m "Kapi-Degisikligi: kapı kiti kuruldu — tur baslat otomatik kurulumu $(date +%F)" \
-        -m "Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>" >/dev/null 2>&1 \
+        -m "Kapi-Degisikligi: kapı kiti kuruldu — tur baslat otomatik kurulumu $(date +%F)" >/dev/null 2>&1 \
         && echo "  kurulum commit'i atıldı" || echo "  ⚠ kurulum commit'i atılamadı — dosyalar çalışma ağacında"
     )
   fi
