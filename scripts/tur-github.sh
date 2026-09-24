@@ -207,7 +207,13 @@ PY
   printf '%s\n' "$cikti"
   local ozet; ozet=$(printf '%s\n' "$cikti" | tail -1)
   # kabul dosyaları ağaçta mı (ölçülmemiş dosya "yeşil" sayılmaz)
-  local eksik=""; for k in "$@"; do git ls-files --error-unmatch "${k%%::*}" >/dev/null 2>&1 || eksik="$eksik ${k%%::*}"; done
+  # Kabul yolları pytest köküne görelidir (PROJEF/PROJEG: backend/) — önce olduğu gibi, sonra
+  # TUR_GITHUB_TEST_KOK altında aranır. 24 Eyl 2026: yalnız kökte arayan ilk sürüm iki projede de
+  # her fazı "kabul dosyası yok" diye kırmızıya düşürürdü (sınav deposunda testler kökteydi).
+  local eksik="" kk y; kk="${TUR_GITHUB_TEST_KOK:-backend}"
+  for k in "$@"; do y="${k%%::*}"
+    git ls-files --error-unmatch "$y" >/dev/null 2>&1 || git ls-files --error-unmatch "$kk/$y" >/dev/null 2>&1 || eksik="$eksik $y"
+  done
   if [ -n "$eksik" ]; then echo "KABUL DOSYASI YOK:$eksik"; ozet="0 passed, 0 failed, 1 error in 0s"; echo "$ozet"; fi
   echo "worktree: ${sha:0:12}"
   local p f e; p=$(printf '%s' "$ozet" | grep -oE '[0-9]+ passed' | grep -oE '[0-9]+'); f=$(printf '%s' "$ozet" | grep -oE '[0-9]+ failed' | grep -oE '[0-9]+'); e=$(printf '%s' "$ozet" | grep -oE '[0-9]+ error' | grep -oE '[0-9]+')

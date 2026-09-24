@@ -848,6 +848,13 @@ TUR_MUHUR_TAM_PAKET_DOSYASI="reports/olcum_github.md"
 - Önbellekte `" 0 "` aramak kırmızı satırdaki `0 error`'u yeşil sandı ve **kırmızı PR birleşti**. Durum
   alanı konumuyla okunur; birleştirme yalnız bu dalın kodunu içeren yeşil ölçümle olur.
 - macOS'ta GNU `timeout` yok → `perl alarm`.
+- Kabul yolları pytest köküne göredir (`tests/x.py` aslında `backend/tests/x.py`): varlık denetimi
+  önce olduğu gibi, sonra `TUR_GITHUB_TEST_KOK` (varsayılan `backend`) altında arar. Kökte arayan ilk
+  sürüm gerçek projelerde her fazı "kabul dosyası yok" diye kırmızıya düşürürdü.
+- Projenin tur sonu kapısı sunucuda tam paket koşuyorsa GitHub kipinde gereksizdir: PROJEF'te
+  `TUR_KAPI_TUR_SONU='TUR_OLCUM_SUNUCU=0 bash tools/tur_olcum_paketi.sh'` (yerel kapılar kalır).
+- Paket sonu kontrolünde koşunun GENEL sonucuna bakma: izin verilen kırmızı iş (eslint) onu "failure"
+  yapar. İşleri tek tek değerlendir (PROJEG profili `TUR_PAKET_KONTROL`).
 
 **Sınanan yollar:** dal açma (Issue'lu/Issue'suz) · ölçüm + PR + `Closes #N` · mühür ✓ (önbellekten) ·
 otomatik birleştirme + Issue kapanması · özet · `/tur durum|dur|<bilinmeyen>` + tekrar işlememe ·
