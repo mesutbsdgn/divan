@@ -63,12 +63,17 @@ if [ "$YALNIZ_TP" = 1 ]; then
 fi
 
 # 2) Kabul testleri — HEAD'in geçici worktree'si
-agac=$(mktemp -d "${TMPDIR:-/tmp}/tur-muhur.XXXXXX"); rmdir "$agac"
-temizle(){ git -C "$kok" worktree remove --force "$agac" >/dev/null 2>&1; rm -rf "$agac"
+# Ağaç ile testlerin TMPDIR'i KARDEŞ dizindir: bazı projeler "canlı DB yolu" reddini "yol sistem
+# geçici dizininin altında mı" diye yapar; ağaç $TMPDIR altındaysa data/ yolu geçici sayılır ve
+# red testi yanlışlıkla kırmızı olur (ölçüldü 25 Eyl 2026, PROJEC F08:
+# test_canli_db_yolu_yapisal_red ana ağaçta yeşil, mühür ağacında kırmızı).
+gecici=$(CDPATH='' cd -- "$(mktemp -d "${TMPDIR:-/tmp}/tur-muhur.XXXXXX")" && pwd -P)
+agac="$gecici/agac"; mkdir "$gecici/tmp"
+temizle(){ git -C "$kok" worktree remove --force "$agac" >/dev/null 2>&1; rm -rf "$gecici"
            git -C "$kok" worktree prune >/dev/null 2>&1; }
 trap temizle EXIT
 git -C "$kok" worktree add --detach --quiet "$agac" HEAD || { echo "⛔ geçici worktree kurulamadı" >&2; exit 2; }
 echo "worktree: $(git -C "$agac" rev-parse HEAD)"
 cd "$agac" || exit 2
 env -u STOCK_AI_DB_PATH -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE PYTHONDONTWRITEBYTECODE=1 \
-  "$py" -m pytest -q -p no:cacheprovider "$@"
+  TMPDIR="$gecici/tmp" "$py" -m pytest -q -p no:cacheprovider "$@"
