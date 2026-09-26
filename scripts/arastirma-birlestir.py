@@ -35,7 +35,7 @@ commit) göstermelidir. Yoksa faz değil "Karar önerisi"dir.
 """
 import argparse, hashlib, os, pathlib, random, re, subprocess, sys, shutil, unicodedata
 
-BASLIK = re.compile(r"^## \[([ x~!\-])\] (F\d+)\s*·\s*(.*)$")
+BASLIK = re.compile(r"^(#{2,3}) \[([ x~!\-])\] ([FG]\d+)\s*·\s*(.*)$")
 META = re.compile(r"^-\s*([A-Za-zçğıöşüÇĞİÖŞÜ_]+)\s*:\s*(.*)$")
 CIT = re.compile(r"^\s*```+\s*[A-Za-z]*\s*$")
 
@@ -43,7 +43,7 @@ CIT = re.compile(r"^\s*```+\s*[A-Za-z]*\s*$")
 def fazlar(metin):
     """(kimlik, baslangic_satiri, bitis_satiri, im, baslik) listesi."""
     satirlar = metin.splitlines()
-    basliklar = [(i, m.group(2), m.group(1), m.group(3))
+    basliklar = [(i, m.group(3), m.group(2), m.group(4))
                  for i, s in enumerate(satirlar) if (m := BASLIK.match(s))]
     out = []
     for k, (i, fid, im, bas) in enumerate(basliklar):
@@ -88,8 +88,8 @@ def arsiv_kimlikleri(harita):
             continue
         for satir in ham.splitlines():
             if m := BASLIK.match(satir):
-                kimlik.add(m.group(2).upper())
-                baslik[sadelestir(m.group(3))] = m.group(2).upper()
+                kimlik.add(m.group(3).upper())
+                baslik[sadelestir(m.group(4))] = m.group(3).upper()
     return kimlik, baslik
 
 
@@ -112,7 +112,7 @@ def cit_soy(metin):
             satirlar.pop()
     # ilk '## ' başlığından öncesini at (plancının sohbet önsözü)
     for i, s in enumerate(satirlar):
-        if s.startswith("## "):
+        if re.match(r"^#{2,3} ", s):
             return "\n".join(satirlar[i:]).strip("\n"), i > 0
     return "\n".join(satirlar).strip("\n"), False
 
@@ -255,7 +255,7 @@ def main():
     p.add_argument("--harita", required=True)
     p.add_argument("--yeni", required=True)
     p.add_argument("--yedek", required=True)
-    p.add_argument("--sonraki", required=True, help="beklenen ilk yeni kimlik, örn F48")
+    p.add_argument("--sonraki", required=True, help="beklenen ilk yeni kimlik, örn F48 veya G19")
     p.add_argument("--hedef", type=int, default=0, help="istenen faz sayısı (aşılırsa uyarı)")
     p.add_argument("--rapor", default="")
     p.add_argument("--kok", default=os.environ.get("TUR_KOK", ""),
@@ -279,19 +279,34 @@ def main():
     sorun, uyari = [], []
     yeni, onsoz_vardi = cit_soy(ham)
     if onsoz_vardi:
-        uyari.append("plancı blokun başına metin koymuştu — ilk '## ' başlığından öncesi atıldı")
+        uyari.append("plancı blokun başına metin koymuştu — ilk faz başlığından öncesi atıldı")
     if ham.strip() != yeni:
         uyari.append("plancı çıktısı kod çiti/önsöz taşıyordu, temizlendi")
 
     # --- 1. yeni blok kendi içinde tutarlı mı --------------------------------
     yfaz, ysat = fazlar(yeni)
     if not yfaz:
-        sorun.append("yeni blokta hiç faz yok (başlık biçimi '## [ ] F48 · konu' olmalı)")
-    beklenen = int(a.sonraki.lstrip("Ff"))
+        sorun.append("yeni blokta hiç faz yok (başlık biçimi '## [ ] F48 veya G19 · konu' olmalı)")
+    if not re.fullmatch(r"[FGfg][0-9]+", a.sonraki):
+        print(f"REDDEDİLDİ — sonraki kimlik F/G biçiminde olmalı: {a.sonraki}")
+        return 3
+    beklenen_aile = a.sonraki[0].upper()
+    beklenen = int(a.sonraki[1:])
+    efaz, esat = fazlar(ozgun)
+    aileler = {f[0][0] for f in efaz}
+    if len(aileler) > 1:
+        sorun.append("canlı yol haritasında F/G faz aileleri karışık; otomatik birleştirme güvenli değil")
+    elif aileler and beklenen_aile not in aileler:
+        sorun.append(f"faz ailesi uyuşmuyor: defter {next(iter(aileler))}, yeni kimlik {beklenen_aile}")
+    seviye = "###" if any(BASLIK.match(s) and BASLIK.match(s).group(1) == "###" for s in esat) else "##"
+    yeni = re.sub(r"^#{2,3}(?= \[)", seviye, yeni, flags=re.M)
+    yfaz, ysat = fazlar(yeni)
     for sira, (fid, bas, son, im, fbas) in enumerate(yfaz):
         n = int(fid[1:])
+        if fid[0] != beklenen_aile:
+            sorun.append(f"faz ailesi uyuşmuyor: {fid}, beklenen {beklenen_aile}")
         if n != beklenen + sira:
-            sorun.append(f"kimlik sırası bozuk: {fid} bekleniyordu F{beklenen + sira:02d}")
+            sorun.append(f"kimlik sırası bozuk: {fid} bekleniyordu {beklenen_aile}{beklenen + sira:02d}")
         if im != " ":
             sorun.append(f"{fid} yeni faz ama durum imi '[{im}]' — yeni faz '[ ]' olmalı")
         meta = {}
@@ -350,7 +365,6 @@ def main():
         uyari.append(f"plancı hedefi aştı: {len(yfaz)} faz yazdı, {a.hedef} istenmişti")
 
     # --- 2. çakışma: kimlik VE başlık, canlı VE arşiv ------------------------
-    efaz, esat = fazlar(ozgun)
     eski_kimlik = {f[0] for f in efaz}
     eski_baslik = {sadelestir(f[4]): f[0] for f in efaz}
     ars_kimlik, ars_baslik = arsiv_kimlikleri(harita)

@@ -55,7 +55,7 @@ arkasındaki her şey durur.
 ne önsöz, ne açıklama, ne kod çiti:
 
 ```
-## Araştırma Genişlemesi — %%TARIH%% (%%SONRAKI%%–F..)
+## Araştırma Genişlemesi — %%TARIH%% (%%SONRAKI%% ve devamı)
 
 ## [ ] %%SONRAKI%% · tek cümlelik başlık
 - amac: bu faz bittiğinde sistemde NE değişmiş olacak
@@ -73,7 +73,7 @@ Atomik işler:
 
 Kasten bozma: hangi satırı bozunca hangi test kırmızı olmalı, sonra geri al.
 
-Commit: `feat(f..): …`
+Commit: `feat(<faz-kimliği>): …`
 ```
 
 `kaynak:` satırı **zorunludur** ve araştırmanın izidir; onsuz faz kabul edilmez.

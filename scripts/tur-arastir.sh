@@ -134,7 +134,14 @@ for _pid in $(pgrep -f "scripts/tur-dongu" 2>/dev/null); do
   esac
 done
 
-MEVCUT=$(grep -cE '^## \[.\] F[0-9]+' "$HARITA")
+FAZ_AILE=$(grep -m1 -E '^#{2,3} \[([ x~!-])\] [FG][0-9]+' "$HARITA" | sed -E 's/^#{2,3} \[([ x~!-])\] ([FG])[0-9]+.*/\2/')
+FAZ_AILE=${FAZ_AILE:-F}
+FAZ_AILE_SAYISI=$(grep -E '^#{2,3} \[([ x~!-])\] [FG][0-9]+' "$HARITA" | sed -E 's/^#{2,3} \[([ x~!-])\] ([FG])[0-9]+.*/\2/' | sort -u | wc -l | tr -d ' ')
+if [ "${FAZ_AILE_SAYISI:-0}" -gt 1 ]; then
+  echo "yol haritasında F/G faz aileleri karışık; araştırma güvenli biçimde durdu" >&2
+  exit 3
+fi
+MEVCUT=$(grep -cE "^#{2,3} \[.\] ${FAZ_AILE}[0-9]+" "$HARITA")
 # Tek kosuda cok faz istemek sentezi siglastirir: plancinin butun adaylari ayni
 # baglamda tartmasi gerekir. Varsayilan tavan 40; 150 basliga ulasmak icin komutu
 # birkac kez kos — her kosu bir onceki defteri kanit olarak okur, tekrar yazmaz.
@@ -276,7 +283,7 @@ log "  plancı rc=$rc"
 # Ajan bazen dosyayi yazmayi atlayip butun blogu sohbet metnine dokuyor. O metin
 # elimizde duruyor; faz basligi tasiyorsa isi cope atmak yerine oradan kurtariyoruz.
 # Kapi zaten her seyi yeniden denetleyecek — kurtarma guveni dusurmez.
-if [ ! -s "$IS/yeni-fazlar.md" ] && grep -qE '^## \[ \] F[0-9]+' "$IS/ozet-planci.md" 2>/dev/null; then
+if [ ! -s "$IS/yeni-fazlar.md" ] && grep -qE "^#{2,3} \[ \] ${FAZ_AILE}[0-9]+" "$IS/ozet-planci.md" 2>/dev/null; then
   log "  plancı dosyayı yazmamış — sohbet özetinden kurtarıldı"
   cp "$IS/ozet-planci.md" "$IS/yeni-fazlar.md"
 fi
@@ -297,7 +304,7 @@ echo
 echo "| | |"; echo "|---|---|"
 echo "| defter | \`$HARITA\` |"
 echo "| önce | $MEVCUT faz |"
-echo "| sonra | $(grep -cE '^## \[.\] F[0-9]+' "$HARITA") faz |"
+echo "| sonra | $(grep -cE "^#{2,3} \[.\] ${FAZ_AILE}[0-9]+" "$HARITA") faz |"
 echo "| eksen | $CANLI/$SAYI üretti |"
 echo "| kapı | $([ "$kapi" -le 1 ] && echo "geçti" || echo "REDDETTİ") |"
 echo "| yedek | \`$IS/YOL_HARITASI.yedek.md\` |"
@@ -331,7 +338,7 @@ log "rapor: $IS/RAPOR.md"
 # Olculdu 12 Eyl 2026: kaynak ornekleme denetimi agli ortamda uyari uretiyor, agsizda
 # uretmiyordu; ayni sinav bir kosuda gecip otekinde kaliyordu. Uyarilar RAPOR.md'de.
 if [ "$kapi" -le 1 ]; then
-  log "TAMAM — $PROJE defteri $(grep -cE '^## \[.\] F[0-9]+' "$HARITA") faza çıktı"
+  log "TAMAM — $PROJE defteri $(grep -cE "^#{2,3} \[.\] ${FAZ_AILE}[0-9]+" "$HARITA") faza çıktı"
   [ "$kapi" = 1 ] && log "  (uyarı var — ayrıntı: $IS/RAPOR.md)"
   exit 0
 fi

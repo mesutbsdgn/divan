@@ -135,6 +135,26 @@ else
   no "kuru koşu kabuk hatası verdi" "$(tail -2 "$SA/kuru.log")"
 fi
 
+# G-serisi regresyonu: PROJEB gibi ### [x] Gnn defterleri araştırma kimliği
+# üretiminde ve birleştirme kapısında F-serisiyle aynı güvenceleri taşımalı.
+echo "── G serisi kimlik ve birleştirme kapısı"
+GP="$SA/gproje"; mkdir -p "$GP"
+sed -E 's/^## \[([ x~!\-])\] F([0-9]+)/### [\1] G\2/' "$P/YOL_HARITASI.md" > "$GP/YOL_HARITASI.md"
+sed -E 's/^## \[([ x~!\-])\] F([0-9]+)/### [\1] G\2/' "$P/YOL_HARITASI_ARSIV.md" > "$GP/YOL_HARITASI_ARSIV.md"
+sed -E 's/^## \[([ x~!\-])\] F([0-9]+)/### [\1] G\2/' "$SA/iyi-fazlar.md" \
+  | sed -e 's/F03/G03/g' -e 's/F..)/G..)/g' > "$SA/g03.md"
+mkdir -p "$SA/gkanit"
+TUR_PROJE=ZZARASTIR TUR_KOK="$P" TUR_YOL_HARITASI="$GP/YOL_HARITASI.md" \
+  "$KOK_SKILL/scripts/arastirma-kanit.sh" "$SA/gkanit" >/dev/null 2>&1
+[ "$(cat "$SA/gkanit/.sonraki-kimlik" 2>/dev/null)" = G03 ] \
+  && ok "G defterinden sıradaki kimlik G03 hesaplandı" \
+  || no "G defterinde sonraki kimlik yanlış" "$(cat "$SA/gkanit/.sonraki-kimlik" 2>/dev/null)"
+TUR_BAGLANTI_ZORUNLU=1 "$KAPI" --harita "$GP/YOL_HARITASI.md" --yeni "$SA/g03.md" \
+  --yedek "$SA/g-yedek.md" --sonraki G03 --kok "$P" --kaynak-ornek 0 >/dev/null 2>&1
+[ $? -le 1 ] && grep -qE '^### \[ \] G03 ' "$GP/YOL_HARITASI.md" \
+  && ok "G03 birleştirildi ve ### başlık düzeyi korundu" \
+  || no "G03 birleştirme kapısından geçmedi" "$(tail -3 "$SA/g03.md")"
+
 echo "── eşzamanlılık kapıları"
 mkdir -p "$TUR_ARASTIRMA_DIZIN/ZZARASTIR"; echo $$ > "$TUR_ARASTIRMA_DIZIN/ZZARASTIR/.kilit"
 "$ARASTIR" ZZARASTIR --kuru >/dev/null 2>&1 \

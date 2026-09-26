@@ -14,6 +14,13 @@ HARITA="${TUR_YOL_HARITASI:-$KOK/YOL_HARITASI.md}"
 PROJE="${TUR_PROJE:-PROJE}"
 K="$IS/kanit.md"
 cd "$KOK" || exit 3
+FAZ_AILE=$(grep -m1 -E '^#{2,3} \[([ x~!-])\] [FG][0-9]+' "$HARITA" | sed -E 's/^#{2,3} \[([ x~!-])\] ([FG])[0-9]+.*/\2/')
+FAZ_AILE=${FAZ_AILE:-F}
+FAZ_AILE_SAYISI=$(grep -E '^#{2,3} \[([ x~!-])\] [FG][0-9]+' "$HARITA" | sed -E 's/^#{2,3} \[([ x~!-])\] ([FG])[0-9]+.*/\2/' | sort -u | wc -l | tr -d ' ')
+if [ "${FAZ_AILE_SAYISI:-0}" -gt 1 ]; then
+  echo "yol haritasında F/G faz aileleri karışık; araştırma güvenli biçimde durdu" >&2
+  exit 3
+fi
 
 # Projenin kendi yorumlayıcısı — çıplak python3 eksik paketle sahte sonuç üretir.
 PY=python3
@@ -96,15 +103,16 @@ fi
 echo "## 4. Mevcut faz envanteri — BU BAŞLIKLARIN HİÇBİRİNİ TEKRARLAMA"
 echo "Canlı defter:"
 echo '```'
-grep -E '^## \[.\] F[0-9]+' "$HARITA" | sed 's/^## //'
+grep -E "^#{2,3} \[.\] ${FAZ_AILE}[0-9]+" "$HARITA" | sed -E 's/^#{2,3} //'
 echo '```'
 for a in "${HARITA%.md}_ARSIV.md" "$(dirname "$HARITA")/YOL_HARITASI_ARSIV.md" "$(dirname "$HARITA")/ARCHIVE_LOG.md"; do
   [ -f "$a" ] || continue
-  n=$(grep -cE '^## \[.\] F[0-9]+' "$a" 2>/dev/null || echo 0)
+  n=$(grep -cE "^#{2,3} \[.\] ${FAZ_AILE}[0-9]+" "$a" 2>/dev/null || true)
+  n=${n:-0}
   [ "$n" = 0 ] && continue
   echo "Arşiv \`$(basename "$a")\` ($n faz) — bu konular ZATEN KAPANDI:"
   echo '```'
-  grep -E '^## \[.\] F[0-9]+' "$a" | sed 's/^## //'
+  grep -E "^#{2,3} \[.\] ${FAZ_AILE}[0-9]+" "$a" | sed -E 's/^#{2,3} //'
   echo '```'
 done
 echo
@@ -112,7 +120,7 @@ echo
 echo "## 5. Engelli fazlar ve kullanıcı kararı bekleyenler"
 echo "Engelliye bağlı iş yazma; bu konuda yeni faz da yazma."
 echo '```'
-grep -E '^## \[!\] F[0-9]+' "$HARITA" | sed 's/^## //' || echo "(engelli faz yok)"
+grep -E "^#{2,3} \[!\] ${FAZ_AILE}[0-9]+" "$HARITA" | sed -E 's/^#{2,3} //' || echo "(engelli faz yok)"
 echo '```'
 echo '```'
 awk '/^## Kullanıcı Kararı Bekleyenler/{f=1;next} /^## /{if(f)exit} f' "$HARITA" | head -40
@@ -173,9 +181,9 @@ echo "YENİ FAZLAR **%%SONRAKI%%** kimliğinden başlar ve boşluksuz ilerler."
 
 # sonraki kimlik: canlı + arşiv + ARCHIVE_LOG birleşiminin en büyüğü + 1
 SON=$( { cat "$HARITA"; for a in "${HARITA%.md}_ARSIV.md" "$(dirname "$HARITA")/YOL_HARITASI_ARSIV.md" "$(dirname "$HARITA")/ARCHIVE_LOG.md"; do [ -f "$a" ] && cat "$a"; done; } \
-  | grep -oE '^## \[.\] F[0-9]+' | grep -oE '[0-9]+' | sort -n | tail -1 )
+  | grep -oE "^#{2,3} \[.\] ${FAZ_AILE}[0-9]+" | grep -oE '[0-9]+' | sort -n | tail -1 )
 SON=${SON:-0}
-YENI=$(printf 'F%02d' $((10#$SON + 1)))
+YENI=$(printf "${FAZ_AILE}%02d" $((10#$SON + 1)))
 sed -i '' "s/%%SONRAKI%%/$YENI/" "$K"
 echo "$YENI" > "$IS/.sonraki-kimlik"
 echo "kanıt yazıldı: $K ($(wc -c < "$K" | tr -d ' ') B) · sıradaki kimlik $YENI" >&2
