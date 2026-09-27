@@ -8,6 +8,8 @@
 # Dört aşama: kanıt (betik) → eksenler (paralel ajan, web) → süzgeç (ajan) → kapı (betik).
 # Canlı yol haritası yalnız son aşamada, tüm denetimler geçerse değişir.
 set -uo pipefail
+# tr_TR yerel ayarında [a-z] aralığı 'i'yi kapsamaz (bkz. scripts/uyum.sh); alt süreçler de devralır.
+[ -z "${LC_ALL:-}" ] && export LC_COLLATE=C.UTF-8
 KOKDIZ="${TUR_SKILL:-$HOME/.agents/skills/tur}"
 PROFILLER="${TUR_PROFILLER:-$KOKDIZ/profiller}"
 RES="$KOKDIZ/resources"; SCR="$KOKDIZ/scripts"

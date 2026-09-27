@@ -15,6 +15,8 @@
 #   tur-baslat 2                  bulunduğun dizinden projeyi tespit et, 2 tur
 #   tur-baslat                    tespit et, profildeki varsayılan tur sayısı
 set -euo pipefail
+# tr_TR yerel ayarında [a-z] aralığı 'i'yi kapsamaz (bkz. scripts/uyum.sh); alt süreçler de devralır.
+[ -z "${LC_ALL:-}" ] && export LC_COLLATE=C.UTF-8
 PROFILLER="${TUR_PROFILLER:-$HOME/.agents/skills/tur/profiller}"
 SURUCU="$HOME/.agents/skills/tur/scripts/tur-dongu.sh"
 

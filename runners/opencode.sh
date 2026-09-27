@@ -15,7 +15,9 @@ TMP=$(mktemp); ERR="$TMP.err"; BASLANGIC=$(date +%s)
 [ -s "$GIRDI" ] || { echo "girdi promptu boş: $GIRDI" >&2; exit 3; }
 
 # --- süre nöbetçisi (macOS'ta timeout(1) yok) --------------------------------
-opencode run --dir "$PWD" --auto --format json --model "$MODEL" \
+. "$(dirname "${BASH_SOURCE[0]}")/../scripts/uyum.sh"
+opencode_argv --auto --format json --model "$MODEL"
+"${OC_ARGV[@]}" \
   "$(cat "$GIRDI")" >"$TMP" 2>"$ERR" &
 PID=$!
 ( sayac=0

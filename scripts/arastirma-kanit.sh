@@ -8,6 +8,8 @@
 # Kullanım: arastirma-kanit.sh <calisma_dizini>
 # Ortam   : TUR_PROJE TUR_KOK TUR_YOL_HARITASI
 set -uo pipefail
+# tr_TR yerel ayarında [a-z] aralığı 'i'yi kapsamaz (bkz. scripts/uyum.sh); alt süreçler de devralır.
+[ -z "${LC_ALL:-}" ] && export LC_COLLATE=C.UTF-8
 IS="${1:?calisma dizini gerek}"
 KOK="${TUR_KOK:?TUR_KOK yok}"
 HARITA="${TUR_YOL_HARITASI:-$KOK/YOL_HARITASI.md}"
@@ -184,6 +186,7 @@ SON=$( { cat "$HARITA"; for a in "${HARITA%.md}_ARSIV.md" "$(dirname "$HARITA")/
   | grep -oE "^#{2,3} \[.\] ${FAZ_AILE}[0-9]+" | grep -oE '[0-9]+' | sort -n | tail -1 )
 SON=${SON:-0}
 YENI=$(printf "${FAZ_AILE}%02d" $((10#$SON + 1)))
-sed -i '' "s/%%SONRAKI%%/$YENI/" "$K"
+# sed -i BSD ('') ve GNU (ek yok) arasında taşınmaz; geçici dosya ikisinde de çalışır.
+sed "s/%%SONRAKI%%/$YENI/" "$K" > "$K.tmp" && mv "$K.tmp" "$K"
 echo "$YENI" > "$IS/.sonraki-kimlik"
 echo "kanıt yazıldı: $K ($(wc -c < "$K" | tr -d ' ') B) · sıradaki kimlik $YENI" >&2

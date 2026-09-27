@@ -47,8 +47,10 @@ tools/deploy_kapisi'ni çağırma. Bunlardan biri gerekiyorsa raporda YAZ ve DUR
 EOF
   cat "$GIRDI"; } > "$ISTEM"
 
-OPENCODE_CONFIG="$CFG" opencode run --dir "$PWD" --auto --format json \
-  --model "$MODEL" "$(cat "$ISTEM")" >"$TMP" 2>"$ERR" &
+. "$(dirname "${BASH_SOURCE[0]}")/../scripts/uyum.sh"
+opencode_argv --auto --format json --model "$MODEL"
+OPENCODE_CONFIG="$CFG" "${OC_ARGV[@]}" \
+  "$(cat "$ISTEM")" >"$TMP" 2>"$ERR" &
 PID=$!
 ( s=0; while kill -0 "$PID" 2>/dev/null; do sleep 5; s=$((s+5))
     if [ "$s" -ge "$SURE" ]; then kill -TERM "$PID" 2>/dev/null; sleep 5

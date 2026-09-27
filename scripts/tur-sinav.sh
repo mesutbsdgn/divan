@@ -183,7 +183,8 @@ grep -q 'kapali_sebebi' "$P/.tur-kapilar.json" 2>/dev/null \
 echo "── döngü: 1 tur"
 set +e; O=$("$TUR" baslat ZZSINAV 1 2>&1); R=$?; set -e
 printf '%s' "$O" | grep -qE 'syntax error|unbound variable' && no "baslat · kabuk hatası" "$(printf '%s' "$O"|grep -m1 -E 'syntax error|unbound'|cut -c1-90)" || ok "baslat kabuk hatası vermedi"
-[ -f "$P/reports/ZZSINAV_F1_Tur01_raporu.md" ] && ok "tur raporu yazıldı" || no "tur raporu yok"
+{ [ -f "$P/reports/ZZSINAV_F01_Tur01_raporu.md" ] || [ -f "$P/reports/ZZSINAV_F1_Tur01_raporu.md" ]; } \
+  && ok "tur raporu yazıldı" || no "tur raporu yok" "$(ls "$P/reports" 2>/dev/null | tr '\n' ' ')"
 grep -q '^## \[x\] F01' "$P/YOL_HARITASI.md" && ok "faz mührü atıldı (F01)" || no "faz mührü atılmadı"
 
 echo "── devral (komut ikamesi yolu — 5.9.1 arızası buradaydı)"

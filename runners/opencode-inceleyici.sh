@@ -60,7 +60,9 @@ EOF
 } > "$ISTEM"
 
 # --- süre nöbetçisi (macOS'ta timeout(1) yok) --------------------------------
-OPENCODE_CONFIG="$CFG" opencode run --dir "$PWD" --auto --format json --model "$MODEL" \
+. "$(dirname "${BASH_SOURCE[0]}")/../scripts/uyum.sh"
+opencode_argv --auto --format json --model "$MODEL"
+OPENCODE_CONFIG="$CFG" "${OC_ARGV[@]}" \
   "$(cat "$ISTEM")" < /dev/null >"$TMP" 2>"$ERR" &
 PID=$!
 ( sayac=0

@@ -44,7 +44,9 @@ Kaynaksız iddia yazma. Parola/anahtar DEĞERİ hiçbir çıktıya girmez."
 Bu oturumda web araması YOK. Yalnız eksen dosyalarındaki adayları eler ve yazarsın."
 
 # macOS'ta timeout(1) yok; nöbetçi burada kurulur (bkz. opencode.sh aynı desen).
-opencode run --dir "$PWD" --auto --format json --model "$MODEL" \
+. "$(dirname "${BASH_SOURCE[0]}")/../scripts/uyum.sh"
+opencode_argv --auto --format json --model "$MODEL"
+"${OC_ARGV[@]}" \
   "$EK
 
 $(cat "$GIRDI")" >"$TMP" 2>"$ERR" &
