@@ -374,7 +374,7 @@ def saglik(a):
         print(satir)
     # OpenClaw ağ geçidi
     try:
-        r = subprocess.run(["openclaw", "gateway", "status"], capture_output=True, text=True, timeout=25)
+        r = subprocess.run(["openclaw", "gateway", "status"], capture_output=True, text=True, timeout=int(os.environ.get("DAGIT_GECIT_SN", "60")))
         ok = "running" in r.stdout
         print(f"  {'✓' if ok else '✗'}      openclaw ağ geçidi  {'çalışıyor' if ok else 'ÇALIŞMIYOR — openclaw gateway status'}")
     except Exception as e:
