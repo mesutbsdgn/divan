@@ -10,6 +10,7 @@ set -uo pipefail
 
 RUNNERS="${TUR_RUNNERS:-$HOME/.agents/skills/tur/runners}"
 KOK="${TUR_KOK:?TUR_KOK gerekli — döngünün koşacağı dizin}"
+. "$(dirname "${BASH_SOURCE[0]}")/uyum.sh"
 PROJE="${TUR_PROJE:?TUR_PROJE gerekli — örn. ORNEK_PROJE}"
 FAZ="${TUR_FAZ:-Faz1}"
 MAX_TUR="${TUR_MAX:-12}"
@@ -555,8 +556,7 @@ PY
     if [ -n "$_SU" ]; then
       log "⚠ TUR SAĞLIK UYARISI (Tur${NO}):$_SU"
       log "   bu tur hatasız bitti ama yukarıdakiler işin boşa gitmiş olabileceğini gösterir"
-      command -v osascript >/dev/null && osascript -e \
-        "display notification \"Tur${NO}:$_SU\" with title \"tur · sağlık uyarısı\"" 2>/dev/null
+      tur_bildir "tur · sağlık uyarısı" "Tur${NO}:$_SU"
     else
       log "tur sağlık: temiz"
     fi
@@ -597,8 +597,7 @@ PY
             log "   çözüm insan kararıdır: engeli açıp kararı yeniden işle —"
             log "     tur harita $PROJE isaretle <engelleyen faz> bitti --kanit '…'"
             log "     tur harita $PROJE uygula $_ISL --tur Tur${NO}"
-            command -v osascript >/dev/null && osascript -e \
-              "display notification \"$PROJE: faz mührü reddedildi — döngü durdu\" with title \"tur · duruş\"" 2>/dev/null
+            tur_bildir "tur · duruş" "$PROJE: faz mührü reddedildi — döngü durdu"
             break ;;
           *)
             # 23 Eyl 2026 (ölçüldü, PROJEC Tur335–342): inceleyici karar satırını sözlük
@@ -613,8 +612,7 @@ PY
                 log "   karar dosyası: $KOK/$_ISL"
                 log "   sonraki tur bunu kendiliğinden düzeltmez; satır elle düzeltilip yeniden işlenmeli:"
                 log "     tur harita $PROJE uygula $_ISL --tur Tur${NO}"
-                command -v osascript >/dev/null && osascript -e \
-                  "display notification \"$PROJE: karar satırı çözülemedi — döngü durdu\" with title \"tur · duruş\"" 2>/dev/null
+                tur_bildir "tur · duruş" "$PROJE: karar satırı çözülemedi — döngü durdu"
                 break ;;
               *)
                 log "   ('devam' kararı tik istemez; duruş gerekmiyor)" ;;
@@ -683,4 +681,4 @@ if [ "${YOLH_VAR:-0}" = 1 ]; then
 fi
 log "bitti · $(( ($(date +%s)-BAS)/60 ))dk · dal=$DAL · toplam $TOP_TOK token / \$$TOP_USD"
 log "incele: git log --oneline $DAL   ·   günlük: $GUNLUK"
-command -v osascript >/dev/null && osascript -e "display notification \"Döngü bitti — $DAL\" with title \"tur-promptu\"" 2>/dev/null
+tur_bildir "tur-promptu" "Döngü bitti — $DAL"

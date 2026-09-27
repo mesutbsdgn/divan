@@ -18,6 +18,7 @@
 # Sonuç: ~/.tur-paket/<PROJE>/<damga>/KONTROL.md · en sonuncusu ~/.tur-paket/<PROJE>/SON
 set -uo pipefail
 SKILL="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$SKILL/scripts/uyum.sh"
 BEN="$SKILL/scripts/tur-paket.sh"
 TUR="$SKILL/bin/tur"
 YH="$SKILL/scripts/yol-haritasi.py"
@@ -61,7 +62,7 @@ kosan_dongu(){
     [ "$(lsof -a -d cwd -p "$pid" -Fn 2>/dev/null | sed -n 's/^n//p' | head -1)" = "$KOK" ] && { echo "$pid"; return 0; }
   done; return 1; }
 bildir(){ [ -n "${TUR_PAKET_SESSIZ:-}" ] && return 0
-  osascript -e "display notification \"$2\" with title \"tur paket · $PROJE\" subtitle \"$1\"" >/dev/null 2>&1 || true; }
+  tur_bildir "tur paket · $PROJE" "$2" "$1"; }
 son_dizin(){ ls -1d "$ARSIV"/2* 2>/dev/null | sort | tail -1; }
 
 # ── kontrol: ajan yok, yalnız ölçüm. $1 = paket dizini. Çıkış 0 = YEŞİL.
@@ -250,7 +251,7 @@ baslat)
   # PROJEF: paket OpenClaw ajanından başlatılmıştı; geçit 19:00:33'te yeniden başlayınca
   # launchd süreç grubunu kapattı ve paket, sürücü, nöbetçi F254 turunun ortasında öldü.
   nohup python3 -c 'import os,sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
-    caffeinate -is "$BEN" "$PROJE" __kos --boyut "$BOYUT" --dizin "$DIZIN" >"$DIZIN/kosu.log" 2>&1 </dev/null &
+    bash -c '. "$0"; tur_uyanik "$@"' "$SKILL/scripts/uyum.sh" "$BEN" "$PROJE" __kos --boyut "$BOYUT" --dizin "$DIZIN" >"$DIZIN/kosu.log" 2>&1 </dev/null &
   pid=$!; disown 2>/dev/null || true
   echo "$pid" >"$DIZIN/pid"
   echo "PAKET BAŞLADI · $PROJE · $BOYUT faz · pid $pid (arka planda; bu terminali kapatabilirsin)"

@@ -8,7 +8,8 @@ ETIKET="${TUR_BEKLE_ETIKET:-uygulama}"
 rm -f "$CIKTI"
 printf '\n╔══ ELLE TUR ══╗\n  Uygulama : %s\n  Oku      : %s\n  Yaz      : %s\n  Süre     : %s dk\n╚══════════════╝\n' \
   "$ETIKET" "$GIRDI" "$CIKTI" "$BEKLE_DK" >&2
-command -v osascript >/dev/null && osascript -e "display notification \"$ETIKET turu bekleniyor\" with title \"tur\"" 2>/dev/null || true
+. "$(dirname "${BASH_SOURCE[0]}")/../scripts/uyum.sh"
+tur_bildir "tur" "$ETIKET turu bekleniyor"
 
 # YANLIS ADLI RAPOR — elle calisan uygulama raporu kendi sectigi adla yazabilir.
 # Olculdu 13 Eyl 2026, PROJED Tur147: uygulayici raporu "..._Tur147_raporu.md"

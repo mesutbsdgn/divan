@@ -34,8 +34,8 @@ cat >&2 <<BILGI
 ╚════════════════════════════════════════════════════════════════╝
 
 BILGI
-command -v osascript >/dev/null && \
-  osascript -e "display notification \"$ETIKET inceleme turu bekleniyor\" with title \"tur\"" 2>/dev/null || true
+. "$(dirname "${BASH_SOURCE[0]}")/../scripts/uyum.sh"
+tur_bildir "tur" "$ETIKET inceleme turu bekleniyor"
 
 son=$(( $(date +%s) + BEKLE_DK * 60 ))
 while [ "$(date +%s)" -lt "$son" ]; do
