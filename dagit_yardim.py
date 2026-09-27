@@ -14,7 +14,7 @@ Tasarım notları (25 Eyl 2026 ölçümleri):
   ilk olay gelmezse ya da çıktı uzun süre büyümezse süreç grubu önce SIGTERM, sonra SIGKILL ile durdurulur.
 - Eski `perl alarm` SIGALRM ile anında öldürüyordu (temizlik şansı yok).
 """
-import fcntl, json, os, re, signal, subprocess, sys, time, pathlib, datetime
+import fcntl, json, os, shutil, re, signal, subprocess, sys, time, pathlib, datetime
 
 KOK = pathlib.Path(__file__).resolve().parent
 DURUM = KOK / "durum.json"
@@ -381,7 +381,9 @@ def saglik(a):
     r = subprocess.run(["which", "opencode"], capture_output=True, text=True)
     print(f"  {'✓' if r.returncode == 0 else '✗'}      opencode            {r.stdout.strip() or 'bulunamadı'}")
     # Codex girişi
-    cx = os.environ.get("DAGIT_CODEX_BIN", "/Users/USER/.local/bin/codex-app")
+    cx = os.environ.get("DAGIT_CODEX_BIN") or next(
+        (y for y in (os.path.expanduser("~/.local/bin/codex-app"), shutil.which("codex") or "")
+         if y and os.access(y, os.X_OK)), os.path.expanduser("~/.local/bin/codex"))
     try:
         r = subprocess.run([cx, "login", "status"], capture_output=True, text=True, timeout=20)
         ok = "Logged in" in (r.stdout + r.stderr)

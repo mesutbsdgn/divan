@@ -27,7 +27,10 @@ set -uo pipefail
 KOK="$(cd "$(dirname "$0")" && pwd)"
 KAYIT="$KOK/kayit.tsv"
 Y="python3 $KOK/dagit_yardim.py"
-CODEX_BIN="${DAGIT_CODEX_BIN:-/Users/USER/.local/bin/codex-app}"
+# Mac'te PATH'teki `codex` Antigravity kısayolu olabilir: önce codex-app, yoksa (Linux) codex.
+if [ -n "${DAGIT_CODEX_BIN:-}" ]; then CODEX_BIN="$DAGIT_CODEX_BIN"
+elif [ -x "$HOME/.local/bin/codex-app" ]; then CODEX_BIN="$HOME/.local/bin/codex-app"
+else CODEX_BIN="$(command -v codex || echo "$HOME/.local/bin/codex")"; fi
 VARSAYILAN_DSK="qwen-token-plan/deepseek-v4.1-flash"
 
 kullanim(){ sed -n '4,27p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 64; }
