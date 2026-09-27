@@ -269,12 +269,12 @@ if [ "$DEVRAL" = 1 ]; then
     # bulamazsa rc=1 verir, boru hatti da 1 doner ve atama SESSIZCE betigi oldurur:
     # cikti yok, rc=1. Olculdu 12 Eyl 2026 (tur sinavi): devral hic konusmadan
     # dustu ve sebebi gorunmedi. Her arama "|| true" ile bagislanir.
-    FAZ_ID_D=$( { grep -m1 -oE 'FAZ_ID:[[:space:]*_`"'"'"']*F[0-9]+' "reports/$RAPOR" 2>/dev/null || true; } | { grep -oE 'F[0-9]+' || true; } )
+    FAZ_ID_D=$( { grep -m1 -oE 'FAZ_ID:[[:space:]*_`"'"'"']*[FG][0-9]+' "reports/$RAPOR" 2>/dev/null || true; } | { grep -oE '[FG][0-9]+' || true; } )
     if [ -z "$FAZ_ID_D" ]; then
-      FAZ_ID_D=$( { head -5 "reports/$RAPOR" 2>/dev/null || true; } | { grep -oE 'F[0-9]{2,}' || true; } | { head -1 || true; } )
+      FAZ_ID_D=$( { head -5 "reports/$RAPOR" 2>/dev/null || true; } | { grep -oE '[FG][0-9]{2,}' || true; } | { head -1 || true; } )
     fi
     if [ -z "$FAZ_ID_D" ]; then
-      FAZ_ID_D=$( printf '%s' "$RAPOR" | { grep -oE '_F[0-9]+_' || true; } | { head -1 || true; } | tr -d '_' )
+      FAZ_ID_D=$( printf '%s' "$RAPOR" | { grep -oE '_[FG][0-9]+_' || true; } | { head -1 || true; } | tr -d '_' )
     fi
     [ -n "$FAZ_ID_D" ] && echo "· devral: raporun fazı $FAZ_ID_D olarak çözüldü" \
                        || echo "· devral: raporda faz kimliği bulunamadı — inceleyici çapasız koşacak" >&2

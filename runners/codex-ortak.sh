@@ -10,7 +10,7 @@
 #
 # Kullanım (kaynak olarak): codex_kos ROL GIRDI  → $CODEX_TMP/son.txt · olay.jsonl · err.txt
 # Çıkış: 0 · 2 kota · 5 oturum/komut yok · 6 zaman aşımı · 3 diğer
-CODEX="${TUR_CODEX_BIN:-/Applications/ChatGPT.app/Contents/Resources/codex}"
+CODEX="${TUR_CODEX_BIN:-/Users/USER/.local/bin/codex-app}"
 
 codex_kos(){
   local rol="$1" girdi="$2" model efor sure rc

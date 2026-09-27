@@ -166,7 +166,7 @@ for (( t=1; t<=MAX_TUR; t++ )); do
   # ('FAZ_ID: **F31**') eski desen eslesmiyordu ve FAZ_ID '—' oluyordu; bu da
   # inceleyici talimatina '—' olarak geciyor, faz sayaci ilerlemiyor ve kosu
   # sessizce tavana kadar bosa donuyordu. Olculdu 11 Eyl 2026, PROJED Tur111.
-  FAZ_ID=$(grep -m1 -oE 'FAZ_ID:[[:space:]*_`"'"'"']*F[0-9]+' "$GIRDI_PROMPT" 2>/dev/null | grep -oE 'F[0-9]+')
+  FAZ_ID=$(grep -m1 -oE 'FAZ_ID:[[:space:]*_`"'"'"']*[FG][0-9]+' "$GIRDI_PROMPT" 2>/dev/null | grep -oE '[FG][0-9]+')
   FAZ_ID="${FAZ_ID:-—}"
   export TUR_FAZ_ID="$FAZ_ID"   # kapı kiti: gözetimsiz çekirdek beyanı etkin fazı göstermeli
   [ "$YOLH_VAR" = 1 ] && log "faz kimliği: $FAZ_ID"
@@ -189,7 +189,7 @@ for (( t=1; t<=MAX_TUR; t++ )); do
   # KAPSAM: yalnız `F<sayı>` biçimli etiketler; serbest etiket (FazB, Sprint3…) ve
   # yalnız yazımı farklı olan aynı numara (F1 ↔ F01) DOKUNULMAZ — adlandırma
   # sözleşmesi bozulmasın.
-  if [ -z "${PFAZ:-}" ] && [ "$FAZ_ID" != "—" ]      && printf '%s' "$FAZ" | grep -qE '^F[0-9]+$'      && [ "$((10#$(printf '%s' "$FAZ" | tr -d 'F')))" -ne "$((10#$(printf '%s' "$FAZ_ID" | tr -d 'F')))" ]; then
+  if [ -z "${PFAZ:-}" ] && [ "$FAZ_ID" != "—" ]      && printf '%s' "$FAZ" | grep -qE '^[FG][0-9]+$'      && [ "$FAZ" != "$FAZ_ID" ]; then
     log "faz rapor adı için FAZ_ID'den alındı: $FAZ → $FAZ_ID (prompt dosya adı taşımıyordu)"
     FAZ="$FAZ_ID"
     RAPOR="reports/${PROJE}_${FAZ}_Tur${NO}_raporu.md"

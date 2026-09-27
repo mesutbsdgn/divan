@@ -55,10 +55,10 @@ DURUMLAR = {
 }
 IM = {ad: im for im, (ad, _) in DURUMLAR.items()}
 
-BASLIK = re.compile(r"^##\s+\[(.)\]\s+(F\d+)\s*·\s*(.+?)\s*$")
-BASLIK_IMSIZ = re.compile(r"^##\s+(F\d+)\s*·\s*(.+?)\s*$")
-META = re.compile(r"^-\s*(amac|dosyalar|kabul|bagimli|sure|bitti|engel|not)\s*:\s*(.*)$", re.I)
-KARAR = re.compile(r"^\s*(F\d+)\s+(bitti|engelli|devam)\b\s*[·:-]?\s*(.*)$", re.I)
+BASLIK = re.compile(r"^#{2,3}\s+\[(.)\]\s+([FG]\d+)\s*·\s*(.+?)\s*$")
+BASLIK_IMSIZ = re.compile(r"^#{2,3}\s+([FG]\d+)\s*·\s*(.+?)\s*$")
+META = re.compile(r"^-\s*\*{0,2}(amac|dosyalar|kabul|bagimli|sure|bitti|engel|not):\*{0,2}\s*(.*)$", re.I)
+KARAR = re.compile(r"^\s*([FG]\d+)\s+(bitti|engelli|devam)\b\s*[·:-]?\s*(.*)$", re.I)
 
 
 def bugun():
@@ -66,12 +66,13 @@ def bugun():
 
 
 class Faz:
-    def __init__(self, im, fid, baslik, bas, son):
+    def __init__(self, im, fid, baslik, bas, son, heading_level=2):
         self.im = im
         self.fid = fid
         self.baslik = baslik
         self.bas = bas          # başlık satırının indeksi
         self.son = son          # bloğun son satırından SONRAKİ indeks
+        self.heading_level = heading_level
         self.meta = {}
 
     @property
@@ -85,7 +86,7 @@ class Faz:
     @property
     def bagimli(self):
         ham = self.meta.get("bagimli", "")
-        return re.findall(r"F\d+", ham)
+        return re.findall(r"[FG]\d+", ham)
 
 
 class Harita:
@@ -172,7 +173,8 @@ class Harita:
                 if self.satirlar[j].startswith("## ") and not BASLIK.match(self.satirlar[j]):
                     son = j
                     break
-            f = Faz(im, fid, baslik, i, son)
+            heading_level = len(self.satirlar[i]) - len(self.satirlar[i].lstrip("#"))
+            f = Faz(im, fid, baslik, i, son, heading_level)
             for j in range(i + 1, son):
                 m = META.match(self.satirlar[j])
                 if m:
@@ -237,7 +239,7 @@ class Harita:
 
     # --- yazma --------------------------------------------------------------
     def _im_yaz(self, f, yeni_im):
-        self.satirlar[f.bas] = f"## [{yeni_im}] {f.fid} · {f.baslik}"
+        self.satirlar[f.bas] = f"{'#' * f.heading_level} [{yeni_im}] {f.fid} · {f.baslik}"
         f.im = yeni_im
 
     def _meta_yaz(self, f, anahtar, deger):
@@ -839,8 +841,9 @@ def k_talimat(a):
 def k_dogrula(a):
     h = Harita(dosya_sec(a.dosya))
     sorun = []
-    if BICIM not in "\n".join(h.satirlar[:10]):
-        sorun.append(f"biçim damgası ilk 10 satırda yok: {BICIM}")
+    damgalar = {"<!-- tur-promptu:yol-haritasi v1 -->", "<!-- tur-promptu:yol-haritasi v2 -->"}
+    if not damgalar.intersection(h.satirlar[:10]):
+        sorun.append("biçim damgası ilk 10 satırda yok: tur-promptu:yol-haritasi v1 veya v2")
     gorulen = set()
     for f in h.fazlar:
         if f.fid in gorulen:

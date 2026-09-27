@@ -49,9 +49,9 @@ ARSIV="${TUR_PAKET_ARSIV:-$HOME/.tur-paket}/$PROJE"
 NOBETCI="${TUR_PAKET_NOBETCI:-$TUR nobetci}"
 GUNLUK="$KOK/reports/DONGU_GUNLUGU.md"
 
-bitti_listesi(){ grep -oE '^## \[x\] F[0-9]+' "$YOLH" | awk '{print $3}' | sort; }
-bekleyenler(){ grep -E '^## \[( |~)\] F[0-9]+' "$YOLH" | sed -E 's/^## \[.\] (F[0-9]+) · (.{0,80}).*$/\1  \2/'; }
-isaretliler(){ grep -E "^## \[$1\] F[0-9]+" "$YOLH" | sed -E 's/^## \[.\] (F[0-9]+) · (.{0,80}).*$/\1  \2/'; }
+bitti_listesi(){ grep -oE '^##+#? \[x\] [FG][0-9]+' "$YOLH" | awk '{print $3}' | sort; }
+bekleyenler(){ grep -E '^##+#? \[( |~)\] [FG][0-9]+' "$YOLH" | sed -E 's/^##+#? \[.\] ([FG][0-9]+) · (.{0,80}).*$/\1  \2/'; }
+isaretliler(){ grep -E "^##+#? \[$1\] [FG][0-9]+" "$YOLH" | sed -E 's/^##+#? \[.\] ([FG][0-9]+) · (.{0,80}).*$/\1  \2/'; }
 kosan_paket(){ pgrep -f "tur-paket.sh $PROJE __kos" 2>/dev/null | grep -vx "$$" | head -1; }
 kosan_dongu(){
   local pid
@@ -103,11 +103,19 @@ kontrol(){
     # Nöbetçi DUR dosyasında da rc 0 ile çekilir; hedefin altında kalan paket YEŞİL sayılmaz.
     [ -n "$nrc" ] && [ "$kapanan" -lt "$boy" ] && kirmizi="$kirmizi eksik-faz($kapanan/$boy)"
     if [ "$kapanan" -gt 0 ]; then
-      "$TUR" yol "$PROJE" 2>/dev/null | grep -E '^\s+\[x\] F[0-9]+' | while IFS= read -r satir; do
+      "$TUR" yol "$PROJE" 2>/dev/null | grep -E '^\s+\[x\] [FG][0-9]+' | while IFS= read -r satir; do
         printf '%s\n' "$yeni" | grep -qx "$(printf '%s' "$satir" | awk '{print $2}')" && printf '  %s\n' "$(printf '%s' "$satir" | sed -E 's/^ +//' | cut -c1-150)"
       done
     fi
-    [ -n "$(isaretliler '!')" ] && { echo "- ENGELLİ (insan kararı bekliyor):"; isaretliler '!' | sed 's/^/  /'; kirmizi="$kirmizi engelli-faz"; }
+    local blocked_now blocked_before newly_blocked
+    blocked_now=$(isaretliler '!' | awk '{print $1}' | sort -u)
+    blocked_before=$(cat "$dir/engelli_once" 2>/dev/null | sort -u)
+    newly_blocked=$(comm -13 <(printf '%s\n' "$blocked_before" | sed '/^$/d') <(printf '%s\n' "$blocked_now" | sed '/^$/d'))
+    if [ -n "$blocked_now" ]; then
+      echo "- ENGELLİ fazlar (mevcut paket öncesi durumu ayrıca ölçüldü):"
+      isaretliler '!' | sed 's/^/  /'
+    fi
+    [ -n "$newly_blocked" ] && { echo "- bu pakette yeni engel oluştu: $newly_blocked"; kirmizi="$kirmizi yeni-engel"; }
     [ -n "$(isaretliler '~')" ] && { echo "- yarım kalan:"; isaretliler '~' | sed 's/^/  /'; }
     echo "- defterde bekleyen: $(bekleyenler | wc -l | tr -d ' ') faz · sıradaki paket: $(bekleyenler | head -n "$BOYUT" | awk '{print $1}' | tr '\n' ' ')"
     echo
@@ -205,6 +213,7 @@ kos)
   [ -n "$DIZIN" ] && [ -d "$DIZIN" ] || { echo "__kos: --dizin gerekli" >&2; exit 1; }
   cd "$KOK" || exit 1
   printf '%s\n' "$BOYUT" >"$DIZIN/boyut"
+  isaretliler '!' | awk '{print $1}' | sort -u >"$DIZIN/engelli_once"
   date +%s >"$DIZIN/baslangic"
   git rev-parse HEAD >"$DIZIN/head_once"
   bitti_listesi >"$DIZIN/bitti_once"
