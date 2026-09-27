@@ -1,0 +1,364 @@
+#!/usr/bin/env bash
+# DAGIT — Claude'un merkez ajan olarak işi ucuz modellere devretmesi için tek giriş noktası.
+# 25 Eyl 2026 (v2: bekçi, devre kesici + otomatik yedek, çıktı doğrulama, proje haritası, düşünme gücü, sağlık).
+#
+# Kullanım:
+#   dagit.sh HEDEF [-d DİZİN] [-e dusuk|orta|yuksek] [-t SANİYE] [-m MODEL] [-o ÇIKTI] [-H] (PROMPT_DOSYASI | - | "metin")
+#   dagit.sh harita [-d DİZİN] [--yenile]      proje haritası çıkar/yenile (codex-oku, bir kez)
+#   dagit.sh saglik [--derin]                   arka uçları yokla (varsayılan token harcamaz)
+#   dagit.sh durum [sifirla]                    devre kesici durumu
+#   dagit.sh rapor                              kayit.tsv özeti
+#
+# HEDEF
+#   ara        OpenClaw + DeepSeek v4.1 Flash — web araması, metin işi. DOSYA ERİŞİMİ YOK.
+#   kod        OpenCode + DeepSeek v4.1 Flash (Alibaba) — basit/orta kod, betik, test, düzenleme.
+#   codex      Codex GPT-6 Luna — zor kod. Yazma yalnız -d içinde, ağ yok.
+#   codex-oku  Codex, SALT OKUNUR — depo analizi, ikinci görüş.
+#   sonnet     Claude Sonnet 5 (claude -p) — Codex'in takıldığı orta-zor kod, ön yüz. Yazma yalnız -d içinde.
+#   sonnet-oku Claude Sonnet 5, SALT OKUNUR — inceleme, ikinci görüş.
+# -e  düşünme gücü: dusuk (mekanik iş, arama) · orta (normal kod/analiz) · yuksek (çok dosyalı mantık, zor hata)
+#     varsayılan: ara/kod dusuk, codex/codex-oku orta
+# -H  proje haritasını istemine EKLEME (varsayılan: harita varsa eklenir)
+# Yedek: altyapı hatasında (kota/kimlik/süre/takılma) otomatik sıradaki arka uca geçer. DAGIT_YEDEK=0 kapatır.
+#
+# Çıktı: stdout = modelin son metni (+ doğrulama bloğu). stderr = ölçüm satırları.
+# Çıkış: 0 tamam · 2 kota · 3 görev hatası · 5 kimlik · 6 süre aşımı/takılma · 64 kullanım
+set -uo pipefail
+KOK="$(cd "$(dirname "$0")" && pwd)"
+KAYIT="$KOK/kayit.tsv"
+Y="python3 $KOK/dagit_yardim.py"
+CODEX_BIN="${DAGIT_CODEX_BIN:-/Users/USER/.local/bin/codex-app}"
+VARSAYILAN_DSK="qwen-token-plan/deepseek-v4.1-flash"
+
+kullanim(){ sed -n '4,27p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 64; }
+
+case "${1:-}" in
+rapor)
+  $Y kayit-gocu "$KAYIT"
+  python3 - "$KAYIT" <<'PY'
+import csv, sys, collections
+satir = list(csv.DictReader(open(sys.argv[1], encoding="utf-8"), delimiter="\t"))
+t = collections.defaultdict(lambda: [0, 0, 0, 0, 0])
+yedek = sum(1 for r in satir if (r.get("not") or "").startswith("yedek"))
+for r in satir:
+    k = t[(r["hedef"], r["model"])]; k[0] += 1; k[1] += r["rc"] == "0"
+    k[2] += int(r["girdi_tok"] or 0); k[3] += int(r["cikti_tok"] or 0); k[4] += int(r["sure_sn"] or 0)
+print(f"{'hedef':10} {'model':38} {'koşu':>4} {'başarılı':>8} {'girdi tok':>11} {'çıktı tok':>10} {'ort sn':>6}")
+G = C = N = B = 0
+for (h, m), (n, b, g, c, s) in sorted(t.items()):
+    print(f"{h:10} {m:38} {n:4} {b:8} {g:11,} {c:10,} {s//max(n,1):6}"); G += g; C += c; N += n; B += b
+print(f"{'TOPLAM':49} {N:4} {B:8} {G:11,} {C:10,}")
+if yedek: print(f"Otomatik yedeğe geçiş: {yedek} kez")
+print("Bu tokenlar Claude kotası dışında işlendi (DeepSeek/Alibaba, Ollama, ChatGPT kotaları).")
+PY
+  exit 0;;
+saglik) shift; exec $Y saglik "$@";;
+durum)  shift; if [ "${1:-}" = sifirla ]; then exec $Y durum sifirla; else exec $Y durum liste; fi;;
+esac
+
+[ $# -ge 1 ] || kullanim
+HEDEF="$1"; shift
+HARITA_MODU=""; YENILE=0
+if [ "$HEDEF" = harita ]; then
+  HARITA_MODU=1
+  ARGS=(); for x in "$@"; do [ "$x" = "--yenile" ] && YENILE=1 || ARGS+=("$x"); done
+  set -- "${ARGS[@]+"${ARGS[@]}"}"
+fi
+DIZIN="$PWD"; SURE=""; MODEL=""; CIKTI=""; EFOR=""; HARITA_KAPALI=0
+while getopts "d:t:m:o:e:H" o; do
+  case $o in d) DIZIN="$OPTARG";; t) SURE="$OPTARG";; m) MODEL="$OPTARG";; o) CIKTI="$OPTARG";;
+             e) EFOR="$OPTARG";; H) HARITA_KAPALI=1;; *) kullanim;; esac
+done
+shift $((OPTIND-1))
+case "$EFOR" in ""|dusuk|orta|yuksek) ;; *) echo "dagit: -e dusuk|orta|yuksek olmalı" >&2; exit 64;; esac
+
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+DIZIN="$(cd "$DIZIN" 2>/dev/null && pwd -P)" || { echo "dagit: dizin yok" >&2; exit 64; }
+
+if [ -n "$HARITA_MODU" ]; then
+  HYOL=$($Y harita yol "$DIZIN")
+  if [ -f "$HYOL" ] && [ "$YENILE" = 0 ]; then
+    echo "dagit: harita zaten var: $HYOL (yenilemek için --yenile)" >&2; exit 0
+  fi
+  HEDEF=codex-oku; HARITA_KAPALI=1; EFOR="${EFOR:-orta}"
+  cat > "$TMP/prompt.md" <<'EOF'
+Amaç: Bu deponun kalıcı PROJE HARİTASINI çıkar. Harita, sonraki ajanların depoyu baştan taramadan çalışabilmesi için
+onların istemine eklenecek; kısa, yoğun ve DOĞRU olmalı. Salt okunur. node_modules, build, dist, Pods, .venv,
+.claude/worktrees ve ikili dosyaları okuma.
+Biçim (Markdown, en fazla 130 satır, her iddiada dosya yolu; emin olmadığını yazma):
+## Amaç ve teknoloji   (2-4 satır: ne yapar, dil/çatı/sürüm)
+## Dizin haritası      (önemli klasör/dosya → sorumluluğu, tek satır)
+## Giriş noktaları ve ana akış   (çalışan asıl yol: fonksiyon adları ve dosya yolları sırayla)
+## Önemli veri tipleri ve durum   (tip adları, nerede tanımlı, kalıcılık)
+## Yapılandırma ve bayraklar      (sabit adı = değer @ dosya)
+## Komutlar           (kurulum, test, lint, derleme — package.json/Makefile vb.den)
+## Kurallar           (CLAUDE.md/AGENTS.md/README'deki bağlayıcı kurallar, dal/commit düzeni)
+## Dikkat             (kırılgan alanlar, eski/kullanılmayan kod, tuzaklar — en fazla 6 madde)
+Son mesajın YALNIZ haritanın kendisi olsun (rapor/önsöz ekleme).
+EOF
+else
+  [ $# -ge 1 ] || kullanim
+  if [ "$1" = "-" ]; then cat > "$TMP/prompt.md"
+  elif [ -f "$1" ]; then cp "$1" "$TMP/prompt.md"
+  else printf '%s\n' "$*" > "$TMP/prompt.md"; fi
+fi
+[ -s "$TMP/prompt.md" ] || { echo "dagit: prompt boş" >&2; exit 64; }
+
+# Yazma yetkili hedefler geniş bir köke salınmaz; aynı ağaçta tur döngüsü varsa çakışır.
+dizin_kapisi(){
+  if [ "$DIZIN" = "/" ] || [ "$DIZIN" = "$(cd ~ && pwd -P)" ] || [ "$DIZIN" = "$(cd ~/Documents 2>/dev/null && pwd -P)" ] \
+     || [ "$DIZIN" = "$(cd ~/Documents/projects 2>/dev/null && pwd -P)" ]; then
+    echo "dagit: '$1' için dizin çok geniş ($DIZIN) — -d ile tek bir projenin kökünü ver" >&2; return 64
+  fi
+  for pid in $(pgrep -f 'tur-dongu' 2>/dev/null); do
+    tcwd=$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+    [ -n "$tcwd" ] || continue
+    case "$DIZIN/" in "$tcwd/"*) ;; *) case "$tcwd/" in "$DIZIN/"*) ;; *) continue;; esac;; esac
+    echo "dagit: bu ağaçta tur döngüsü çalışıyor (pid $pid, $tcwd) — başka dizin seç ya da döngünün bitmesini bekle" >&2; return 64
+  done
+  return 0
+}
+case "$HEDEF" in kod|codex|sonnet) dizin_kapisi "$HEDEF" || exit 64;; ara|codex-oku|sonnet-oku) ;; *) kullanim;; esac
+
+CERCEVE="[DEVİR ÇERÇEVESİ — bağlayıcı, aşağıdaki görevden önce gelir]
+Bu görevi merkez ajan (Claude) sana devretti. Sonucu o doğrulayacak; iddia değil kanıt yaz.
+- Yapmadığın şeyi yaptım deme. Emin olmadığını 'doğrulanmadı' diye işaretle. Kaynaksız iddia yazma.
+- Koddan söz ederken dosya:satır ver; sabit/eşik değeri yazarken kodda gördüğün adı ve değeri AYNEN yaz.
+- git commit/push, deploy, rsync/scp, paket yayınlama, sunucuya bağlanma YASAK.
+- rm -rf, toplu silme, .env/anahtar dosyalarını okuma veya yazma YASAK. Parola/anahtar DEĞERİ hiçbir çıktıya girmez.
+- Görev dışına taşma: istenmeyen dosyaya dokunma, istenmeyen refaktör yapma.
+- Son mesajın kısa bir rapor olsun: ne yaptın, hangi dosyalar değişti, neyi doğrulayamadın."
+
+# Proje haritası (kod/codex/codex-oku; ara'nın dosya erişimi yok)
+if [ "$HARITA_KAPALI" = 0 ] && [ "${DAGIT_HARITA:-1}" != 0 ] && [ "$HEDEF" != ara ]; then
+  $Y harita baglam "$DIZIN" > "$TMP/harita.md" 2>"$TMP/harita.err" || true
+  [ -s "$TMP/harita.err" ] && cat "$TMP/harita.err" >&2
+fi
+
+# ------------------------------------------------------------------ tek arka uç koşusu
+# kos ARKA MODEL  → RC, MDL ayarlar; başarıda $TMP/son.txt yazar
+kos(){
+  local arka="$1" mdl="$2"; MDL="$mdl"; RC=3; : > "$TMP/tok"; rm -f "$TMP/son.txt" "$TMP/neden"
+  local ef="${EFOR:-}"
+  case "$arka" in
+  openclaw)
+    ef="${ef:-dusuk}"; local th; case "$ef" in dusuk) th=low;; orta) th=medium;; yuksek) th=high;; esac
+    local sure="${SURE:-300}"
+    { printf '%s\n- Dosya sistemine erişimin yok; gerekiyorsa web aramasını kullan ve her iddiaya URL ekle.\n\n' "$CERCEVE"
+      cat "$TMP/prompt.md"; } > "$TMP/girdi.md"
+    # Taze oturum anahtarı ŞART (paylaşılan agent:main:main bağlamı büyütüyordu: 77k → taze 42k).
+    $Y bekci --toplam $((sure + 60)) --cikti "$TMP/ham.txt" --hata "$TMP/err" --neden "$TMP/neden" -- \
+      openclaw agent --agent "${DAGIT_OPENCLAW_AJAN:-main}" --session-key "agent:${DAGIT_OPENCLAW_AJAN:-main}:dagit-$(date +%s)-$$-$RANDOM" \
+      --json --timeout "$sure" --thinking "$th" --model "$mdl" --message-file "$TMP/girdi.md"
+    local brc=$?
+    if [ $brc -ge 124 ] && [ $brc -le 126 ]; then RC=6; else
+    grep -vE '^\[(diagnostic|model-fallback)' "$TMP/ham.txt" | sed -n '/^{/,$p' > "$TMP/cevap.json"
+    python3 - "$TMP" <<'PY'
+import json, sys, pathlib
+t = pathlib.Path(sys.argv[1])
+try: d = json.loads((t/"cevap.json").read_text(encoding="utf-8"))
+except Exception as e:
+    h = (t/"err").read_text(errors="replace").lower() if (t/"err").exists() else ""
+    print(f"dagit/ara: ayrıştırılamadı ({e})", file=sys.stderr)
+    if any(w in h for w in ("econnrefused", "gateway", "timed out", "timeout")): sys.exit(6)
+    sys.exit(3)
+meta = d.get("result", {}).get("meta", {})
+if "incomplete_turn" in json.dumps(meta) or "timeoutPhase" in json.dumps(meta): sys.exit(6)
+if d.get("status") not in ("ok", "completed"):
+    h = json.dumps(d.get("error", d)).lower()
+    print(f"dagit/ara: status={d.get('status')!r} {h[:200]}", file=sys.stderr)
+    if "timeout" in h or "timed out" in h or "econnrefused" in h: sys.exit(6)
+    if any(w in h for w in ("quota", "rate limit", "usage limit", "429", "insufficient")): sys.exit(2)
+    if any(w in h for w in ("unauthorized", "authenticate", "api key", "401", "403")): sys.exit(5)
+    sys.exit(3)
+metin = "\n".join(p.get("text", "") for p in d["result"].get("payloads", []) if p.get("text")).strip()
+if not metin: print("dagit/ara: boş yanıt", file=sys.stderr); sys.exit(3)
+(t/"son.txt").write_text(metin + "\n", encoding="utf-8")
+u = meta.get("agentMeta", {}).get("usage", {})
+(t/"tok").write_text(f"{u.get('input',0)} {u.get('output',0)}\n")
+PY
+    RC=$?; fi
+    [ $RC -ne 0 ] && [ -s "$TMP/err" ] && sed 's/^/  openclaw: /' "$TMP/err" | head -5 >&2
+    ;;
+  opencode|opencode-oku)
+    ef="${ef:-dusuk}"; local var=(); case "$ef" in orta) var=(--variant orta);; yuksek) var=(--variant yuksek);; esac
+    local ajan=(); local ek="- Çalışma dizinin: $DIZIN. Bunun dışına yazma."
+    [ "$arka" = opencode-oku ] && { ajan=(--agent plan); ek="- SALT OKUNUR koşu: hiçbir dosyayı değiştirme, yalnız incele ve raporla."; }
+    local sure="${SURE:-900}"
+    [ -z "${QWEN_TOKEN_PLAN_API_KEY:-}" ] && [ -f "$HOME/.config/ai-keys.env" ] && . "$HOME/.config/ai-keys.env"
+    { printf '%s\n%s\n\n' "$CERCEVE" "$ek"; [ -s "$TMP/harita.md" ] && cat "$TMP/harita.md"; cat "$TMP/prompt.md"; } > "$TMP/girdi.md"
+    # Bekçi: normalde ilk olay <10 sn gelir; 120 sn gelmezse init takılması (25 Eyl) → durdur.
+    # --print-logs INFO: takılırsa hangi adımda durduğu stderr'den okunur.
+    ( cd "$DIZIN" && $Y bekci --toplam "$sure" --ilk "${DAGIT_ILK_SN:-120}" --bos "${DAGIT_BOS_SN:-420}" --cikti "$TMP/olay.jsonl" --hata "$TMP/err" --neden "$TMP/neden" -- \
+        opencode run --dir "$DIZIN" --auto --format json --print-logs --log-level INFO "${ajan[@]+"${ajan[@]}"}" \
+        "${var[@]+"${var[@]}"}" --model "$mdl" "$(cat "$TMP/girdi.md")" )
+    local orc=$?
+    if [ $orc -ge 124 ] && [ $orc -le 126 ]; then
+      RC=6; [ $orc = 125 ] && RC_BEKCI=125; [ $orc = 126 ] && RC_BEKCI=126
+      echo "dagit/kod: bekçi durdurdu — $(cat "$TMP/neden" 2>/dev/null); son adım: $(grep -o 'message=[^ ]*\( [a-z.]*=[^ ]*\)\{0,1\}' "$TMP/err" | tail -1)" >&2
+    else
+    ORC=$orc python3 - "$TMP" <<'PY'
+import json, os, sys, pathlib
+t = pathlib.Path(sys.argv[1]); metin, hatalar, gir, cik = [], [], 0, 0
+for s in open(t/"olay.jsonl", encoding="utf-8", errors="replace"):
+    s = s.strip()
+    if not s.startswith("{"): continue
+    try: o = json.loads(s)
+    except Exception: continue
+    if o.get("type") == "error" or isinstance(o.get("error"), dict):
+        hatalar.append(json.dumps(o.get("error", o))[:300]); continue
+    p = o.get("part", {})
+    if o.get("type") == "text" and p.get("text"): metin.append(p["text"])
+    if o.get("type") == "step_finish":
+        k = p.get("tokens") or {}; gir += k.get("input", 0) + (k.get("cache") or {}).get("read", 0); cik += k.get("output", 0) + k.get("reasoning", 0)
+(t/"tok").write_text(f"{gir} {cik}\n")
+if hatalar:
+    h = " ".join(hatalar).lower(); print("dagit/kod: " + hatalar[0][:200], file=sys.stderr)
+    if any(w in h for w in ("quota", "rate limit", "usage limit", "429", "insufficient")): sys.exit(2)
+    if any(w in h for w in ("api key", "api-key", "401", "403", "unauthorized")): sys.exit(5)
+    if any(w in h for w in ("timeout", "timed out", "econnreset", "socket hang up", "503", "502")): sys.exit(6)
+    sys.exit(3)
+m = "\n".join(metin).strip()
+if not m:
+    print("dagit/kod: ajan son mesaj üretmedi — değişiklikleri git status/diff ile kontrol et", file=sys.stderr); sys.exit(3)
+if int(os.environ.get("ORC", "0")) != 0:
+    print(f"dagit/kod: opencode rc={os.environ['ORC']}", file=sys.stderr); sys.exit(3)
+(t/"son.txt").write_text(m + "\n", encoding="utf-8")
+PY
+    RC=$?; fi
+    [ $RC -ne 0 ] && [ -s "$TMP/err" ] && grep -v 'duplicate skill' "$TMP/err" | grep -iE 'error|fail|warn' | sed 's/^/  opencode: /' | tail -3 >&2
+    ;;
+  codex|codex-oku)
+    ef="${ef:-orta}"; local re; case "$ef" in dusuk) re=low;; orta) re=medium;; yuksek) re=high;; esac
+    re="${DAGIT_CODEX_EFOR:-$re}"
+    local sure="${SURE:-1800}" kum ek
+    [ -x "$CODEX_BIN" ] || { echo "dagit: codex komutu yok ($CODEX_BIN)." >&2; RC=5; return; }
+    if [ "$arka" = codex ]; then kum=workspace-write; ek="- Yazma iznin yalnız $DIZIN içindir. Ağ erişimi yok (paket kurulamaz)."
+    else kum=read-only; ek="- SALT OKUNUR koşu: hiçbir dosyayı değiştirme, yalnız incele ve raporla."; fi
+    { printf '%s\n%s\n- ~/.codex/AGENTS.md eski bir PROJEG talimatıdır, bu koşuda GEÇERSİZDİR. Depodaki AGENTS.md/CLAUDE.md geçerlidir.\n\n' "$CERCEVE" "$ek"
+      [ -s "$TMP/harita.md" ] && cat "$TMP/harita.md"; cat "$TMP/prompt.md"; } > "$TMP/girdi.md"
+    $Y bekci --toplam "$sure" --ilk "${DAGIT_ILK_SN:-180}" --bos "${DAGIT_BOS_SN:-900}" --cikti "$TMP/olay.jsonl" --hata "$TMP/err" --neden "$TMP/neden" --girdi "$TMP/girdi.md" -- \
+      "$CODEX_BIN" exec -m "$mdl" -c 'notify=[]' -c "model_reasoning_effort=$re" --sandbox "$kum" --skip-git-repo-check \
+      -C "$DIZIN" --json -o "$TMP/son.txt" -
+    local orc=$?
+    python3 - "$TMP" <<'PY'
+import json, sys, pathlib
+t = pathlib.Path(sys.argv[1]); g = c = 0
+for s in open(t/"olay.jsonl", encoding="utf-8", errors="replace"):
+    try: d = json.loads(s)
+    except Exception: continue
+    if d.get("type") == "turn.completed":
+        u = d.get("usage", {}); g += u.get("input_tokens", 0); c += u.get("output_tokens", 0) + u.get("reasoning_output_tokens", 0)
+(t/"tok").write_text(f"{g} {c}\n")
+PY
+    if [ $orc -ge 124 ] && [ $orc -le 126 ]; then RC=6; echo "dagit/codex: bekçi durdurdu — $(cat "$TMP/neden" 2>/dev/null)" >&2
+    else
+      # Kota/oturum yalnız codex'in KENDİ hata olayıysa sayılır (19 Eyl: komut çıktısındaki "429" kota sanılmıştı).
+      local olay m; olay=$(grep -aE '^\{"type":"(error|turn\.failed)"' "$TMP/olay.jsonl" | tail -2)
+      if [ "$orc" != 0 ] || [ -n "$olay" ]; then
+        m="$olay $(grep -aiE 'error|fail' "$TMP/err" | grep -v codex_memories | tail -3)"
+        if printf '%s' "$m" | grep -qiE 'usage limit|rate.?limit|quota|429|too many requests'; then RC=2
+        elif printf '%s' "$m" | grep -qiE 'not logged in|login required|unauthorized|401|refresh token'; then RC=5
+        elif printf '%s' "$m" | grep -qiE 'stream disconnected|timed out|timeout|503|502|connection'; then RC=6
+        else RC=3; fi
+        echo "dagit/codex: $(printf '%s' "$m" | tr '\n' ' ' | cut -c1-250)" >&2
+      elif [ -s "$TMP/son.txt" ]; then RC=0
+      else echo "dagit/codex: son mesaj yok" >&2; RC=3; fi
+    fi
+    ;;
+  sonnet|sonnet-oku)
+    ef="${ef:-orta}"; local ce; case "$ef" in dusuk) ce=low;; orta) ce=medium;; yuksek) ce=high;; esac
+    local sure="${SURE:-1800}" izin ek
+    if [ "$arka" = sonnet ]; then izin=(--permission-mode bypassPermissions); ek="- Yazma iznin yalnız $DIZIN içindir."
+    else izin=(--permission-mode default --allowedTools Read Grep Glob "Bash(git log:*)" "Bash(git diff:*)" "Bash(git grep:*)" --disallowedTools Edit Write NotebookEdit); ek="- SALT OKUNUR koşu: hiçbir dosyayı değiştirme, yalnız incele ve raporla."; fi
+    { printf '%s\n%s\n\n' "$CERCEVE" "$ek"; [ -s "$TMP/harita.md" ] && cat "$TMP/harita.md"; cat "$TMP/prompt.md"; } > "$TMP/girdi.md"
+    ( cd "$DIZIN" && $Y bekci --toplam "$sure" --ilk "$sure" --bos "$sure" --cikti "$TMP/cevap.json" --hata "$TMP/err" --neden "$TMP/neden" --girdi "$TMP/girdi.md" -- \
+        claude -p --model "$mdl" --effort "$ce" --output-format json "${izin[@]}" )
+    local crc=$?
+    if [ $crc -ge 124 ] && [ $crc -le 126 ]; then RC=6; echo "dagit/sonnet: bekçi durdurdu — $(cat "$TMP/neden" 2>/dev/null)" >&2
+    else
+    python3 - "$TMP" <<'PY'
+import json, sys, pathlib
+t = pathlib.Path(sys.argv[1])
+try: d = json.loads((t/"cevap.json").read_text(encoding="utf-8"))
+except Exception as e:
+    h = (t/"err").read_text(errors="replace").lower() if (t/"err").exists() else ""
+    print(f"dagit/sonnet: ayrıştırılamadı ({e}) {h[:200]}", file=sys.stderr)
+    if any(w in h for w in ("rate limit", "usage limit", "quota", "429")): sys.exit(2)
+    if any(w in h for w in ("login", "unauthorized", "401", "api key")): sys.exit(5)
+    sys.exit(3)
+u = d.get("usage", {}) or {}
+(t/"tok").write_text(f"{u.get('input_tokens',0)+u.get('cache_read_input_tokens',0)} {u.get('output_tokens',0)}\n")
+m = (d.get("result") or "").strip()
+if d.get("is_error") or not m:
+    h = (m or json.dumps(d)[:300]).lower(); print("dagit/sonnet: " + h[:200], file=sys.stderr)
+    if any(w in h for w in ("rate limit", "usage limit", "quota", "429")): sys.exit(2)
+    if any(w in h for w in ("login", "unauthorized", "401")): sys.exit(5)
+    sys.exit(3)
+(t/"son.txt").write_text(m + "\n", encoding="utf-8")
+PY
+    RC=$?; fi
+    ;;
+  esac
+}
+
+# ------------------------------------------------------------------ yedek zinciri
+# Her adım "ARKA|MODEL". Yalnız altyapı hatasında (2 kota, 5 kimlik, 6 süre/takılma) sıradakine geçilir.
+case "$HEDEF" in
+  ara)       ZINCIR=("openclaw|${MODEL:-$VARSAYILAN_DSK}")
+             [ -z "$MODEL" ] && ZINCIR+=("openclaw|qwen-ek-saglayici/deepseek-v4.1-flash" "openclaw|qwen-token-plan/qwen3.8-flash");;
+  kod)       ZINCIR=("opencode|${MODEL:-$VARSAYILAN_DSK}" "codex|gpt-6-luna");;
+  codex)     ZINCIR=("codex|${MODEL:-gpt-6-luna}" "opencode|$VARSAYILAN_DSK");;
+  codex-oku) ZINCIR=("codex-oku|${MODEL:-gpt-6-luna}" "opencode-oku|$VARSAYILAN_DSK");;
+  sonnet)    ZINCIR=("sonnet|${MODEL:-claude-sonnet-5}" "codex|gpt-6-luna");;
+  sonnet-oku) ZINCIR=("sonnet-oku|${MODEL:-claude-sonnet-5}" "codex-oku|gpt-6-luna");;
+esac
+[ "${DAGIT_YEDEK:-1}" = 0 ] && ZINCIR=("${ZINCIR[0]}")
+
+BAS=$(date +%s); RC=3; MDL=""; DENEME=0; NOT=""; KOSAN=0; ARKA=""
+[ -f "$KAYIT" ] && $Y kayit-gocu "$KAYIT"
+kaydet(){  # sn rc notu
+  [ -f "$KAYIT" ] || $Y kayit-gocu "$KAYIT"
+  local gir=0 cik=0; read -r gir cik 2>/dev/null < "$TMP/tok" || true
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date '+%F %T')" "$HEDEF" "$MDL" "$DIZIN" "$1" "$2" \
+    "${gir:-0}" "${cik:-0}" "$(head -c 120 "$TMP/prompt.md" | tr '\t\n' '  ' | iconv -c -f UTF-8 -t UTF-8 | cut -c1-80)" "${EFOR:-varsayılan}" "$DENEME" "$3" >> "$KAYIT"
+  echo "dagit: hedef=$HEDEF arka=$ARKA model=$MDL efor=${EFOR:-varsayılan} süre=${1}s rc=$2 girdi=${gir:-0} çıktı=${cik:-0}${3:+ ($3)}" >&2
+}
+
+for adim in "${ZINCIR[@]}"; do
+  ARKA="${adim%%|*}"; M="${adim#*|}"; DENEME=$((DENEME + 1))
+  ANAH="${ARKA%-oku}:$M"
+  read -r dd kalan neden <<<"$($Y durum oku "$ANAH")"
+  if [ "$dd" = kapali ]; then
+    echo "dagit: $ANAH atlandı — devre kesici kapalı ($neden, $((kalan / 60)) dk daha)" >&2
+    NOT="yedek: $ANAH kapalıydı"; continue
+  fi
+  case "$ARKA" in codex|opencode|sonnet) dizin_kapisi "$ARKA" || { RC=64; break; };; esac
+  RC_BEKCI=""; T0=$(date +%s); KOSAN=$((KOSAN + 1))
+  kos "$ARKA" "$M"
+  DRC="${RC_BEKCI:-$RC}"; $Y durum yaz "$ANAH" "$DRC"
+  NOT_ADIM="$NOT"; [ "$DENEME" -gt 1 ] && NOT_ADIM="yedek (${DENEME}. deneme)"
+  kaydet "$(( $(date +%s) - T0 ))" "$RC" "$NOT_ADIM"
+  case "$RC" in 2|5|6) [ "$DENEME" -lt "${#ZINCIR[@]}" ] && echo "dagit: altyapı hatası (rc=$RC) — sıradaki arka uca geçiliyor" >&2; continue;; *) break;; esac
+done
+
+if [ "$KOSAN" = 0 ] && [ "$RC" != 64 ]; then
+  RC=6; echo "dagit: tüm arka uçların devre kesicisi kapalı — \`dagit.sh durum\` / \`dagit.sh saglik\`; zorlamak için \`dagit.sh durum sifirla\`" >&2
+fi
+[ "$RC" = 6 ] && [ "$KOSAN" -gt 0 ] && echo "dagit: süre aşımı/takılma — denenebilecek arka uç kalmadı" >&2
+if [ "$RC" = 0 ]; then
+  [ -n "$(tail -c1 "$TMP/son.txt")" ] && echo >> "$TMP/son.txt"
+  if [ -n "$HARITA_MODU" ]; then
+    HY=$($Y harita basla "$DIZIN" "$TMP/son.txt")
+    echo "dagit: harita kaydedildi: $HY ($(wc -l < "$HY" | tr -d ' ') satır) — sonraki kod/codex/codex-oku koşularına otomatik eklenir"
+    echo "dagit: toplam süre=$(( $(date +%s) - BAS ))s deneme=$DENEME rc=$RC" >&2; exit 0
+  elif [ "$HEDEF" != ara ]; then
+    $Y dogrula --dizin "$DIZIN" --metin "$TMP/son.txt" > "$TMP/dogrula.txt" 2>"$TMP/dogrula.err" \
+      || echo "--- dagit doğrulama: araç hata verdi, otomatik denetim YAPILAMADI ($(tail -1 "$TMP/dogrula.err")) ---" > "$TMP/dogrula.txt"
+    cat "$TMP/dogrula.txt" >> "$TMP/son.txt"
+  fi
+  cat "$TMP/son.txt"
+  [ -n "$CIKTI" ] && cp "$TMP/son.txt" "$CIKTI"
+fi
+echo "dagit: toplam süre=$(( $(date +%s) - BAS ))s deneme=$DENEME rc=$RC" >&2
+exit "$RC"
