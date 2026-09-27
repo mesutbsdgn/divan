@@ -32,6 +32,50 @@ if [ -n "${DAGIT_CODEX_BIN:-}" ]; then CODEX_BIN="$DAGIT_CODEX_BIN"
 elif [ -x "$HOME/.local/bin/codex-app" ]; then CODEX_BIN="$HOME/.local/bin/codex-app"
 else CODEX_BIN="$(command -v codex || echo "$HOME/.local/bin/codex")"; fi
 VARSAYILAN_DSK="qwen-token-plan/deepseek-v4.1-flash"
+# tr_TR yerel ayarında GNU grep/sed'in [a-z] aralığı 'i'yi kapsamaz; sıralamayı C'ye al (UTF-8 kalır).
+[ -z "${LC_ALL:-}" ] && export LC_COLLATE=C.UTF-8
+
+# Alibaba (qwen-token-plan) anahtarı: ortam → ~/.config/ai-anahtarlar.env → ~/.config/ai-keys.env
+# → ~/.openclaw/openclaw.json. OpenCode anahtarı {env:QWEN_TOKEN_PLAN_API_KEY} ile okur; sağlık
+# denetimi openclaw.json'dan okuduğu için bu sıra olmadan "sağlık OK, kod kimlik hatası" çıkıyordu.
+alibaba_anahtari(){
+  [ -n "${QWEN_TOKEN_PLAN_API_KEY:-}" ] && return 0
+  local f; for f in "$HOME/.config/ai-anahtarlar.env" "$HOME/.config/ai-keys.env"; do
+    [ -f "$f" ] && { set -a; . "$f"; set +a; }
+    [ -n "${QWEN_TOKEN_PLAN_API_KEY:-}" ] && return 0
+  done
+  QWEN_TOKEN_PLAN_API_KEY="$(python3 -c 'import json,pathlib
+try: print(json.loads((pathlib.Path.home()/".openclaw/openclaw.json").read_text())["models"]["providers"]["qwen-token-plan"]["apiKey"] or "")
+except Exception: pass' 2>/dev/null)"
+  export QWEN_TOKEN_PLAN_API_KEY
+}
+
+# opencode_argv ARG… — `opencode run` argümanlarını kurulu sürüme uyarlar, sonucu OC_ARGV'ye yazar.
+# OpenCode v2'de --dir ve --variant yok (dizin = çalışma dizini, varyant = model#varyant), günlük
+# düzeyi küçük harf ve run varsayılan olarak ortak servise bağlanır → anahtar ortamı için --standalone.
+# tur/scripts/uyum.sh'deki opencode_argv ile aynı; iki skill ayrı depoda olduğu için kopya.
+opencode_argv(){
+  if [ -z "${_OC_V2:-}" ]; then
+    opencode run --help 2>&1 | grep -q -- '--standalone' && _OC_V2=1 || _OC_V2=0
+  fi
+  OC_ARGV=(opencode run)
+  if [ "$_OC_V2" = 0 ]; then OC_ARGV+=("$@"); return 0; fi
+  local mdl="" var="" a kalan=()
+  while [ $# -gt 0 ]; do
+    a="$1"; shift
+    case "$a" in
+      --dir) shift ;;
+      --variant) var="$1"; shift ;;
+      --model|-m) mdl="$1"; shift ;;
+      --log-level) kalan+=(--log-level "$(printf '%s' "$1" | LC_ALL=C tr 'A-Z' 'a-z')"); shift ;;
+      *) kalan+=("$a") ;;
+    esac
+  done
+  OC_ARGV+=(--standalone)
+  [ -n "$mdl" ] && OC_ARGV+=(--model "$mdl${var:+#$var}")
+  OC_ARGV+=("${kalan[@]+"${kalan[@]}"}")
+  return 0
+}
 
 kullanim(){ sed -n '4,27p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 64; }
 
@@ -188,13 +232,14 @@ PY
     local ajan=(); local ek="- Çalışma dizinin: $DIZIN. Bunun dışına yazma."
     [ "$arka" = opencode-oku ] && { ajan=(--agent plan); ek="- SALT OKUNUR koşu: hiçbir dosyayı değiştirme, yalnız incele ve raporla."; }
     local sure="${SURE:-900}"
-    [ -z "${QWEN_TOKEN_PLAN_API_KEY:-}" ] && [ -f "$HOME/.config/ai-keys.env" ] && . "$HOME/.config/ai-keys.env"
+    alibaba_anahtari
     { printf '%s\n%s\n\n' "$CERCEVE" "$ek"; [ -s "$TMP/harita.md" ] && cat "$TMP/harita.md"; cat "$TMP/prompt.md"; } > "$TMP/girdi.md"
     # Bekçi: normalde ilk olay <10 sn gelir; 120 sn gelmezse init takılması (25 Eyl) → durdur.
     # --print-logs INFO: takılırsa hangi adımda durduğu stderr'den okunur.
+    opencode_argv --dir "$DIZIN" --auto --format json --print-logs --log-level INFO "${ajan[@]+"${ajan[@]}"}" \
+        "${var[@]+"${var[@]}"}" --model "$mdl" "$(cat "$TMP/girdi.md")"
     ( cd "$DIZIN" && $Y bekci --toplam "$sure" --ilk "${DAGIT_ILK_SN:-120}" --bos "${DAGIT_BOS_SN:-420}" --cikti "$TMP/olay.jsonl" --hata "$TMP/err" --neden "$TMP/neden" -- \
-        opencode run --dir "$DIZIN" --auto --format json --print-logs --log-level INFO "${ajan[@]+"${ajan[@]}"}" \
-        "${var[@]+"${var[@]}"}" --model "$mdl" "$(cat "$TMP/girdi.md")" )
+        "${OC_ARGV[@]}" )
     local orc=$?
     if [ $orc -ge 124 ] && [ $orc -le 126 ]; then
       RC=6; [ $orc = 125 ] && RC_BEKCI=125; [ $orc = 126 ] && RC_BEKCI=126

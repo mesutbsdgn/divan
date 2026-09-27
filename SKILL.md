@@ -136,11 +136,15 @@ Ollama modelleri zincirde YOK (kota düşük); yalnız `-m ollama/...` ile, son 
 - Dosyalar: `dagit.sh` (akış), `dagit_yardim.py` (bekçi/devre/doğrulama/harita/sağlık), `durum.json`,
   `kayit.tsv`, `haritalar/`. Eski sürüm: `dagit.sh.yedek-20260925-v1`.
 - Çalışan betiği yerinde düzenleme: kopyala → düzenle → `mv` (koşan bash bozulur).
-- Alibaba anahtarı OpenCode için `~/.config/ai-keys.env` → `QWEN_TOKEN_PLAN_API_KEY`; betik yoksa yükler.
-  GUI için LaunchAgent `ai.mesut.env-keys` (plist değişirse `bootout`+`bootstrap`).
+- Alibaba anahtarı OpenCode için `QWEN_TOKEN_PLAN_API_KEY`; ortamda yoksa betik sırayla
+  `~/.config/ai-anahtarlar.env` → `~/.config/ai-keys.env` → `~/.openclaw/openclaw.json` (qwen-token-plan) okur.
+  Mac GUI için LaunchAgent `ai.mesut.env-keys` (plist değişirse `bootout`+`bootstrap`); Linux'ta kabuk profili yeter.
+- OpenCode v2 (Linux kurulumu): `run --dir`/`--variant` yok; betik `opencode_argv` ile çevirir
+  (`model#varyant`, `--standalone`). Varyantlar `~/.config/opencode/opencode.json` içinde tanımlı olmalı.
 - OpenClaw her çağrıda **taze oturum anahtarı** kullanır (paylaşılan bağlam 77k → taze 42k). Sabit yük
   ~42k token/çağrı: çok küçük soruları tek tek gönderme, birleştir.
-- `/usr/local/bin/codex` Antigravity kısayolu, Codex değil. Gerçek: `/Users/USER/.local/bin/codex-app`.
+- Mac: `/usr/local/bin/codex` Antigravity kısayolu, Codex değil; gerçek komut `~/.local/bin/codex-app`.
+  Linux: `codex-app` yok, PATH'teki `codex` kullanılır. `DAGIT_CODEX_BIN` ikisini de ezer.
 - `~/.codex/AGENTS.md` eski PROJEG talimatı; betik her Codex koşusunda geçersiz ilan eder.
 - Codex `workspace-write` kum havuzunda ağ kapalı: paket kurulumu Claude'da.
 - Aynı projede tur döngüsü (`pgrep -f tur-dongu`) varsa `kod`/`codex` o ağaca salınmaz.

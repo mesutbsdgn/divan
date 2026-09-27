@@ -315,9 +315,11 @@ def harita(a):
 # ----------------------------------------------------------------- sağlık
 def _alibaba_anahtarlari():
     anahtar = {}
-    env = pathlib.Path.home() / ".config/ai-keys.env"
     v = os.environ.get("QWEN_TOKEN_PLAN_API_KEY")
-    if not v and env.exists():
+    for ad in (".config/ai-anahtarlar.env", ".config/ai-keys.env"):
+        env = pathlib.Path.home() / ad
+        if v or not env.exists():
+            continue
         m = re.search(r"QWEN_TOKEN_PLAN_API_KEY=['\"]?([^'\"\n]+)", env.read_text())
         v = m.group(1) if m else None
     if v:
