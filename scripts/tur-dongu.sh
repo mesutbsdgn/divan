@@ -37,6 +37,7 @@ export TUR_KOK
 # Uygulayıcı adaptörü bu ortamı devralır; ajanın KENDİ commit'i de aynı kancaya girer.
 export TUR_GOZETIMSIZ=1
 KAPI_KIT="$KOK/tools/tur_kapilari.py"; KAPI_DUR="$KOK/.tur-KAPI-DUR"
+ONARIM_DUR="$KOK/.tur-ONARIM-DUR"   # onarım tavanı durdurması (kalıcı; insan siler)
 
 DUR="$KOK/.tur-DUR"; GUNLUK="$KOK/reports/DONGU_GUNLUGU.md"; BAS=$(date +%s)
 log(){ printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" | tee -a "$GUNLUK" >&2; }
@@ -56,6 +57,14 @@ if [ -f "$KAPI_DUR" ]; then
   echo "REDDEDİLDİ: önceki turda kapı kiti döngüyü durdurdu → $KAPI_DUR" >&2
   sed -n '1,12p' "$KAPI_DUR" | sed 's/^/   /' >&2
   echo "İncele (tur kapi beyanlar ${PROJE}), kararı ver, sonra dosyayı sil." >&2
+  exit 6
+fi
+# Onarım tavanı durdurması da KALICIDIR: aynı faz sonsuz onarıma girip durdurulmuşsa,
+# insan (fazı böl / kabulü gözden geçir / ortam hatasını düzelt) karar verip dosyayı silmeli.
+if [ -f "$ONARIM_DUR" ]; then
+  echo "REDDEDİLDİ: önceki koşuda onarım tavanı döngüyü durdurdu → $ONARIM_DUR" >&2
+  sed -n '1,12p' "$ONARIM_DUR" | sed 's/^/   /' >&2
+  echo "Fazı böl ya da kabul ölçütünü/ortamı düzelt, sonra dosyayı sil." >&2
   exit 6
 fi
 rm -f "$DUR"; mkdir -p reports prompts
@@ -170,6 +179,35 @@ for (( t=1; t<=MAX_TUR; t++ )); do
   FAZ_ID="${FAZ_ID:-—}"
   export TUR_FAZ_ID="$FAZ_ID"   # kapı kiti: gözetimsiz çekirdek beyanı etkin fazı göstermeli
   [ "$YOLH_VAR" = 1 ] && log "faz kimliği: $FAZ_ID"
+
+  # ONARIM TAVANI (5.38.0) — OpenResearch deney ağacındaki "cevaplamayan düğümde onarım
+  # tavanı" kuralının tur karşılığı: aynı FAZ_ID üst üste N tur açık kalırsa (kabul kapısı
+  # kapanmıyor, işaretçi yeni faza geçmiyor) döngü sonsuz onarıma girmesin diye DURUR ve
+  # insan kararı ister. Faz kapanınca bir sonraki tur farklı FAZ_ID gösterir, sayaç sıfırlanır.
+  # Büyük faz birkaç tur sürebilir; varsayılan 3 iki çalışan tura izin verir, 3.'de durur.
+  ONARIM_TAVANI="${TUR_ONARIM_TAVANI:-3}"   # 0 = kapalı
+  if [ "$ONARIM_TAVANI" -gt 0 ] && [ "$FAZ_ID" != "—" ]; then
+    if [ "$FAZ_ID" = "${_ONCEKI_FAZ_ID:-}" ]; then
+      _AYNI_FAZ=$(( ${_AYNI_FAZ:-1} + 1 ))
+    else
+      _AYNI_FAZ=1
+    fi
+    _ONCEKI_FAZ_ID="$FAZ_ID"
+    if [ "$_AYNI_FAZ" -ge "$ONARIM_TAVANI" ]; then
+      log "🔴 ONARIM TAVANI — $FAZ_ID $_AYNI_FAZ turdur açık/kapanmadı; döngü DURDU, insan kararı gerekiyor"
+      { printf '# Onarım tavanı — %s\n\n' "$(date '+%F %T')"
+        printf 'FAZ %s üst üste %s tur açık kaldı: kabul kapısı kapanmadı, işaretçi yeni faza geçmedi.\n\n' "$FAZ_ID" "$_AYNI_FAZ"
+        printf 'Olası sebepler ve karar:\n'
+        printf -- '- (a) faz fazla büyük → deftere böl (alt fazlara ayır).\n'
+        printf -- '- (b) kabul ölçütü ulaşılamaz/yanlış → kabul satırını gözden geçir.\n'
+        printf -- '- (c) ALTYAPI/ORTAM hatası kodu engelliyor (eksik bağımlılık, yanlış yorumlayıcı,\n'
+        printf '      port/izin) → bu bir "başarısız faz" DEĞİL, ortamı düzelt; ölçüm ile altyapı hatasını karıştırma.\n\n'
+        printf 'Kararı ver, gerekli düzeltmeyi yap, sonra bu dosyayı sil ve döngüyü yeniden başlat.\n'
+        printf 'Tavanı bu koşu için gevşetmek istersen: TUR_ONARIM_TAVANI=<N> (0=kapalı).\n'
+      } > "$ONARIM_DUR"
+      break
+    fi
+  fi
   if [ "$GITHUB" = 1 ]; then
     if _GD=$(bash "$GH" dal "$FAZ_ID" 2>&1); then
       [ "$_GD" != "$DAL" ] && log "GitHub kipi: faz dalı $(printf '%s' "$_GD" | tail -1)"

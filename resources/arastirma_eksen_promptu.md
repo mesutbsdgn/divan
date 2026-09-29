@@ -14,7 +14,7 @@ Tek çıktın bir dosyadır: %%CIKTI%%
 envanteri, kodda duran işaretler ve gerçek test sayıları var. Kanıt dosyasının
 1. bölümündeki proje belgelerini de kendin aç ve oku — özet değil, asıl metin.
 
-Sonra dışarı çık: web araması yap. Bu eksende alanın bugünkü kabulü ne, onu öğren.
+Sonra dışarı çık: web araması yap. [Akademik eksende önce `kaynak_ara` kullan.] Bu eksende alanın bugünkü kabulü ne, onu öğren.
 **En az 6 farklı kaynak, bunun en az 3'ü K1 (birincil).** Kaynak açılmıyorsa o adayı yazma.
 
 ### Nasıl aranır (sıra bu · 5.31.0)

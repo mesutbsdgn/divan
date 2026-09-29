@@ -23,6 +23,9 @@ Bu projenin çözdüğü problemin akademik karşılığı nedir? Alanın yerle�
 metrikler, tekrarlanabilirlik protokolleri ara. Projenin bugün elle/sezgisel yaptığı bir
 şeyin literatürde adı konmuş bir yöntemi varsa onu öner. Her adayda makalenin/standardın
 adı ve bağlantısı bulunmak zorundadır.
+Hakemli kaynağı genel web aramasıyla değil `kaynak_ara` (OpenAlex/PubMed/arXiv/Crossref/Europe PMC,
+anahtarsız) ile bul; adayın DOI/arXiv kimliğini oradan al, sonra `kaynak_oku` ile makaleye inip
+alıntıla. Başarılı akademik getirmeyi web aramasıyla takviye etme.
 Her adayda **DOI ya da arXiv kimliği**, yayın yeri ve yılı bulunur; hakemli mi, ön baskı mı
 açıkça yazılır. Deneysel bir iddiayı aktarıyorsan veri kümesini ve yazarın kendi yazdığı
 sınırlılığı bir cümleyle söyle. Aynı konuda iki çalışma çelişiyorsa ikisini de yaz.

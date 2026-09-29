@@ -600,7 +600,16 @@ tur nobetci PROJEA --tur 15 --deneme 10      # yeniden başlatma tavanı
 ```
 
 **Asla yeniden başlatmaz:** DUR dosyası · kota · adaptör hatası · kırık pointer ·
-boş rapor. Bunlar insan kararıdır; nöbetçi not düşüp çekilir.
+boş rapor · **onarım tavanı** (`.tur-ONARIM-DUR`). Bunlar insan kararıdır; nöbetçi not düşüp çekilir.
+
+**Onarım tavanı (5.38.0).** Aynı faz kimliği (`FAZ_ID`) üst üste `TUR_ONARIM_TAVANI` tur
+açık kalırsa — kabul kapısı kapanmıyor, işaretçi yeni faza geçmiyor — döngü sonsuz onarıma
+girmesin diye durur ve `.tur-ONARIM-DUR` yazar (kalıcı; insan siler). Varsayılan **3**: iki
+çalışan tura izin verir, üçüncüde durur. `0` kapatır. Faz kapanınca sonraki tur farklı `FAZ_ID`
+gösterir, sayaç sıfırlanır. Dur notu üç olası sebebi ayırır — (a) faz fazla büyük, böl;
+(b) kabul ölçütü ulaşılamaz, gözden geçir; (c) **altyapı/ortam hatası** kodu engelliyor: bu bir
+başarısız faz DEĞİL, ölçüm ile ortam hatasını karıştırma. (OpenResearch deney ağacı deseninin
+tur karşılığı.) Sınav: `bash scripts/onarim-sinav.sh`.
 
 **Bir şeyi kendi onarır:** işaretçi hizasızsa `devral` koşturup devam eder. Kısır
 döngünün en sık sebebi budur.
