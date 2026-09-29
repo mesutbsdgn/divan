@@ -64,6 +64,7 @@ ne önsöz, ne açıklama, ne kod çiti:
 - bagimli: —
 - sure: 25dk
 - kaynak: <eksen adı> · <URL ya da kitap+ilke> · kanıttaki dayanak
+- alinti: "<kaynak sayfadan BİREBİR, 8–40 kelime, kaynağın dilinde>"
 
 ÖN KOŞUL: (yalnız dış bağımlılık varsa — API anahtarı, erişim, onay)
 
@@ -77,6 +78,11 @@ Commit: `feat(<faz-kimliği>): …`
 ```
 
 `kaynak:` satırı **zorunludur** ve araştırmanın izidir; onsuz faz kabul edilmez.
+`alinti:` satırındaki kısa metni kopyala-yapıştır yap; çevirmeden, sayfayı `kaynak_oku`
+aracıyla okuyup kaynaktan al. Alıntı kapısı ilk kaynak URL'sinin metninde arar; eşleşme
+yoksa faz reddedilir.
+Uzun belgeyi (PDF, rapor) baştan sona okuma: `kaynak_oku`'ya `ara` ver (ör.
+`ara="hit rate|Excalibur"`), yalnız ilgili bölümler döner; bağlam bütçesini koru.
 `kabul:` satırındaki komut projede gerçekten var olan bir yürütücüyle başlamalı
 (kanıt 7. bölümündeki yorumlayıcıyı kullan, çıplak `python3` yazma).
 

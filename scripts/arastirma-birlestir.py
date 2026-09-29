@@ -33,7 +33,7 @@ böyle bir işi FAZ olarak yazarsa döngü onu gözetimsiz uygular. Bu yüzden:
 bir `- karar:` satırı ister ve o satır insan kararının dayanağını (K12 · YYYY-AA-GG ·
 commit) göstermelidir. Yoksa faz değil "Karar önerisi"dir.
 """
-import argparse, hashlib, os, pathlib, random, re, subprocess, sys, shutil, unicodedata
+import argparse, datetime, hashlib, json, os, pathlib, random, re, subprocess, sys, shutil, unicodedata
 
 BASLIK = re.compile(r"^(#{2,3}) \[([ x~!\-])\] ([FG]\d+)\s*·\s*(.*)$")
 META = re.compile(r"^-\s*([A-Za-zçğıöşüÇĞİÖŞÜ_]+)\s*:\s*(.*)$")
@@ -196,7 +196,75 @@ def kaynak_denetimi(fid: str, meta: dict) -> tuple[list, list]:
     if not YAYIN_TARIHI.search(kaynak):
         uyari.append(f"{fid} kaynak satırında yayın tarihi yok — bayat iddia riski: {kaynak[:60]}")
     return sorun, uyari
+def _bag_temizle(u: str) -> str:
+    """Cümle sonu noktalamasını at, ama '...' kısaltmasını koru: model bağı kısaltmışsa
+    (hdiac.dtic.mil/...) kırpmak onu canlı ana sayfaya çevirir ve kapı kandırılır."""
+    if u.endswith("...") or u.endswith("\u2026"):
+        return u
+    return u.rstrip(".,;)")
+
+
 KOD_UZANTI = {".py", ".ts", ".tsx", ".js", ".jsx", ".rs", ".go", ".sh", ".swift", ".kt"}
+
+
+def alinti_yardimi(yfaz, ysat, uyari, sorun, kaynak_ornek):
+    """Denetle alinti metaverisini kaynak_oku.py ile; ağsız modda tek uyarıyla atla."""
+    if not yfaz:
+        return
+    if os.environ.get("TUR_ARASTIRMA_AGSIZ") or kaynak_ornek == 0:
+        uyari.append("alıntı denetimi ağsız kipte atlandı")
+        return
+    jobs, faz_alintilari = [], {}
+    for fid, bas, son, _, _ in yfaz:
+        meta = {}
+        for line in ysat[bas + 1:son]:
+            if m := META.match(line):
+                meta[m.group(1).lower()] = m.group(2).strip()
+        raw = meta.get("alinti", "")
+        if not raw:
+            message = f"{fid} alıntı satırı yok"
+            (sorun if os.environ.get("TUR_ALINTI_ZORUNLU") == "1" else uyari).append(message)
+            continue
+        quotes = [x.strip().strip('"“”\'‘’') for x in raw.split("|") if x.strip()]
+        for quote_text in quotes:
+            count = len(quote_text.split())
+            if not 8 <= count <= 40:
+                sorun.append(f"{fid} alıntı 8–40 kelime olmalı: {quote_text[:60]}")
+        source = next((line for line in ysat[bas + 1:son]
+                       if re.match(r"^\s*[-*]?\s*kaynak\s*:", line, re.I)), "")
+        urls = re.findall(r"https?://\S+", source)
+        if not urls:
+            sorun.append(f"{fid} alıntı denetimi için kaynak satırında URL yok")
+            continue
+        faz_alintilari[fid] = quotes
+        jobs.append({"faz": fid, "url": _bag_temizle(urls[0]), "alintilar": quotes})
+    if not jobs:
+        return
+    reader = pathlib.Path(__file__).with_name("kaynak_oku.py")
+    py = os.environ.get("TUR_SCRAPLING_PY", "/Users/USER/.venvs/scrapling/bin/python")
+    try:
+        checked = subprocess.run([py, str(reader), "--alinti-denetle"], input=json.dumps(jobs, ensure_ascii=False),
+                                 capture_output=True, text=True, timeout=180)
+        if checked.returncode != 0:
+            raise RuntimeError("kaynak_oku.py başarısız")
+        results = json.loads(checked.stdout)
+    except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError, RuntimeError):
+        uyari.append("alıntı denetimi tamamlanamadı (okuyucu çöktü veya 180 sn zaman aşımı)")
+        return
+    by_faz = {r.get("faz"): r for r in results}
+    for fid, _, _, _, _ in yfaz:
+        if fid not in faz_alintilari:
+            continue
+        result = by_faz.get(fid)
+        if not result or result.get("durum") == "dogrulanamadi" or result.get("metin_uzunlugu", 0) < 200:
+            note = result.get("not") if result else "okuyucu sonuç vermedi"
+            uyari.append(f"{fid} alıntısı doğrulanamadı ({note or 'metin yetersiz'})")
+            continue
+        for quote_text, (kind, percent) in zip(faz_alintilari[fid], result.get("eslesmeler", [])):
+            if kind == "yok":
+                sorun.append(f"{fid} alıntısı kaynakta bulunamadı: {quote_text[:60]}")
+            elif kind == "yakin":
+                uyari.append(f"{fid} alıntısı yakın eşleşme %{percent}")
 
 
 def test_dosyasi(yol):
@@ -334,32 +402,87 @@ def main():
             sorun += s
             uyari += u
 
+    alinti_yardimi(yfaz, ysat, uyari, sorun, a.kaynak_ornek)
+
     # --- 1b. kaynak URL'leri gercekten aciliyor mu -------------------------
     # "Kaynaksiz aday yasak" kurali, kaynagin VARLIGINA bakmakla gercek olmaz: bir dil
     # modeli inandirici ama var olmayan bir bagi yazabilir. Ornekleme ile yoklanir —
     # amac her bagi dogrulamak degil, uydurma aliskanligini yakalamaktir. Ag yoksa
     # denetim sessizce atlanir; kosu asla ag yuzunden durmaz.
     if a.kaynak_ornek > 0 and not os.environ.get("TUR_ARASTIRMA_AGSIZ"):
-        baglar = sorted({u.rstrip(".,;)") for fid, bas, son, _, _ in yfaz
-                         for j in range(bas, son)
-                         for u in re.findall(r"https?://\S+", ysat[j])})
+        faz_baglari = {fid: sorted({_bag_temizle(u) for j in range(bas, son)
+                                    for u in re.findall(r"https?://\S+", ysat[j])})
+                       for fid, bas, son, _, _ in yfaz}
+        bag_faz = {u: fid for fid, urls in faz_baglari.items() for u in urls}
+        baglar = sorted(bag_faz)
         if baglar:
-            secim = random.sample(baglar, min(a.kaynak_ornek, len(baglar)))
-            olu, bakilan = [], 0
-            for u in secim:
-                r = subprocess.run(["curl", "-sS", "-o", "/dev/null", "-w", "%{http_code}",
-                                    "--max-time", "8", "-L", u],
-                                   capture_output=True, text=True)
-                if r.returncode in (6, 7, 28) or not r.stdout.strip():
-                    break          # ag yok ya da yavas — denetimi bitir, ceza verme
-                bakilan += 1
-                if r.stdout.strip() in ("404", "410"):
-                    olu.append(u)
-            if bakilan:
-                uyari.append(f"kaynak örneklemesi: {bakilan}/{len(baglar)} bağ yoklandı, "
-                             f"{len(olu)} ölü" + (f" → {olu[0][:70]}" if olu else ""))
-                if olu and len(olu) * 2 >= bakilan:
+            scrap_py = os.environ.get("TUR_SCRAPLING_PY", "/Users/USER/.venvs/scrapling/bin/python")
+            validator = pathlib.Path(__file__).with_name("kaynak-dogrula.py")
+            results = None
+            if os.path.isfile(scrap_py) and os.access(scrap_py, os.X_OK) and validator.is_file():
+                try:
+                    checked = subprocess.run([scrap_py, str(validator), "--azami", "40"],
+                                             input="\n".join(baglar[:40]) + "\n",
+                                             capture_output=True, text=True, timeout=120)
+                    if checked.returncode == 0:
+                        results = [json.loads(line) for line in checked.stdout.splitlines() if line.strip()]
+                        if len(results) != min(40, len(baglar)):
+                            results = None
+                    if results is None:
+                        uyari.append("Scrapling kaynak doğrulaması tamamlanamadı; curl geri dönüşü kullanıldı")
+                except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError):
+                    uyari.append("Scrapling kaynak doğrulaması zaman aşımına uğradı veya çöktü; curl geri dönüşü kullanıldı")
+            if results is not None:
+                by_url = {r.get("url"): r for r in results}
+                yoklanabilir = [r for r in results if r.get("durum") in ("canli", "olu", "yumusak404")]
+                olu = [r for r in results if r.get("durum") in ("olu", "yumusak404")]
+                uyari.append(f"kaynak doğrulaması: {len(results)}/{len(baglar)} bağ, {len(olu)} ölü/yumuşak 404")
+                for item in olu:
+                    u = item.get("url", "")
+                    uyari.append(f"{bag_faz.get(u, 'faz')} kaynağı ölü bağ: {u}")
+                # Yoklanabilen bağlarının hiçbiri canlı olmayan faz, uydurma kaynağa dayanıyor
+                # demektir: tek başına reddedilir (oran kuralı onu yakalamayabilir).
+                canli_faz = {bag_faz.get(r.get("url")) for r in results if r.get("durum") == "canli"}
+                for fid in sorted({bag_faz.get(r.get("url")) for r in olu} - canli_faz - {None}):
+                    sorun.append(f"{fid} hiçbir canlı kaynağa dayanmıyor (bağları ölü ya da yumuşak 404) "
+                                 "— gerçek kaynak bul ya da fazı çıkar")
+                for item in results:
+                    if item.get("durum") == "dogrulanamadi":
+                        uyari.append(f"{bag_faz.get(item.get('url'), 'faz')} kaynağı doğrulanamadı: {item.get('url', '')}")
+                if olu and yoklanabilir and len(olu) * 2 >= len(yoklanabilir):
                     sorun.append("kaynakların yarısı ya da fazlası ölü bağ — araştırma güvenilmez")
+                bugun = datetime.date.today()
+                for fid, bas, son, _, _ in yfaz:
+                    kaynak_satiri = next((ysat[j] for j in range(bas, son)
+                                          if re.match(r"^\s*[-*]?\s*kaynak\s*:", ysat[j], re.I)), "")
+                    for url in re.findall(r"https?://\S+", kaynak_satiri):
+                        item = by_url.get(_bag_temizle(url))
+                        if not item or not item.get("tarih"):
+                            continue
+                        page_date = datetime.date.fromisoformat(item["tarih"])
+                        explicit_date = re.search(r"\b20\d{2}-\d{2}-\d{2}\b", kaynak_satiri)
+                        if page_date <= bugun - datetime.timedelta(days=365 * 3):
+                            uyari.append(f"{fid} kaynağı {item['tarih']} tarihli — bayat olabilir")
+                        elif not explicit_date:
+                            uyari.append(f"{fid} kaynak satırına yayın tarihi eklenebilir: {item['tarih']}")
+                        break
+            else:
+                secim = random.sample(baglar, min(a.kaynak_ornek, len(baglar)))
+                olu, bakilan = [], 0
+                for u in secim:
+                    r = subprocess.run(["curl", "-sS", "-o", "/dev/null", "-w", "%{http_code}",
+                                        "--max-time", "8", "-L", u],
+                                       capture_output=True, text=True)
+                    if r.returncode in (6, 7, 28) or not r.stdout.strip():
+                        break
+                    bakilan += 1
+                    if r.stdout.strip() in ("404", "410"):
+                        olu.append(u)
+                if bakilan:
+                    uyari.append(f"kaynak örneklemesi: {bakilan}/{len(baglar)} bağ yoklandı, "
+                                 f"{len(olu)} ölü" + (f" → {olu[0][:70]}" if olu else ""))
+                    if olu and len(olu) * 2 >= bakilan:
+                        sorun.append("kaynakların yarısı ya da fazlası ölü bağ — araştırma güvenilmez")
 
     if a.hedef and len(yfaz) > a.hedef:
         uyari.append(f"plancı hedefi aştı: {len(yfaz)} faz yazdı, {a.hedef} istenmişti")

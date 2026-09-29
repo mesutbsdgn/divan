@@ -57,12 +57,29 @@ Artık her faz bir KATMAN taşır:
 
 - Katmanı ajanın beyanı değil **alan adı** belirler: zayıf alan K1 yazsa da K3'tür.
 - Bağlantı (URL · DOI · ISBN) yoksa faz reddedilir; yayın tarihi yoksa uyarı basılır.
+- URL'ler Scrapling doğrulayıcıyla canlı, ölü ve yumuşak 404 olarak sınıflanır; sayfa tarihi
+  de çıkarılır. 401/403/429, sunucu hataları ve CAPTCHA/challenge sayfaları doğrulanamaz sayılır.
+- Hiçbir canlı bağı olmayan (bağları ölü ya da yumuşak 404) faz reddedilir; 3 yıldan eski
+  sayfa tarihi ve kaynak satırında olmayan tarih uyarı olarak basılır.
+- Doğrulayıcı CAPTCHA veya bot korumasını aşmaz. Scrapling yoksa, çökerse ya da 120 saniyeyi
+  aşarsa mevcut curl örneklemesi devreye girer; ağ hatası araştırma koşusunu durdurmaz.
+- Scrapling yorumlayıcısı `TUR_SCRAPLING_PY` ile seçilebilir; varsayılanı
+  `/Users/USER/.venvs/scrapling/bin/python` yoludur.
 - Kapatmak: `TUR_KAYNAK_NITELIGI=0` (yalnız bilinçli).
 - Eksen promptunda **arama sırası** yazılıdır: standart → resmi belge/sürüm notu → sürüm
   doğrulama → ikincil kaynağın kaynağına inme → tarih → çelişkiyi saklama.
 - Kanıt dosyasında **sürüm listesi** bulunur; projenin sürümünde olmayan API önerilemez.
 - Yeni eksen **`sahadan`**: olay raporları, bakımcı issue/PR yanıtları, CVE/OSV kayıtları ve
   sürüm notlarındaki kırılan davranışlar — gerçek arıza sınıflarını kapıya çevirir.
+
+- Sayfa, PDF ve dinamik içerik okumada tek yol `scripts/kaynak_oku.py` (`kaynak_oku.oku`)
+  ve MCP aracı `kaynak_oku`'dur; okuyucu CAPTCHA/bot korumasını aşmaz.
+- Uzun belgede `ara` ver (MCP: `ara="Excalibur|hit rate"`, CLI: `--ara`): yalnız isabet
+  çevreleri döner. Ölçüldü: 94 KB'lık RUSI PDF'i → 2,7 KB. Aynı URL 30 dk önbellekte.
+- `- alinti:` satırı kaynak sayfasından 8–40 kelimelik, çevrilmemiş birebir alıntı taşır;
+  birleştirme kapısı varsa bunu ilk kaynak URL'sinin metninde doğrular.
+- Alıntı yoksa varsayılan uyarı basılır; `TUR_ALINTI_ZORUNLU=1` alıntı satırını zorunlu
+  kılar. `TUR_ARASTIRMA_AGSIZ=1` veya `--kaynak-ornek 0` alıntı denetimini ağsız atlar.
 
 | aşama | kim yapar | ne üretir |
 |---|---|---|
