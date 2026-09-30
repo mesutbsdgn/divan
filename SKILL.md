@@ -1,6 +1,6 @@
 ---
 name: dagit
-description: Görev dağıtıcı — Claude merkez ajandır; işi parçalara böler, ucuz/abonelikli parçaları başka modellere devreder, sonucu doğrular. Web araması, yüzeysel araştırma, doküman/sürüm sorgusu → OpenClaw + DeepSeek v4.1 Flash. Basit kod, betik, test yazımı, mekanik düzenleme, boilerplate → OpenCode + DeepSeek v4.1 Flash (Alibaba token planı). Daha zor kod, ikinci görüş, depo incelemesi → Codex GPT-6 Luna. Zor durumlar (turlarca ilerlemeyen iş, tersine mühendislik) → Fable 5.1; siber güvenlik analizi → Opus 4.8. Düşünme gücü görev başına seçilir (-e dusuk|orta|yuksek); takılma/kota durumunda otomatik yedeğe geçer. Kullanıcı "devret", "dağıt", "ucuz modele ver", "token harcama", "Codex'e/GLM'e/DeepSeek'e yaptır" dediğinde veya bir iş birden fazla arama ya da çok sayıda mekanik düzenleme içerdiğinde KENDİLİĞİNDEN kullan. Mimari karar, belirsiz gereksinim, güvenlik, deploy ve son doğrulama Claude'da kalır.
+description: Görev dağıtıcı — Claude merkez ajandır; işi parçalara böler, ucuz/abonelikli parçaları başka modellere devreder, sonucu doğrular. Web araması, yüzeysel araştırma, doküman/sürüm sorgusu → OpenClaw + DeepSeek v4.1 Flash. Basit kod, betik, test yazımı, mekanik düzenleme, boilerplate → OpenCode + DeepSeek v4.1 Flash (Alibaba token planı). Daha zor kod, ikinci görüş, depo incelemesi → Codex GPT-6 Luna. Zor durumlar (turlarca ilerlemeyen iş, tersine mühendislik) → Fable 5.1; siber güvenlik analizi → Opus 4.8. İkincil (Ollama, açıkça çağrılır): glm → ön yüz/görsel döngü, kimi → araç/MCP ağırlıklı ajan kodu, k3 → büyük depo/1M bağlam. Düşünme gücü görev başına seçilir (-e dusuk|orta|yuksek); takılma/kota durumunda otomatik yedeğe geçer. Kullanıcı "devret", "dağıt", "ucuz modele ver", "token harcama", "Codex'e/GLM'e/DeepSeek'e yaptır" dediğinde veya bir iş birden fazla arama ya da çok sayıda mekanik düzenleme içerdiğinde KENDİLİĞİNDEN kullan. Mimari karar, belirsiz gereksinim, güvenlik, deploy ve son doğrulama Claude'da kalır.
 ---
 
 # dagit — görev dağıtıcı (v2, 25 Eyl 2026)
@@ -25,11 +25,22 @@ için `run_in_background: true`. Tireyle başlayan prompt metninden önce `--` k
 | Hedef | Koşum + model | Ne için | Ne için DEĞİL | Varsayılan efor |
 |---|---|---|---|---|
 | `ara` | OpenClaw → DeepSeek v4.1 Flash (Alibaba) | web araması, sürüm/fiyat/doküman, karşılaştırma, özet, metin | **yerel dosya** (erişimi yok), kod | dusuk |
-| `kod` | OpenCode → DeepSeek v4.1 Flash (Alibaba) | küçük dosya/betik, test, mevcut dosyada düzenleme, mekanik toplu değişiklik | çok dosyalı mimari, ince hata ayıklama | dusuk |
-| `codex` | Codex → GPT-6 Luna, yazma yalnız `-d` içinde, ağ yok | net tanımlı orta-zor kod, modül hata düzeltme, refaktör | paket kurma, deploy | orta |
+| `kod` | OpenCode → DeepSeek v4.1 Flash (Alibaba) | küçük dosya/betik, test, mevcut dosyada düzenleme, mekanik toplu değişiklik; **orta düzey kod da (`-e orta`) — varsayılan tercih** | çok dosyalı mimari, ince hata ayıklama | dusuk |
+| `codex` | Codex → GPT-6 Luna, yazma yalnız `-d` içinde, ağ yok | net tanımlı ZOR kod (`-e yuksek`), modül hata düzeltme, refaktör | paket kurma, deploy | orta |
+
+**Orta düzey kod kuralı (27 Eyl 2026, kullanıcı): `oto` hedefi karar verir.** Orta düzey kod işini `dagit.sh oto -d … istem` ile ver; betik istemi inceler ve seçer:
+- **Codex** — güvenlik/sır/şifreleme, göç/alembic, eşzamanlılık, para-tutar/kur hesabı, tenant izolasyonu, KVKK/kişisel veri işaretleri; 4'ten fazla farklı dosya yolu; 8000+ karakterlik istem; ya da `-e yuksek`.
+- **DeepSeek v4.1 Flash (`kod`)** — geri kalan orta düzey işler (tek modül düzeltmesi, belgeye göre alan/parametre uyumu, bilinen desende bağlayıcı/test, küçük-orta ön yüz).
+- Seçilenin devre kesicisi kapalıysa öteki kullanılır; karar stderr'e yazılır (`dagit/oto: seçim=… (neden)`). Açıkça `kod` ya da `codex` verilirse o kullanılır.
+- `kod` görev hatası (rc=3) verirse ikinci denemeyi `codex -e orta` ile yap.
 | `codex-oku` | Aynı model, **salt okunur** | depo analizi, ikinci görüş, inceleme | dosya değiştirme | orta |
-| `sonnet` | Claude Code `claude -p` → Sonnet 5, yazma yalnız `-d` içinde | Codex'in takıldığı orta-zor kod, ön yüz/React, çok dosyalı düzenleme | deploy, push | orta |
+| `sol` | Codex → **GPT-6.1 Sol**, yazma yalnız `-d` içinde | EN ZOR kod: mimari, çok dosyalı mantık, Luna'nın takıldığı iş | rutin/mekanik iş (kota israfı) | orta |
+| `sol-oku` | Aynı model, **salt okunur** | kritik inceleme, son ikinci görüş | geniş tarama (Luna/DeepSeek yapsın) | orta |
+| `sonnet` | Claude Code `claude -p` → Sonnet 5.5 (`claude-sonnet-5-5`), yazma yalnız `-d` içinde | Codex'in takıldığı orta-zor kod, ön yüz/React, çok dosyalı düzenleme | deploy, push | orta |
 | `sonnet-oku` | Aynı model, **salt okunur** (Read/Grep/Glob + git log/diff/grep) | inceleme, ikinci görüş | dosya değiştirme | orta |
+| `glm` *(ikincil)* | OpenCode → Ollama `glm-5.3-flash:cloud` (= `kod -m ollama/glm-5.3-flash:cloud`) | **ön yüz/React/oyun (görsel döngü), uzun bağlamlı orta kod** — bkz. §1b | ana yük, hacimli mekanik iş | dusuk |
+| `kimi` *(ikincil)* | OpenCode → Ollama `kimi-k2.7-code:cloud` | **çok adımlı araç/MCP çağıran ajan işi, uzun soluklu kodlama**; Codex/DeepSeek takılınca ikinci deneme | 256K üstü bağlam, ana yük | dusuk |
+| `k3` *(ikincil)* | OpenCode → Ollama `kimi-k3:cloud` | **büyük depo (1M bağlam), çok dosyalı analiz, derin araştırma/sentez, görsel destekli iş** | rutin iş (en ağır model, kota yükü yüksek) | dusuk |
 | `fable` *(Claude tarafı)* | Fable 5.1 — `Agent` aracı `model: "fable"` (arka planda) ya da `claude -p --model claude-fable-5-1` | **zor durumlar**: turlarca ilerlemeyen iş, tersine mühendislik/şifre-kodlama çözümü, çok adımlı hipotez-deney döngüsü, diğer modellerin iki kez başaramadığı iş | basit iş (Claude kotasından yer) | — |
 | `guvenlik` *(Claude tarafı)* | Opus 4.8 — `claude -p --model claude-opus-4-8` ya da `Agent` aracına aynı talimat | **siber güvenlik**: tehdit modeli, kod güvenlik incelemesi, entitlement/sandbox/izin analizi, gizlilik manifesti, ağ yüzeyi (IPP/Bonjour/9100), sızma testi planı (yalnız yetkili hedef) | saldırı aracı üretimi, yetkisiz hedef | — |
 
@@ -45,6 +56,35 @@ kullanma, her hipotezi gözlemden türet" kuralını açıkça yaz; erişim kayd
 
 **Claude'da kalanlar:** netleştirme, mimari/ürün kararı, güvenlik, sır/anahtar, git commit/push, deploy,
 geri alınamaz işlem, devredilen çıktının son doğrulaması. 2-3 satırlık düzeltme de Claude'da kalır.
+
+### 1b. Ollama ikincil modelleri (30 Eyl 2026, kullanıcı kararı)
+
+**Ana ağırlık değişmedi:** DeepSeek/Qwen (Alibaba token planı) ve GPT (Luna/Sol). `glm`/`kimi`/`k3` otomatik
+zincire ve `oto` seçimine GİRMEZ; yalnız aşağıdaki alanda açıkça çağrılır, kullanıcıya söylenir (Ollama kotası
+düşük, kayan pencere ~2712 istek). Üçü de düşünmesi kapatılamayan modeller → çıktı token'ı yüksek; `-e` yok sayılır
+(OpenCode'da varyant tanımlı değil). Yazma yalnız `-d` içinde; altyapı hatasında yedek Luna.
+
+| Hedef | Model | İyi olduğu alan (Sonnet 5.5 araştırması, 30 Eyl) | Bağlam |
+|---|---|---|---|
+| `glm` | glm-5.3-flash (Z.ai, 320B/18B aktif MoE, çok kipli) | ajan kodlaması; **ön yüz/oyun/3B — çıktıyı görüp düzeltme döngüsü**; görsel belge okuma; uzun oturum. Z.ai: DeepSWE v1.1 63.4, Terminal-Bench 2.1 84.3 (üretici bildirimi; bağımsız ölçüm çelişkili). Yavaş (~45 tok/sn) | 1M |
+| `kimi` | kimi-k2.7-code (Moonshot, K2.6 tabanlı kod modeli) | **çok adımlı araç çağırma / MCP ortamları** (MCP Atlas 76.0, MCP Mark 81.1), uzun soluklu gerçek dünya kodlaması, 10+ dil; K2.6'dan ~%30 az düşünme token'ı | 256K |
+| `k3` | kimi-k3 (Moonshot, 2,8T/104B aktif, çok kipli) | **çok uzun kodlama işi, büyük depo**; araştırma/bilgi sentezi (BrowseComp 91.2, GPQA 93.5); görselleştirme; DeepSWE 67.5 | 1M |
+
+Kullanım sırası: ön yüzde önce `sonnet`, ucuz alternatif `glm`; araç/MCP ağırlıklı ajan işinde `kimi`;
+Luna'nın bağlamına sığmayan büyük depo analizinde `k3`. Kıyas sayıları üretici bildirimi; Türkçe başarımı
+ve Ollama Cloud'daki fiili bağlam doğrulanmadı. Kaynaklar: ollama.com/library/{glm-5.3-flash,kimi-k2.7-code,kimi-k3},
+github.com/MoonshotAI/Kimi-K3, docs.z.ai.
+
+### GPT kotası dengesi (30 Eyl, ChatGPT Plus)
+
+Öncelik GPT'de ama Sol'un **saatlik** kotası dar, Plus'ın **haftalık** kotası ortak. Dağılım:
+- **DeepSeek (`kod`, `ara`)**: mekanik, hacimli, tekrarlı iş — varsayılan ilk tercih.
+- **GPT-6 Luna (`codex`, `codex-oku`)**: net tanımlı orta-zor kod, depo analizi — GPT işinin çoğu.
+- **GPT-6.1 Sol (`sol`, `sol-oku`)**: yalnız en zor parça ya da son kritik inceleme. `sol` son 60 dk'da
+  `DAGIT_SOL_SAAT` (vars. 4) koşu dolunca kendiliğinden Luna'ya düşer; `-m gpt-6.1-sol` bu tavanı aşar, kullanma.
+- **Sonnet 5.5 (`sonnet`)**: ön yüz/React ve Codex'in takıldığı iş.
+- **Ollama (`glm`, `kimi`, `k3`)**: ikincil; yalnız §1b'deki alanlarda, açıkça. Ana yük DeepSeek/Qwen + GPT.
+Her Codex çağrısı ~27k sabit girdi token'ı taşır: küçük işleri tek istemde birleştir.
 
 ## 2. Düşünme gücü (-e) — görev başına seç
 
@@ -76,6 +116,23 @@ commit'i ve o commit'ten beri **değişen dosyalar** listelenir, model yalnız o
 - Harita istemediğin koşuda `-H`; tamamen kapatmak için `DAGIT_HARITA=0`.
 - İlk büyük işte haritası olmayan projeye önce `harita` çıkar.
 
+## 4b. Otomatik efor, sonuç önbelleği, öğrenen yönlendirme (28 Eyl; Ruflo incelemesinden uyarlandı)
+
+- **Otomatik efor:** `-e` verilmezse istem puanlanır → `dusuk/orta/yuksek` (`dagit_yardim.py efor`).
+  Zor-iş kelimeleri (refaktör, race/eşzamanlılık, hata ayıkla, kök sebep, güvenlik, performans, göç…) +2,
+  >10 dosya yolu +2 / >4 +1, >6000 karakter +1, basit-iş kelimesi (özetle, listele, çevir, typo…) −1;
+  codex/codex-oku tabanı +1. Kayıtta `efor=orta(oto)`. Kapatmak: `DAGIT_OTO_EFOR=0`. Açık `-e` her zaman kazanır.
+- **Sonuç önbelleği — yalnız `ara` ve `codex-oku`:** aynı hedef+efor+model+istem ve
+  (ara: aynı gün | codex-oku: aynı dizin + HEAD + kaydedilmemiş değişiklikler) → model çağrılmaz, 0 token.
+  Git dışı dizinde codex-oku önbelleklenmez. 7 günde silinir (`onbellek/`). **Yazan hedefler (kod, codex,
+  sonnet) ASLA önbellekten dönmez** — "yaptım" deyip hiçbir şey yapmamak olurdu. Zorla yeniden: `DAGIT_ONBELLEK=0`.
+- **Öğrenen yönlendirme:** `kayit.tsv`'ye bakılır; zincirin ilk arka ucu son 3 günde ≥4 koşuda altyapı
+  başarısı (rc 0 / rc 0,2,5,6) %40'ın altındaysa ve zincirde en az 30 puan daha iyi (ya da henüz ölçülmemiş)
+  bir yedek varsa o öne alınır. Görev hatası (rc 3) ve önbellek isabetleri sayılmaz. `-m` verilince dokunulmaz.
+  Kapatmak: `DAGIT_OGREN=0`. Devre kesiciden farkı: devre kesici tek olaya anında tepki verir, bu ise eğilime.
+- **Ruflo'dan ALINMAYANLAR:** çoklu ajan oylaması (Ruflo'da `Math.random()` ile simüle — `SwarmCoordinator.ts`),
+  sürü/queen altyapısı, deneysel mesaj sıkıştırma, oturum hook'ları (token ve süreç yükü).
+
 ## 5. Güvenilirlik: bekçi, devre kesici, otomatik yedek
 
 **Bekçi** (`dagit_yardim.py bekci`): OpenCode/Codex belirli sürede ilk olayı üretmezse (OpenCode 120 sn,
@@ -97,8 +154,9 @@ yedeğe geçmez (token israfı olmasın):
 | `kod` | OpenCode DeepSeek → Codex |
 | `codex` | Codex → OpenCode DeepSeek |
 | `codex-oku` | Codex (read-only) → OpenCode `--agent plan` (düzenleme kapalı) |
-| `sonnet` | Sonnet 5 → Codex |
-| `sonnet-oku` | Sonnet 5 (salt okunur) → Codex (read-only) |
+| `sol` / `sol-oku` | GPT-6.1 Sol → GPT-6 Luna → OpenCode DeepSeek |
+| `sonnet` | Sonnet 5.5 → Codex |
+| `sonnet-oku` | Sonnet 5.5 (salt okunur) → Codex (read-only) |
 `-m` verilirse aynı hedef içinde alternatif model denenmez. `DAGIT_YEDEK=0` yedeği kapatır.
 Her deneme `kayit.tsv`'ye ayrı satır (`deneme`, `not` sütunları).
 
@@ -123,9 +181,12 @@ Kullanıcıya hangi parçayı hangi modelin yaptığını ve neyin doğrulandı�
 | 6 | süre aşımı/takılma, ya da tüm devreler kapalı | `$D durum`; gerekiyorsa `-t` artır ya da işi böl; zorlamak için `$D durum sifirla` |
 | 64 | kullanım | dizin çok geniş, tur döngüsü aynı ağaçta ya da prompt boş |
 
-Ollama modelleri zincirde YOK (kota düşük); yalnız `-m ollama/...` ile, son çare ve kullanıcıya söyleyerek.
+Ollama modelleri otomatik zincirde YOK (kota düşük); yalnız `glm`/`kimi`/`k3` hedefleriyle ya da `-m ollama/...`
+ile, §1b'deki alanlarda ve kullanıcıya söyleyerek.
 
 ## 8. Ölçüm ve bakım
+
+`rapor` önbellek isabeti ve yedeğe geçiş sayılarını da gösterir.
 
 `$D rapor` hedef/model başına koşu, başarı, token, ortalama süre ve yedeğe geçiş sayısı.
 `$D saglik` arka uçları token harcamadan yoklar (uç nokta, ağ geçidi, codex girişi, devre kesici);

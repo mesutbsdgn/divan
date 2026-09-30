@@ -14,8 +14,14 @@
 #   kod        OpenCode + DeepSeek v4.1 Flash (Alibaba) — basit/orta kod, betik, test, düzenleme.
 #   codex      Codex GPT-6 Luna — zor kod. Yazma yalnız -d içinde, ağ yok.
 #   codex-oku  Codex, SALT OKUNUR — depo analizi, ikinci görüş.
-#   sonnet     Claude Sonnet 5 (claude -p) — Codex'in takıldığı orta-zor kod, ön yüz. Yazma yalnız -d içinde.
-#   sonnet-oku Claude Sonnet 5, SALT OKUNUR — inceleme, ikinci görüş.
+#   sol        Codex GPT-6.1 Sol — en zor kod (mimari, çok dosyalı mantık). Saatlik kota dar:
+#              son 60 dk'da DAGIT_SOL_SAAT (vars. 4) Sol koşusu varsa Luna'ya düşer. Yedeği Luna.
+#   sol-oku    GPT-6.1 Sol, SALT OKUNUR — kritik inceleme/ikinci görüş (aynı saatlik tavan).
+#   oto        orta düzey kod: içerik ve devre durumuna göre kod (DeepSeek) ya da codex seçer.
+#   sonnet     Claude Sonnet 5.5 (claude -p) — Codex'in takıldığı orta-zor kod, ön yüz. Yazma yalnız -d içinde.
+#   sonnet-oku Claude Sonnet 5.5, SALT OKUNUR — inceleme, ikinci görüş.
+#   glm|kimi|k3 İKİNCİL (Ollama kotası düşük): kod hedefi + OpenCode + Ollama Cloud modeli —
+#              glm=glm-5.3-flash, kimi=kimi-k2.7-code, k3=kimi-k3. Yazma yalnız -d içinde; yedeği Luna.
 # -e  düşünme gücü: dusuk (mekanik iş, arama) · orta (normal kod/analiz) · yuksek (çok dosyalı mantık, zor hata)
 #     varsayılan: ara/kod dusuk, codex/codex-oku orta
 # -H  proje haritasını istemine EKLEME (varsayılan: harita varsa eklenir)
@@ -77,7 +83,7 @@ opencode_argv(){
   return 0
 }
 
-kullanim(){ sed -n '4,27p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 64; }
+kullanim(){ sed -n '4,29p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 64; }
 
 case "${1:-}" in
 rapor)
@@ -87,6 +93,7 @@ import csv, sys, collections
 satir = list(csv.DictReader(open(sys.argv[1], encoding="utf-8"), delimiter="\t"))
 t = collections.defaultdict(lambda: [0, 0, 0, 0, 0])
 yedek = sum(1 for r in satir if (r.get("not") or "").startswith("yedek"))
+onb = sum(1 for r in satir if (r.get("not") or "").startswith("önbellek"))
 for r in satir:
     k = t[(r["hedef"], r["model"])]; k[0] += 1; k[1] += r["rc"] == "0"
     k[2] += int(r["girdi_tok"] or 0); k[3] += int(r["cikti_tok"] or 0); k[4] += int(r["sure_sn"] or 0)
@@ -96,6 +103,7 @@ for (h, m), (n, b, g, c, s) in sorted(t.items()):
     print(f"{h:10} {m:38} {n:4} {b:8} {g:11,} {c:10,} {s//max(n,1):6}"); G += g; C += c; N += n; B += b
 print(f"{'TOPLAM':49} {N:4} {B:8} {G:11,} {C:10,}")
 if yedek: print(f"Otomatik yedeğe geçiş: {yedek} kez")
+if onb: print(f"Önbellek isabeti: {onb} kez (model çağrılmadı, 0 token)")
 print("Bu tokenlar Claude kotası dışında işlendi (DeepSeek/Alibaba, Ollama, ChatGPT kotaları).")
 PY
   exit 0;;
@@ -117,6 +125,12 @@ while getopts "d:t:m:o:e:H" o; do
              e) EFOR="$OPTARG";; H) HARITA_KAPALI=1;; *) kullanim;; esac
 done
 shift $((OPTIND-1))
+# 30 Eyl: Ollama Cloud kısayolları — ikincil; ana ağırlık DeepSeek/Qwen (Alibaba) ve GPT'de kalır.
+case "$HEDEF" in
+  glm)  HEDEF=kod; MODEL="${MODEL:-ollama/glm-5.3-flash:cloud}";;
+  kimi) HEDEF=kod; MODEL="${MODEL:-ollama/kimi-k2.7-code:cloud}";;
+  k3)   HEDEF=kod; MODEL="${MODEL:-ollama/kimi-k3:cloud}";;
+esac
 case "$EFOR" in ""|dusuk|orta|yuksek) ;; *) echo "dagit: -e dusuk|orta|yuksek olmalı" >&2; exit 64;; esac
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
@@ -165,7 +179,67 @@ dizin_kapisi(){
   done
   return 0
 }
+# oto (27 Eyl 2026, kullanıcı): orta düzey kodda DeepSeek (kod) ile Codex arasında duruma göre seç.
+# Codex'e gider: güvenlik/sır/göç/eşzamanlılık/para-tutar hesabı/tenant izolasyonu işaretleri, >4 farklı
+# dosya yolu, 8000+ karakterlik istem ya da -e yuksek. Aksi hâlde DeepSeek. Seçilenin devre kesicisi
+# kapalıysa öteki kullanılır. Karar stderr'e ve kayıt notuna yazılır.
+if [ "$HEDEF" = oto ]; then
+  OTO_NEDEN=$(python3 - "$TMP/prompt.md" "${EFOR:-}" <<'PYOTO'
+import re, sys
+t = open(sys.argv[1], encoding="utf-8", errors="replace").read(); efor = sys.argv[2]
+low = t.lower()
+isaret = [k for k in ("güvenlik", "security", "sır", "secret", "şifrele", "göç", "migration", "alembic",
+          "eşzamanl", "concurren", "race", "kilit", "tenant izolasyon", "kiracılar arası", "para", "tutar hesab",
+          "kur çevrim", "finans", "kvkk", "kişisel veri") if k in low]
+yollar = set(re.findall(r"[\w./-]+\.(?:py|tsx?|js|sql|sh|ya?ml)", t))
+neden = []
+if efor == "yuksek": neden.append("efor=yuksek")
+if isaret: neden.append("işaret:" + ",".join(isaret[:3]))
+if len(yollar) > 4: neden.append(f"{len(yollar)} dosya")
+if len(t) > 8000: neden.append(f"{len(t)} karakter")
+print(("codex " if neden else "kod ") + (";".join(neden) or "orta düzey, basit kapsam"))
+PYOTO
+)
+  SECIM="${OTO_NEDEN%% *}"; OTO_NEDEN="${OTO_NEDEN#* }"
+  if [ "$SECIM" = kod ]; then OTO_ANAH="opencode:$VARSAYILAN_DSK"; OTEKI=codex; else OTO_ANAH="codex:gpt-6-luna"; OTEKI=kod; fi
+  read -r _dd _kalan _nd <<<"$($Y durum oku "$OTO_ANAH")"
+  if [ "$_dd" = kapali ]; then OTO_NEDEN="$OTO_NEDEN; $SECIM devre kapalı → $OTEKI"; SECIM=$OTEKI; fi
+  EFOR="${EFOR:-orta}"
+  echo "dagit/oto: seçim=$SECIM efor=$EFOR ($OTO_NEDEN)" >&2
+  HEDEF="$SECIM"
+fi
+# 30 Eyl: sol/sol-oku = codex/codex-oku + gpt-6.1-sol. Sol'un saatlik kotası dar → son 60 dk'da
+# DAGIT_SOL_SAAT koşu dolduysa Luna'ya düşülür (haftalık Plus kotasını da korur).
+SOL=0
+case "$HEDEF" in
+  sol|sol-oku)
+    [ "$HEDEF" = sol ] && HEDEF=codex || HEDEF=codex-oku
+    sol_son=$(python3 - "$KAYIT" <<'PY' 2>/dev/null || echo 0
+import sys, datetime as dt
+n=0; sinir=dt.datetime.now()-dt.timedelta(hours=1)
+try:
+    for l in open(sys.argv[1], encoding="utf-8", errors="replace"):
+        c=l.split("\t")
+        if len(c)>2 and c[2]=="gpt-6.1-sol":
+            try:
+                if dt.datetime.strptime(c[0], "%Y-%m-%d %H:%M:%S")>=sinir: n+=1
+            except ValueError: pass
+except FileNotFoundError: pass
+print(n)
+PY
+)
+    if [ -z "$MODEL" ] && [ "${sol_son:-0}" -ge "${DAGIT_SOL_SAAT:-4}" ]; then
+      echo "dagit: Sol saatlik tavanı dolu (son 60 dk: $sol_son koşu ≥ ${DAGIT_SOL_SAAT:-4}) → gpt-6-luna" >&2
+      MODEL=gpt-6-luna
+    else SOL=1; fi;;
+esac
 case "$HEDEF" in kod|codex|sonnet) dizin_kapisi "$HEDEF" || exit 64;; ara|codex-oku|sonnet-oku) ;; *) kullanim;; esac
+
+# Otomatik efor (28 Eyl, Ruflo "complexity" fikri): -e verilmediyse istemin karmaşıklığından seçilir.
+EFOR_OTO=""
+if [ -z "$EFOR" ] && [ -z "$HARITA_MODU" ] && [ "${DAGIT_OTO_EFOR:-1}" != 0 ]; then
+  EFOR=$($Y efor "$TMP/prompt.md" "$HEDEF") && EFOR_OTO="(oto)"
+fi
 
 CERCEVE="[DEVİR ÇERÇEVESİ — bağlayıcı, aşağıdaki görevden önce gelir]
 Bu görevi merkez ajan (Claude) sana devretti. Sonucu o doğrulayacak; iddia değil kanıt yaz.
@@ -215,7 +289,7 @@ if d.get("status") not in ("ok", "completed"):
     h = json.dumps(d.get("error", d)).lower()
     print(f"dagit/ara: status={d.get('status')!r} {h[:200]}", file=sys.stderr)
     if "timeout" in h or "timed out" in h or "econnrefused" in h: sys.exit(6)
-    if any(w in h for w in ("quota", "rate limit", "usage limit", "429", "insufficient")): sys.exit(2)
+    if any(w in h for w in ("quota", "rate limit", "usage limit", "429", "insufficient", "at capacity", "overloaded")): sys.exit(2)
     if any(w in h for w in ("unauthorized", "authenticate", "api key", "401", "403")): sys.exit(5)
     sys.exit(3)
 metin = "\n".join(p.get("text", "") for p in d["result"].get("payloads", []) if p.get("text")).strip()
@@ -229,6 +303,7 @@ PY
     ;;
   opencode|opencode-oku)
     ef="${ef:-dusuk}"; local var=(); case "$ef" in orta) var=(--variant orta);; yuksek) var=(--variant yuksek);; esac
+    case "$mdl" in ollama/*) var=();; esac  # Ollama modellerinde OpenCode varyantı tanımlı değil
     local ajan=(); local ek="- Çalışma dizinin: $DIZIN. Bunun dışına yazma."
     [ "$arka" = opencode-oku ] && { ajan=(--agent plan); ek="- SALT OKUNUR koşu: hiçbir dosyayı değiştirme, yalnız incele ve raporla."; }
     local sure="${SURE:-900}"
@@ -262,7 +337,7 @@ for s in open(t/"olay.jsonl", encoding="utf-8", errors="replace"):
 (t/"tok").write_text(f"{gir} {cik}\n")
 if hatalar:
     h = " ".join(hatalar).lower(); print("dagit/kod: " + hatalar[0][:200], file=sys.stderr)
-    if any(w in h for w in ("quota", "rate limit", "usage limit", "429", "insufficient")): sys.exit(2)
+    if any(w in h for w in ("quota", "rate limit", "usage limit", "429", "insufficient", "at capacity", "overloaded")): sys.exit(2)
     if any(w in h for w in ("api key", "api-key", "401", "403", "unauthorized")): sys.exit(5)
     if any(w in h for w in ("timeout", "timed out", "econnreset", "socket hang up", "503", "502")): sys.exit(6)
     sys.exit(3)
@@ -305,7 +380,7 @@ PY
       local olay m; olay=$(grep -aE '^\{"type":"(error|turn\.failed)"' "$TMP/olay.jsonl" | tail -2)
       if [ "$orc" != 0 ] || [ -n "$olay" ]; then
         m="$olay $(grep -aiE 'error|fail' "$TMP/err" | grep -v codex_memories | tail -3)"
-        if printf '%s' "$m" | grep -qiE 'usage limit|rate.?limit|quota|429|too many requests'; then RC=2
+        if printf '%s' "$m" | grep -qiE 'usage limit|rate.?limit|quota|429|too many requests|at capacity|overloaded'; then RC=2
         elif printf '%s' "$m" | grep -qiE 'not logged in|login required|unauthorized|401|refresh token'; then RC=5
         elif printf '%s' "$m" | grep -qiE 'stream disconnected|timed out|timeout|503|502|connection'; then RC=6
         else RC=3; fi
@@ -332,7 +407,7 @@ try: d = json.loads((t/"cevap.json").read_text(encoding="utf-8"))
 except Exception as e:
     h = (t/"err").read_text(errors="replace").lower() if (t/"err").exists() else ""
     print(f"dagit/sonnet: ayrıştırılamadı ({e}) {h[:200]}", file=sys.stderr)
-    if any(w in h for w in ("rate limit", "usage limit", "quota", "429")): sys.exit(2)
+    if any(w in h for w in ("rate limit", "usage limit", "quota", "429", "at capacity", "overloaded")): sys.exit(2)
     if any(w in h for w in ("login", "unauthorized", "401", "api key")): sys.exit(5)
     sys.exit(3)
 u = d.get("usage", {}) or {}
@@ -340,7 +415,7 @@ u = d.get("usage", {}) or {}
 m = (d.get("result") or "").strip()
 if d.get("is_error") or not m:
     h = (m or json.dumps(d)[:300]).lower(); print("dagit/sonnet: " + h[:200], file=sys.stderr)
-    if any(w in h for w in ("rate limit", "usage limit", "quota", "429")): sys.exit(2)
+    if any(w in h for w in ("rate limit", "usage limit", "quota", "429", "at capacity", "overloaded")): sys.exit(2)
     if any(w in h for w in ("login", "unauthorized", "401")): sys.exit(5)
     sys.exit(3)
 (t/"son.txt").write_text(m + "\n", encoding="utf-8")
@@ -356,10 +431,12 @@ case "$HEDEF" in
   ara)       ZINCIR=("openclaw|${MODEL:-$VARSAYILAN_DSK}")
              [ -z "$MODEL" ] && ZINCIR+=("openclaw|qwen-ek-saglayici/deepseek-v4.1-flash" "openclaw|qwen-token-plan/qwen3.8-flash");;
   kod)       ZINCIR=("opencode|${MODEL:-$VARSAYILAN_DSK}" "codex|gpt-6-luna");;
-  codex)     ZINCIR=("codex|${MODEL:-gpt-6-luna}" "opencode|$VARSAYILAN_DSK");;
-  codex-oku) ZINCIR=("codex-oku|${MODEL:-gpt-6-luna}" "opencode-oku|$VARSAYILAN_DSK");;
-  sonnet)    ZINCIR=("sonnet|${MODEL:-claude-sonnet-5}" "codex|gpt-6-luna");;
-  sonnet-oku) ZINCIR=("sonnet-oku|${MODEL:-claude-sonnet-5}" "codex-oku|gpt-6-luna");;
+  codex)     if [ "$SOL" = 1 ]; then ZINCIR=("codex|${MODEL:-gpt-6.1-sol}" "codex|gpt-6-luna" "opencode|$VARSAYILAN_DSK")
+             else ZINCIR=("codex|${MODEL:-gpt-6-luna}" "opencode|$VARSAYILAN_DSK"); fi;;
+  codex-oku) if [ "$SOL" = 1 ]; then ZINCIR=("codex-oku|${MODEL:-gpt-6.1-sol}" "codex-oku|gpt-6-luna" "opencode-oku|$VARSAYILAN_DSK")
+             else ZINCIR=("codex-oku|${MODEL:-gpt-6-luna}" "opencode-oku|$VARSAYILAN_DSK"); fi;;
+  sonnet)    ZINCIR=("sonnet|${MODEL:-claude-sonnet-5-5}" "codex|gpt-6-luna");;
+  sonnet-oku) ZINCIR=("sonnet-oku|${MODEL:-claude-sonnet-5-5}" "codex-oku|gpt-6-luna");;
 esac
 [ "${DAGIT_YEDEK:-1}" = 0 ] && ZINCIR=("${ZINCIR[0]}")
 
@@ -368,10 +445,28 @@ BAS=$(date +%s); RC=3; MDL=""; DENEME=0; NOT=""; KOSAN=0; ARKA=""
 kaydet(){  # sn rc notu
   [ -f "$KAYIT" ] || $Y kayit-gocu "$KAYIT"
   local gir=0 cik=0; read -r gir cik 2>/dev/null < "$TMP/tok" || true
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date '+%F %T')" "$HEDEF" "$MDL" "$DIZIN" "$1" "$2" \
-    "${gir:-0}" "${cik:-0}" "$(head -c 120 "$TMP/prompt.md" | tr '\t\n' '  ' | iconv -c -f UTF-8 -t UTF-8 | cut -c1-80)" "${EFOR:-varsayılan}" "$DENEME" "$3" >> "$KAYIT"
-  echo "dagit: hedef=$HEDEF arka=$ARKA model=$MDL efor=${EFOR:-varsayılan} süre=${1}s rc=$2 girdi=${gir:-0} çıktı=${cik:-0}${3:+ ($3)}" >&2
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date '+%F %T')" "$HEDEF" "$MDL" "$DIZIN" "$1" "$2" \
+    "${gir:-0}" "${cik:-0}" "$(head -c 120 "$TMP/prompt.md" | tr '\t\n' '  ' | iconv -c -f UTF-8 -t UTF-8 | cut -c1-80)" "${EFOR:-varsayılan}${EFOR_OTO}" "$DENEME" "$3" "${ARKA%-oku}" >> "$KAYIT"
+  echo "dagit: hedef=$HEDEF arka=$ARKA model=$MDL efor=${EFOR:-varsayılan}$EFOR_OTO süre=${1}s rc=$2 girdi=${gir:-0} çıktı=${cik:-0}${3:+ ($3)}" >&2
 }
+
+# Sonuç önbelleği (28 Eyl): yalnız salt okunur hedefler (ara, codex-oku). Anahtar: hedef+efor+model+istem
+# + (ara: gün | codex-oku: dizin + HEAD + kaydedilmemiş değişiklikler). Yazan hedefler asla önbellekten dönmez.
+$Y onbellek temizle 2>/dev/null || true
+ONB_MODEL="${ZINCIR[0]#*|}"
+if [ -z "$HARITA_MODU" ] && $Y onbellek al "$HEDEF" "${EFOR:-}" "$ONB_MODEL" "$DIZIN" "$TMP/prompt.md" > "$TMP/son.txt" 2>/dev/null \
+   && [ -s "$TMP/son.txt" ]; then
+  ARKA=onbellek; MDL="$ONB_MODEL"; : > "$TMP/tok"; kaydet 0 0 "önbellek isabeti"
+  cat "$TMP/son.txt"; [ -n "$CIKTI" ] && cp "$TMP/son.txt" "$CIKTI"
+  echo "dagit: önbellekten döndü (0 token) — yeniden koşturmak için DAGIT_ONBELLEK=0" >&2; exit 0
+fi
+
+# Geçmişten öğrenen yönlendirme (28 Eyl, Ruflo "route" fikri): son 3 günde altyapı başarısı %40'ın altında
+# kalan ilk arka uç, belirgin iyi bir yedek varsa arkaya alınır. -m verilmişse dokunulmaz.
+if [ "${#ZINCIR[@]}" -gt 1 ] && [ -z "$MODEL" ] && [ "${DAGIT_OGREN:-1}" != 0 ]; then
+  Z2=(); while IFS= read -r l; do [ -n "$l" ] && Z2+=("$l"); done < <($Y yonlendir "$KAYIT" "${ZINCIR[@]}")
+  [ "${#Z2[@]}" -eq "${#ZINCIR[@]}" ] && ZINCIR=("${Z2[@]}")
+fi
 
 for adim in "${ZINCIR[@]}"; do
   ARKA="${adim%%|*}"; M="${adim#*|}"; DENEME=$((DENEME + 1))
@@ -405,6 +500,7 @@ if [ "$RC" = 0 ]; then
       || echo "--- dagit doğrulama: araç hata verdi, otomatik denetim YAPILAMADI ($(tail -1 "$TMP/dogrula.err")) ---" > "$TMP/dogrula.txt"
     cat "$TMP/dogrula.txt" >> "$TMP/son.txt"
   fi
+  $Y onbellek koy "$HEDEF" "${EFOR:-}" "$ONB_MODEL" "$DIZIN" "$TMP/prompt.md" "$TMP/son.txt" 2>/dev/null || true
   cat "$TMP/son.txt"
   [ -n "$CIKTI" ] && cp "$TMP/son.txt" "$CIKTI"
 fi

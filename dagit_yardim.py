@@ -186,10 +186,16 @@ def dogrula(a):
         if not os.path.isfile(tam):
             # göreli yol bazen alt klasörden verilir: bir kez bul-dene
             aday = [f for f in _dosyalar(o.dizin) if f.endswith("/" + yol.lstrip("./")) and os.path.isfile(f)]
-            if len(aday) == 1:
-                tam = aday[0]
-            else:
+            if not aday:
                 sorunlar.append(f"{yol}:{satir} — dosya bulunamadı"); continue
+            if len(aday) > 1:  # aynı adda birden çok dosya: satır en az birinde varsa kabul
+                def _n(p):
+                    try: return sum(1 for _ in open(p, "rb"))
+                    except OSError: return 0
+                if not any(1 <= int(satir) <= _n(p) for p in aday):
+                    sorunlar.append(f"{yol}:{satir} — {len(aday)} aynı adlı dosyanın hiçbirinde bu satır yok")
+                continue
+            tam = aday[0]
         try:
             n = sum(1 for _ in open(tam, "rb"))
         except OSError:
@@ -397,7 +403,7 @@ def saglik(a):
 
 
 # ----------------------------------------------------------------- kayıt göçü
-YENI_BASLIK = ["tarih", "hedef", "model", "dizin", "sure_sn", "rc", "girdi_tok", "cikti_tok", "ozet", "efor", "deneme", "not"]
+YENI_BASLIK = ["tarih", "hedef", "model", "dizin", "sure_sn", "rc", "girdi_tok", "cikti_tok", "ozet", "efor", "deneme", "not", "arka"]
 
 
 def kayit_gocu(a):
@@ -417,7 +423,123 @@ def kayit_gocu(a):
     tmp.write_text("\n".join(yeni) + "\n", encoding="utf-8"); tmp.replace(yol)
 
 
+
+# ----------------------------------------------------------------- otomatik efor (Ruflo "complexity" fikri, sadeleştirilmiş)
+YUKSEK_KELIME = re.compile(r"refakt|refactor|mimari|eşzaman|concurren|race|deadlock|kilitlen|hata ayıkla|debug|kök sebep|"
+                           r"root cause|güvenlik|security|performans|optimiz|algoritma|çok dosya|tüm proje|bütün proje|"
+                           r"migration|göç|tersine|reverse|sayısal doğruluk|ince hata", re.I)
+DUSUK_KELIME = re.compile(r"özetle|özet çıkar|listele|çevir|translate|yeniden adlandır|rename|biçimlendir|format|"
+                          r"yorum ekle|typo|yazım hatası|tek satır|basit|sadece .{0,20}yaz|web araması|ara:|bul:", re.I)
+YOL_RE = re.compile(r"[\w./-]+\.(?:py|ts|tsx|js|jsx|kt|swift|java|go|rs|rb|sh|json|ya?ml|toml|md|c|cpp|h|m)\b")
+
+
+def efor(a):
+    """efor PROMPT_DOSYASI HEDEF → dusuk|orta|yuksek (+ gerekçe stderr)."""
+    metin = pathlib.Path(a[0]).read_text(encoding="utf-8", errors="replace"); hedef = a[1]
+    puan, neden = 0, []
+    yuksek = YUKSEK_KELIME.findall(metin); dusuk = DUSUK_KELIME.findall(metin)
+    dosya = len(set(YOL_RE.findall(metin)))
+    if yuksek: puan += 2; neden.append("zor-iş kelimesi: " + ", ".join(sorted(set(k.lower() for k in yuksek))[:3]))
+    if dosya > 10: puan += 2; neden.append(f"{dosya} dosya")
+    elif dosya > 4: puan += 1; neden.append(f"{dosya} dosya")
+    if len(metin) > 6000: puan += 1; neden.append(f"uzun istem ({len(metin)} karakter)")
+    if dusuk and not yuksek: puan -= 1; neden.append("basit-iş kelimesi")
+    taban = {"ara": 0, "kod": 0, "codex": 1, "codex-oku": 1}.get(hedef, 0)
+    toplam = taban + puan
+    sonuc = "yuksek" if toplam >= 2 else ("orta" if toplam >= 1 else "dusuk")
+    print(sonuc)
+    print(f"dagit: otomatik efor={sonuc} ({'; '.join(neden) or 'nötr, hedef varsayılanı'})", file=sys.stderr)
+
+
+# ----------------------------------------------------------------- geçmişten öğrenen yönlendirme (Ruflo "route" fikri)
+def _arka_tahmin(r):
+    if r.get("arka"): return r["arka"]
+    m, h = r.get("model", ""), r.get("hedef", "")
+    if "gpt" in m: return "codex"
+    return "openclaw" if h == "ara" else "opencode"
+
+
+def yonlendir(a):
+    """yonlendir KAYIT ADIM1 ADIM2 ... → (yeniden sıralanmış) adımlar, her satıra bir.
+    Son 3 günde en az 4 koşusu olan bir arka ucun ALTYAPI başarısı (rc 0 / rc 0,2,5,6) %40'ın altındaysa
+    ve zincirde ondan belirgin iyi bir arka uç varsa sırayı değiştirir. Görev hatası (3) sayılmaz."""
+    kayit, adimlar = pathlib.Path(a[0]), a[1:]
+    istat = {}
+    if kayit.exists() and len(adimlar) > 1:
+        import csv
+        sinir = datetime.datetime.now() - datetime.timedelta(days=3)
+        with open(kayit, encoding="utf-8", errors="replace") as f:
+            for r in csv.DictReader(f, delimiter="\t"):
+                try:
+                    if datetime.datetime.strptime(r["tarih"], "%Y-%m-%d %H:%M:%S") < sinir: continue
+                except Exception:
+                    continue
+                if r.get("not", "").startswith("önbellek"): continue
+                rc = r.get("rc", "")
+                if rc not in ("0", "2", "5", "6"): continue
+                k = f"{_arka_tahmin(r)}:{r.get('model', '')}"
+                s = istat.setdefault(k, [0, 0]); s[1] += 1; s[0] += rc == "0"
+    def oran(adim):
+        arka, m = adim.split("|", 1); s = istat.get(f"{arka.replace('-oku', '')}:{m}")
+        return (s[0] / s[1], s[1]) if s and s[1] >= 4 else (None, s[1] if s else 0)
+    ilk_o, ilk_n = oran(adimlar[0]) if adimlar else (None, 0)
+    if ilk_o is not None and ilk_o < 0.4:
+        adaylar = [(oran(x)[0], x) for x in adimlar[1:]]
+        iyi = [x for o, x in adaylar if o is None or o >= ilk_o + 0.3]
+        if iyi:
+            yeni = [iyi[0]] + [x for x in adimlar if x != iyi[0]]
+            print(f"dagit: yönlendirme — {adimlar[0]} son 3 günde %{ilk_o*100:.0f} başarılı ({ilk_n} koşu); "
+                  f"{iyi[0]} öne alındı", file=sys.stderr)
+            adimlar = yeni
+    print("\n".join(adimlar))
+
+
+# ----------------------------------------------------------------- sonuç önbelleği (yalnız salt okunur hedefler)
+ONBELLEK = KOK / "onbellek"
+
+
+def _anahtar(hedef, efor_, model, dizin, istem):
+    import hashlib
+    h = hashlib.sha256()
+    for p in (hedef, efor_, model, istem):
+        h.update(p.encode()); h.update(b"\0")
+    if hedef == "ara":
+        h.update(datetime.date.today().isoformat().encode())  # web sonuçları günlük değişir
+        return h.hexdigest()[:32]
+    r = subprocess.run(["git", "-C", dizin, "rev-parse", "HEAD"], capture_output=True, text=True)
+    if r.returncode != 0:
+        return None  # git dışı dizinde değişikliği izleyemeyiz → önbellek yok
+    h.update(os.path.realpath(dizin).encode()); h.update(r.stdout.encode())
+    for kom in (["diff", "HEAD"], ["status", "--porcelain", "-uall"]):  # kaydedilmemiş değişiklikler de anahtara girer
+        r = subprocess.run(["git", "-C", dizin] + kom, capture_output=True)
+        h.update(r.stdout)
+    return h.hexdigest()[:32]
+
+
+def onbellek(a):
+    """onbellek al|koy HEDEF EFOR MODEL DIZIN ISTEM_DOSYASI [CIKTI_DOSYASI] · onbellek temizle"""
+    ONBELLEK.mkdir(exist_ok=True)
+    if a[0] == "temizle":
+        esik = time.time() - 7 * 86400
+        for p in ONBELLEK.glob("*.txt"):
+            if p.stat().st_mtime < esik: p.unlink(missing_ok=True)
+        return
+    kom, hedef, efor_, model, dizin, istem = a[:6]
+    if hedef not in ("ara", "codex-oku") or os.environ.get("DAGIT_ONBELLEK", "1") == "0":
+        sys.exit(1)
+    k = _anahtar(hedef, efor_, model, dizin, pathlib.Path(istem).read_text(encoding="utf-8", errors="replace"))
+    if not k: sys.exit(1)
+    p = ONBELLEK / f"{k}.txt"
+    if kom == "al":
+        if p.exists() and time.time() - p.stat().st_mtime < 7 * 86400:
+            sys.stdout.write(p.read_text(encoding="utf-8")); return
+        sys.exit(1)
+    if kom == "koy":
+        tmp = p.with_suffix(f".{os.getpid()}.tmp"); tmp.write_text(pathlib.Path(a[6]).read_text(encoding="utf-8"), encoding="utf-8")
+        os.replace(tmp, p)
+
 if __name__ == "__main__":
     komut, arg = (sys.argv[1], sys.argv[2:]) if len(sys.argv) > 1 else ("", [])
     {"bekci": bekci, "durum": durum, "dogrula": dogrula, "harita": harita,
-     "saglik": saglik, "kayit-gocu": kayit_gocu}.get(komut, lambda _: (print(__doc__), sys.exit(64)))(arg)
+     "saglik": saglik, "kayit-gocu": kayit_gocu, "efor": efor, "yonlendir": yonlendir,
+     "onbellek": onbellek}.get(komut, lambda _: (print(__doc__), sys.exit(64)))(arg)
