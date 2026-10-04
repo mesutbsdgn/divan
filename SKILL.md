@@ -786,6 +786,7 @@ tur kapi sina             # kit kendini geçici depoda kasten bozar (46 denetim)
 | **Beyan** | dosyayı adıyla (yol / uzantılı ad / ≥2 parçalı modül yolu) söylemiyor · dayanağı yok (F12 · K3 · sha · ADR-7 · #12 · YYYY-AA-GG) · **gözetimsiz koşuda HER beyan** | insan yazdı, dosya + dayanak var — yine de `⚑` basılır |
 | **Bağsız** | erişilemeyen yeni aday modül · listede olup artık bağlı olan satır · fazsız/tarihsiz borç | borç listesindeki modül. **Süresi geçen borç 5.30.0'dan beri UYARIDIR** (`⏰`): gündelik commit'i durdurmaz; `tur tani` · CI · `--kati-borc` kırmızı yakar |
 | **Kapı ayarı** | `.tur-kapilar.json` / kit / `.githooks/` / `korunan_yollar` değişti ve geçerli `Kapi-Degisikligi:` yok · gözetimsizde her değişiklik | borç satırı SİLMEK her zaman serbest |
+| **Kapsam** (kit 1.2.0, UYARI) | tur diff'inde fazın `dosyalar:` listesi + `kapsam.izinli` dışında dosya var | listede/dizin altında/izinli desende · defter ya da faz bulunamazsa `ℹ ölçülemedi`, sayılmaz. `kapsam.kati=true` kırmızı yapar; `etkin`/`kati` gevşetmek ve `izinli` genişletmek beyan ister |
 | **Kilit** | `kilitli` dosyanın özeti değişti | — |
 | **Çekirdek** | `cekirdek` desenine uyan dosya `Cekirdek-Degisiklik:` beyansız değişti; gözetimsizde beyan etkin fazı (`TUR_FAZ_ID`) göstermiyor | beyan + dayanak |
 

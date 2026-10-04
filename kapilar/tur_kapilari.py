@@ -36,6 +36,12 @@ HÜKÜMLER (hepsi kasten bozularak sınanır: `tur_kapilari.py sina`):
     `Kapi-Degisikligi:` beyanı olmadan değişemez; gözetimsiz koşuda hiç değişemez.
     Tek serbest değişiklik bilinen borç satırını SİLMEKTİR.
 
+  · Kapsam (1.2.0): tur-sonu'nda turun değiştirdiği dosya, fazın defterdeki `dosyalar:`
+    listesinin (TUR_FAZ_ID + TUR_YOL_HARITASI/YOL_HARITASI.md) ve `kapsam.izinli`nin
+    DIŞINDAYSA `⚠ kapsam dışı` basılır. Varsayılan UYARIdır (sayaç/çıkış değişmez);
+    `kapsam.kati=true` ile dosya başına bulgu; `kapsam.etkin=false` hükmü kapatır.
+    Defter/faz/`dosyalar:` yoksa `ℹ kapsam ölçülemedi` basılır, hiçbir şey artmaz.
+
 Alt komutlar:
   ezilme   [--aralik A..B | --hazirlanan --mesaj DOSYA] [--gozetimsiz]
   beyanlar [--aralik A..B | --son N] [--kati]
@@ -66,7 +72,7 @@ import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
-KIT_SURUMU = "1.1.0"
+KIT_SURUMU = "1.2.0"
 YAPILANDIRMA = ".tur-kapilar.json"
 # Commit ayracı parçalı yazılır: bu dosyanın kendi diff'i ayrıştırmayı bölmesin.
 IMZA = "@@@" + "TURKAPI" + "@@@"
@@ -98,6 +104,13 @@ VARSAYILAN = {
         "dinamik_onekler": {},
         "uyari_gun": 14,
         "bilinen": {},
+    },
+    "kapsam": {
+        "etkin": True,
+        "kati": False,
+        "izinli": ["reports/", "prompts/", "YOL_HARITASI.md", "ACIK_SORUNLAR.md",
+                   "CURRENT_STATE.md", "ARCHIVE_LOG.md", "*.lock", "package-lock.json",
+                   ".tur-*"],
     },
     "kilitli": {},
     "cekirdek": [],
@@ -897,10 +910,17 @@ def kapi_gevsemesi(eski: dict | None, yeni: dict, eski_var: bool) -> list[str]:
     if e_b != y_b:
         neden.append("bağsız ölçüm ayarı değişti (kökler/desenler/eşikler)")
     for anahtar in sorted(set(eski) | set(yeni)):
-        if anahtar in ("bagsiz", "kit_surumu"):
+        if anahtar in ("bagsiz", "kit_surumu", "kapsam"):
             continue
         if eski.get(anahtar) != yeni.get(anahtar):
             neden.append(f"'{anahtar}' ayarı değişti")
+    e_k, y_k = eski.get("kapsam") or {}, yeni.get("kapsam") or {}
+    if e_k.get("etkin", True) and not y_k.get("etkin", True):
+        neden.append("kapsam hükmü kapatıldı (kapsam.etkin true → false)")
+    if e_k.get("kati") and not y_k.get("kati"):
+        neden.append("kapsam hükmü gevşetildi (kapsam.kati true → false)")
+    for d in sorted(set(y_k.get("izinli") or []) - set(e_k.get("izinli") or [])):
+        neden.append(f"kapsam izinli listesine desen eklendi: {d}")
     return neden
 
 
@@ -1050,6 +1070,136 @@ def kanca_pre_push(ayar, girdi: str) -> int:
     return 0
 
 
+_FAZ_BASLIK = re.compile(r"^##\s+\[[^]]+\]\s+(F\d+)\s*·")
+_DOSYALAR_SATIRI = re.compile(r"^\s*-\s*dosyalar\s*:\s*(.*)$", re.IGNORECASE)
+_DOSYA_ACIKLAMASI = re.compile(r"\s+\((?:yeni|değiştirilir|degistirilir|silinir|taşınır|tasinir)\)\s*$", re.IGNORECASE)
+
+
+def _faz_anahtari(faz: str) -> str | None:
+    m = re.fullmatch(r"F(\d+)", faz.strip(), re.IGNORECASE)
+    return str(int(m.group(1))) if m else None
+
+
+def _kapsam_deseni(girdi: str) -> str:
+    girdi = girdi.strip().strip("`").strip()
+    if girdi.startswith("./"):
+        girdi = girdi[2:]
+    girdi = girdi.replace("\\", "/")
+    if girdi.startswith("/") or re.match(r"^[A-Za-z]:/", girdi):
+        return ""
+    # Brackets in a documented path are literal file-name characters, not fnmatch classes.
+    girdi = re.sub(r"[\[\]]", lambda m: "[[]" if m.group(0) == "[" else "[]]", girdi)
+    return girdi + "**" if girdi.endswith("/") else girdi
+
+
+def _kapsamda(yol: str, girdiler) -> bool:
+    if isinstance(girdiler, str):
+        girdiler = [girdiler]
+    if not isinstance(girdiler, (list, tuple, set)):
+        return False
+    desenler = [d for g in girdiler if isinstance(g, str) and g.strip()
+                for d in [_kapsam_deseni(g)] if d]
+    # A bare directory name (for example "src") includes descendants as well.
+    return _eslesir(yol, desenler) or any(
+        "/" not in d and not any(c in d for c in "*?[") and yol.startswith(d + "/")
+        for d in desenler)
+
+
+def faz_dosyalari(defter: str, faz: str) -> tuple[list[str] | None, str]:
+    """Defterde fazın `dosyalar:` girdileri; bulunamazsa (None, sebep)."""
+    if defter.startswith("\ufeff"):
+        defter = defter[1:]
+    hedef = _faz_anahtari(faz)
+    if hedef is None:
+        return None, "faz kimliği geçersiz"
+    bolumler, aktif, fazlar = [], False, []
+    for satir in defter.splitlines():
+        if satir.startswith("## "):
+            if aktif:
+                break
+            m = _FAZ_BASLIK.match(satir)
+            aktif = bool(m and _faz_anahtari(m.group(1)) == hedef)
+            if aktif:
+                fazlar.append(satir)
+            continue
+        if not aktif:
+            continue
+        m = _DOSYALAR_SATIRI.match(satir)
+        if m:
+            bolumler.append(m.group(1))
+        elif bolumler and satir[:1].isspace() and satir.strip() and not re.match(r"^\s*-\s*\w+\s*:", satir):
+            bolumler.append(satir.strip())
+    if not fazlar:
+        return None, "faz bulunamadı"
+    # Same numeric identity with different zero padding is still a duplicate phase.
+    tum_fazlar = [_faz_anahtari(m.group(1)) for s in defter.splitlines()
+                  if (m := _FAZ_BASLIK.match(s))]
+    if tum_fazlar.count(hedef) > 1:
+        return None, "faz defterde birden fazla kez geçiyor"
+    if not bolumler:
+        return None, "dosyalar satırı yok"
+    girdiler = []
+    for blok in bolumler:
+        for g in re.split(r"[,;]", blok):
+            # Also accept "a.py b.py" while keeping spaces inside names such as
+            # "Paketler/Çiçek Dükkanı/ana.py" intact.
+            parcalar, baslangic = [], 0
+            for bosluk in re.finditer(r"\s+", g):
+                onceki = g[baslangic:bosluk.start()].strip()
+                if re.search(r"\.[A-Za-z0-9_*?]+$", onceki):
+                    parcalar.append(onceki)
+                    baslangic = bosluk.end()
+            parcalar.append(g[baslangic:].strip())
+            for parca in parcalar:
+                parca = _DOSYA_ACIKLAMASI.sub("", parca.strip()).strip().strip("`").strip()
+                if parca and parca not in ("—", "-"):
+                    girdiler.append(parca)
+    return (girdiler, "") if girdiler else (None, "dosyalar satırı yok")
+
+
+def kapsam_olc(ayar, degisen: list[str]) -> int:
+    """Turun değiştirdiği dosyalar fazın deftere yazılı `dosyalar:` listesinin dışındaysa uyarı.
+    Döner: bulgu sayısı (yalnız kapsam.kati iken > 0)."""
+    k = ayar.get("kapsam") or {}
+    if not isinstance(k, dict):
+        print("  ℹ kapsam ölçülemedi: kapsam ayarı nesne değil")
+        return 0
+    if not k.get("etkin", True):
+        return 0
+    faz = os.environ.get("TUR_FAZ_ID", "").strip()
+    if not faz or faz == "—":
+        print("  ℹ kapsam ölçülemedi: faz kimliği yok")
+        return 0
+    ortam_yol = os.environ.get("TUR_YOL_HARITASI", "").strip()
+    try:
+        if ortam_yol:
+            p = Path(ortam_yol) if Path(ortam_yol).is_absolute() else KOK / ortam_yol
+            defter = p.read_text(encoding="utf-8-sig", errors="replace") if p.is_file() else None
+        else:
+            defter = _dosya_oku("YOL_HARITASI.md", "disk")
+    except OSError as e:
+        print(f"  ℹ kapsam ölçülemedi: defter okunamadı ({type(e).__name__})")
+        return 0
+    if defter is None:
+        print("  ℹ kapsam ölçülemedi: defter yok")
+        return 0
+    girdiler, sebep = faz_dosyalari(defter, faz)
+    if girdiler is None:
+        print(f"  ℹ kapsam ölçülemedi: {sebep}")
+        return 0
+    izinli = k.get("izinli", [])
+    if not isinstance(izinli, (list, tuple, set, str)):
+        print("  ℹ kapsam ölçülemedi: kapsam.izinli liste değil")
+        izinli = []
+    ozet = ", ".join(girdiler)
+    ozet = ozet if len(ozet) <= 80 else ozet[:77] + "..."
+    disarida = [y for y in degisen if not _kapsamda(y, girdiler) and not _kapsamda(y, izinli)]
+    for y in disarida:
+        print(f"  ⚠ kapsam dışı: {y} (faz {faz.upper()} dosyalar: {ozet})")
+    print(f"kapsam: {len(disarida)} uyarı")
+    return len(disarida) if k.get("kati") else 0
+
+
 def tur_sonu(ayar, aralik: str) -> int:
     """Döngü sürücüsü her turdan sonra: gözetimsiz hükümle ezilme + beyan + bağsız + kilit."""
     os.environ["TUR_GOZETIMSIZ"] = "1"
@@ -1063,7 +1213,8 @@ def tur_sonu(ayar, aralik: str) -> int:
                 if t in ("Bilincli-Silme", "Kapi-Degisikligi"):
                     print(f"  🔴 {sha[:9]} gözetimsiz turda {t} beyanı: «{m[:80]}»")
                     bulgu += 1
-        degisen = [y for y in _git("diff", "--name-only", "-z", aralik).split("\0") if y]
+        # Keep both sides of renames: scope applies to every path removed or added.
+        degisen = [y for y in _git("diff", "--name-only", "--no-renames", "-z", aralik).split("\0") if y]
         kapi = [y for y in degisen if _eslesir(y, _kapi_yollari(ayar))]
         if kapi:
             eski = _dosya_oku(YAPILANDIRMA, bas)
@@ -1075,6 +1226,7 @@ def tur_sonu(ayar, aralik: str) -> int:
             for n in nedenler:
                 print(f"  🔴 gözetimsiz tur kapıyı değiştirdi: {n}")
             bulgu += len(nedenler)
+        bulgu += kapsam_olc(ayar, degisen)
     bulgu += kilit_olc(ayar, "disk")
     if ayar["bagsiz"].get("etkin"):
         bulgu += bagsiz_olc(ayar, "disk")      # borç süresi burada UYARI (1.1.0)
@@ -1414,6 +1566,93 @@ def sina() -> int:
         git("config", "--unset", "core.hooksPath")
         r = sh(py, "tools/tur_kapilari.py", "durum", "--kati", ortam={"CI": ""})
         kontrol("durum --kati kancasız klonda kırmızı", r, False)
+    print("kapsam hükmü (geçici depo)")
+    with tempfile.TemporaryDirectory(prefix="turkapi-kapsam-") as td:
+        d = Path(td)
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("TUR_GOZETIMSIZ", "TUR_FAZ_ID", "TUR_YOL_HARITASI", "GIT_DIR", "GIT_INDEX_FILE")}
+        env.update({"GIT_AUTHOR_NAME": "sina", "GIT_AUTHOR_EMAIL": "s@x", "GIT_COMMITTER_NAME": "sina",
+                    "GIT_COMMITTER_EMAIL": "s@x", "TUR_KAPI_KOK": str(d)})
+
+        def k_sh(*a, ortam=None):
+            e = dict(env)
+            e.update(ortam or {})
+            return subprocess.run(list(a), cwd=str(d), env=e, capture_output=True, text=True)
+
+        def k_yaz(yol, metin):
+            p_ = d / yol
+            p_.parent.mkdir(parents=True, exist_ok=True)
+            p_.write_text(metin, encoding="utf-8")
+
+        def k_ayar(**kapsam):
+            a_ = json.loads(json.dumps(VARSAYILAN))
+            a_["kapsam"].update(kapsam)
+            k_yaz(YAPILANDIRMA, json.dumps(a_, ensure_ascii=False, indent=2) + "\n")
+
+        def k_tur(dosya, icerik="x = 1\n"):
+            bas_ = k_sh("git", "rev-parse", "HEAD").stdout.strip()
+            k_yaz(dosya, icerik)
+            k_sh("git", "add", "-A")
+            k_sh("git", "commit", "-q", "-m", "Tur1: kapsam sınaması")
+            return f"{bas_}..HEAD"
+
+        def k_kos(aralik, ortam=None):
+            o = {"TUR_FAZ_ID": "F05"}
+            o.update(ortam or {})
+            return k_sh(sys.executable, str(kit), "tur-sonu", "--aralik", aralik, ortam=o)
+
+        def k_kontrol(ad, ok, r):
+            sonuc.append((ad, bool(ok)))
+            print(f"  {'✓' if ok else '✗'} {ad} (çıkış {r.returncode})")
+            if not ok:
+                print("      " + (r.stdout + r.stderr).strip().replace("\n", "\n      ")[-900:])
+
+        k_sh("git", "init", "-q", "-b", "main")
+        k_sh("git", "config", "commit.gpgsign", "false")
+        k_ayar()
+        k_yaz("a.py", "a = 1\n")
+        k_yaz("YOL_HARITASI.md", "# Yol haritası\n\n## [x] F04 · eski\n- dosyalar: z.py (yeni)\n\n"
+                                 "## [ ] F05 · kapsam\n- amaç: x\n- dosyalar: a.py (değiştirilir), tests/test_a.py (yeni)\n\n"
+                                 "## [ ] F06 · sonraki\n- dosyalar: b.py\n")
+        k_sh("git", "add", "-A")
+        k_sh("git", "commit", "-q", "-m", "taban")
+        ar = k_tur("b.py")
+        ar = ar.replace("..HEAD", ".." + k_sh("git", "rev-parse", "HEAD").stdout.strip())
+        r = k_kos(ar)
+        k_kontrol("KAPSAM: faz dışı b.py → uyarı basılır, çıkış 0",
+                  r.returncode == 0 and "kapsam dışı: b.py" in r.stdout and "kapsam: 1 uyarı" in r.stdout, r)
+        k_ayar(kati=True)
+        r = k_kos(ar)
+        k_kontrol("KAPSAM: kati=true → aynı durum çıkış 1",
+                  r.returncode == 1 and "kapsam dışı: b.py" in r.stdout, r)
+        k_ayar()
+        r = k_kos(k_tur("a.py", "a = 2\n"))
+        k_kontrol("KAPSAM: dosyalar: listesindeki a.py → uyarı yok",
+                  r.returncode == 0 and "kapsam dışı" not in r.stdout and "kapsam: 0 uyarı" in r.stdout, r)
+        r = k_kos(k_tur("reports/x.md", "rapor\n"))
+        k_kontrol("KAPSAM: izinli desen (reports/x.md) → uyarı yok",
+                  r.returncode == 0 and "kapsam dışı" not in r.stdout, r)
+        r = k_kos(ar, ortam={"TUR_FAZ_ID": "F06"})
+        k_kontrol("KAPSAM: başka fazın dosyalar:'ı geçerli (F06 → b.py kapsamda)",
+                  r.returncode == 0 and "kapsam dışı" not in r.stdout, r)
+        r = k_kos(ar, ortam={"TUR_YOL_HARITASI": str(d / "yok.md")})
+        k_kontrol("KAPSAM: defter yok → 'kapsam ölçülemedi', çıkış 0",
+                  r.returncode == 0 and "kapsam ölçülemedi: defter yok" in r.stdout
+                  and "kapsam dışı" not in r.stdout, r)
+        r = k_kos(ar, ortam={"TUR_FAZ_ID": ""})
+        k_kontrol("KAPSAM: faz kimliği yok → 'kapsam ölçülemedi', çıkış 0",
+                  r.returncode == 0 and "kapsam ölçülemedi: faz kimliği yok" in r.stdout, r)
+        k_ayar(etkin=False)
+        r = k_kos(ar)
+        k_kontrol("KASTEN BOZMA: kapsam.etkin=false → (a)'daki uyarı KAYBOLUR",
+                  r.returncode == 0 and "kapsam dışı" not in r.stdout and "kapsam:" not in r.stdout, r)
+        e_k = _ayar_metinden(json.dumps({"kapsam": {"etkin": True, "kati": True}}))
+        saf("kapı ayarı: kapsam.etkin true→false beyan ister",
+            kapi_gevsemesi(e_k, _ayar_metinden(json.dumps({"kapsam": {"etkin": False, "kati": True}})), True))
+        saf("kapı ayarı: kapsam.kati true→false beyan ister",
+            kapi_gevsemesi(e_k, _ayar_metinden(json.dumps({"kapsam": {"etkin": True, "kati": False}})), True))
+        saf("kapı ayarı: kapsam.kati false→true serbest",
+            kapi_gevsemesi(_ayar_metinden(None), e_k, True) == [])
     basarisiz = [a for a, ok in sonuc if not ok]
     print(f"\nSINAV: {len(sonuc) - len(basarisiz)}/{len(sonuc)}")
     return 1 if basarisiz else 0

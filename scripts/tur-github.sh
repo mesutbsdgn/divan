@@ -147,9 +147,17 @@ Faz mühürlenip testler yeşil olunca döngü bu PR'ı **kendisi birleştirir**
   printf '%s' "$n"
 }
 it(){  # dalı uzağa it (tur/* dallarında force-with-lease serbest: dal döngünündür)
-  local d; d=$(git branch --show-current)
-  git push -q "$UZAK" "HEAD:refs/heads/$d" 2>/dev/null \
-    || git push -q --force-with-lease "$UZAK" "HEAD:refs/heads/$d" 2>/dev/null
+  # 27 Eyl 2026 (#95): hata 2>/dev/null ile yutuluyordu; itiş kancası (tam paket / kapı kiti)
+  # dalı durdurunca döngü yalnız "dal itilemedi" deyip eski ölçümü okudu, F71 engelli düştü.
+  # Artık çıktı .tur-github-itis.log'a yazılır, başarısızlıkta son satırlar ekrana basılır.
+  local d log; d=$(git branch --show-current); log=".tur-github-itis.log"
+  if git push "$UZAK" "HEAD:refs/heads/$d" >"$log" 2>&1 \
+    || git push --force-with-lease "$UZAK" "HEAD:refs/heads/$d" >>"$log" 2>&1; then
+    return 0
+  fi
+  echo "İTİŞ BAŞARISIZ ($d) — son satırlar ($log):" >&2
+  grep -vE '^\s*$|passed|warning' "$log" | tail -15 >&2
+  return 1
 }
 k_olc(){
   local sha d faz pr r t0 run durum
