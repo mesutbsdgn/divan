@@ -14,7 +14,7 @@ Tasarım notları (25 Eyl 2026 ölçümleri):
   ilk olay gelmezse ya da çıktı uzun süre büyümezse süreç grubu önce SIGTERM, sonra SIGKILL ile durdurulur.
 - Eski `perl alarm` SIGALRM ile anında öldürüyordu (temizlik şansı yok).
 """
-import fcntl, json, os, shutil, re, signal, subprocess, sys, time, pathlib, datetime
+import fcntl, json, os, shutil, re, signal, stat, subprocess, sys, time, pathlib, datetime
 
 KOK = pathlib.Path(__file__).resolve().parent
 DURUM = KOK / "durum.json"
@@ -538,8 +538,140 @@ def onbellek(a):
         tmp = p.with_suffix(f".{os.getpid()}.tmp"); tmp.write_text(pathlib.Path(a[6]).read_text(encoding="utf-8"), encoding="utf-8")
         os.replace(tmp, p)
 
+# ----------------------------------------------------------------- istem büyük girdi denetimi
+GIRDI_YOL_RE = re.compile(r"(?<![\w.@+/-])(?:~/|\./|/)[^\s`\"'<>|*?]+")
+GIRDI_UZ_RE = re.compile(r"\.[A-Za-z0-9]{1,10}$")
+GIRDI_HEDEF = ("sonnet", "sonnet-oku", "codex-oku", "sol-oku")
+
+
+def _girdi_dosyalari(metin, azami=40):
+    """İstemde geçen dosya yolları (mutlak /…, ~/…, ./…; uzantılı; en çok `azami`). Tekrar sayılmaz.
+    Yalnız yol listesi çıkarır; içerik okunmaz."""
+    yollar, gorulen = [], set()
+    for m in GIRDI_YOL_RE.finditer(metin):
+        yol = m.group(0).rstrip(".,;:!?)]}'\"")
+        if not GIRDI_UZ_RE.search(yol) or yol in gorulen:
+            continue
+        gorulen.add(yol); yollar.append(yol)
+        if len(yollar) >= azami:
+            break
+    return yollar
+
+
+def _girdi_boyutu(metin):
+    """Var olan yolların toplam baytı; yalnız os.stat ile boyut, içerik OKUNMAZ."""
+    toplam = 0
+    for yol in _girdi_dosyalari(metin):
+        try:
+            st = os.stat(os.path.expanduser(yol))
+        except OSError:
+            continue
+        if stat.S_ISREG(st.st_mode):
+            toplam += st.st_size
+    return toplam
+
+
+def _buyuk_girdi_uyari(metin, hedef):
+    """Hedef büyük-korpus okuyucusuysa ve toplam girdi eşiği aşarsa uyarı metni döndürür."""
+    if hedef not in GIRDI_HEDEF:
+        return None
+    try:
+        esik_kb = int(os.environ.get("DAGIT_GIRDI_KB", "60"))
+    except ValueError:
+        esik_kb = 60
+    toplam = _girdi_boyutu(metin)
+    if toplam > esik_kb * 1000:
+        return (f"girdi dosyaları ≈{round(toplam / 1000)} KB: tek çağrıda süre aşımı riski "
+                f"(rc 6 → devre kesici 15 dk); ≤~30 KB'lık gruplara bölmeyi düşün")
+    return None
+
+
+def istem_kontrol(a):
+    """istem-kontrol DOSYA|- HEDEF [--sessiz] — devredilen istemin eksiklerini yerelde yoklar (0 token, engellemez)."""
+    sessiz = "--sessiz" in a; a = [x for x in a if x != "--sessiz"]
+    t = sys.stdin.read() if a and a[0] == "-" else pathlib.Path(a[0]).read_text(encoding="utf-8", errors="replace")
+    hedef = a[1] if len(a) > 1 else ""
+    k = t.lower(); eksik, uyari = [], []
+    kelime = len(t.split())
+    if kelime < 8: uyari.append("istem çok kısa (<8 sözcük): görev belirsiz kalabilir")
+    if not re.search(r"çıktı|biçim|format|tablo|json|madde|rapor|döndür|listele|output|return|yanıt", k):
+        eksik.append("çıktı biçimi (ne, hangi formatta dönecek)")
+    if not re.search(r"yalnız|yalnızca|sadece|dışında|dokunma|yasak|yapma|değiştirme|only|do not|don't|never|must not", k):
+        eksik.append("kısıt/kapsam (neye dokunulmaz)")
+    if hedef in ("kod", "codex", "sol", "sonnet", "oto"):
+        if not re.search(r"test|doğrula|kontrol et|çalıştır|başarı|ölçüt|geçmeli|verify|assert|pytest|build", k):
+            eksik.append("doğrulama ölçütü (nasıl biter, hangi test geçmeli)")
+        if not re.search(r"[\w./-]+\.(py|sh|js|ts|swift|md|json|yml|yaml|rs|go|html|css|tsx|jsx)\b|/[\w.-]+/", t):
+            eksik.append("dosya/dizin yolu (nerede çalışılacak)")
+    if re.search(r"\$\{[^}]+\}|\[[^\]]*(buraya|here|doldur)[^\]]*\]", t, re.I):
+        uyari.append("doldurulmamış yer tutucu var (${…} / [… buraya])")
+    sir_bulundu = False
+    try:
+        import sir_tara
+        eslesmeler = sir_tara.tara(t)
+        if eslesmeler:
+            sayilar = {}
+            for etiket, _, _ in eslesmeler:
+                sayilar[etiket] = sayilar.get(etiket, 0) + 1
+            uyari.append("istemde gizli/kişisel veri görünüyor: " + ", ".join(
+                f"{etiket}×{adet}" for etiket, adet in sorted(sayilar.items())) + " — çıkar")
+            sir_bulundu = True
+    except ImportError:
+        if re.search(r"sk-[A-Za-z0-9]{16,}|AKIA[0-9A-Z]{12,}|(?i:password|parola|api[_-]?key)\s*[:=]\s*\S{6,}", t):
+            uyari.append("istemde anahtar/parola benzeri değer görünüyor — çıkar")
+    buyuk = _buyuk_girdi_uyari(t, hedef)
+    if sessiz and len(eksik) + len(uyari) < 2 and not sir_bulundu:
+        if not buyuk:
+            return
+        # Büyük girdi uyarısı eşiği yalnız kendisi atlar; diğer uyarıların eşik davranışı korunur.
+        print("dagit/istem-kontrol: uyarı → " + buyuk, file=sys.stderr)
+        return
+    if not eksik and not uyari and not buyuk:
+        print("dagit/istem-kontrol: eksik görünmüyor"); return
+    pre = "dagit/istem-kontrol: " if sessiz else ""
+    out = sys.stderr if sessiz else sys.stdout
+    if buyuk: print(pre + "uyarı → " + buyuk, file=out)
+    if eksik: print(pre + "eksik olabilir → " + "; ".join(eksik), file=out)
+    for u in uyari: print(pre + "uyarı → " + u, file=out)
+
+def sablon(a):
+    """sablon ANAHTAR... [--dev] [-n N] | sablon --tam NO — yerel prompts.csv araması (0 token; çıktı sert sınırlı, otomatik çağrılmaz)."""
+    import csv
+    csv.field_size_limit(sys.maxsize)
+    f = pathlib.Path(__file__).resolve().parent / "veri" / "prompts.csv"
+    if not f.is_file(): print("dagit/sablon: veri/prompts.csv yok", file=sys.stderr); sys.exit(1)
+    satir = list(csv.DictReader(open(f, encoding="utf-8")))
+    if a and a[0] == "--tam":
+        i = int(a[1]); r = satir[i]
+        print(f"#{i} {r['act']} [{r['type']}] — CC0 prompts.chat\n{r['prompt'][:2000]}" + ("\n…(kesildi, 2000 karakter sınırı)" if len(r['prompt']) > 2000 else ""))
+        return
+    n, dev, kel = 5, False, []
+    it = iter(a)
+    for x in it:
+        if x == "--dev": dev = True
+        elif x == "-n": n = min(int(next(it)), 8)
+        else: kel.append(x.lower())
+    if not kel: print(sablon.__doc__); sys.exit(64)
+    puan = []
+    for i, r in enumerate(satir):
+        if dev and r["for_devs"] != "TRUE": continue
+        ad, tm = r["act"].lower(), r["prompt"].lower()
+        p = sum((3 if k in ad else 0) + (1 if k in tm else 0) for k in kel)
+        if all(k in ad or k in tm for k in kel): puan.append((p, -len(r["prompt"]), i))
+    puan.sort(reverse=True)
+    if not puan: print("dagit/sablon: eşleşme yok"); return
+    for p, _, i in puan[:n]:
+        r = satir[i]; ozet = " ".join(r["prompt"].split())[:110]
+        print(f"#{i} {r['act'][:40]} [{r['type']}] {ozet}…")
+    print(f"({len(puan)} eşleşme; ilk {min(n, len(puan))} gösterildi · tamamı: dagit.sh sablon --tam NO)")
+
+def sir_tara_komut(a):
+    """sir-tara [seçenekler] YOL... — yerel sır/PII taraması."""
+    sys.exit(subprocess.call([sys.executable, str(pathlib.Path(__file__).resolve().with_name("sir_tara.py")), *a]))
+
 if __name__ == "__main__":
     komut, arg = (sys.argv[1], sys.argv[2:]) if len(sys.argv) > 1 else ("", [])
     {"bekci": bekci, "durum": durum, "dogrula": dogrula, "harita": harita,
      "saglik": saglik, "kayit-gocu": kayit_gocu, "efor": efor, "yonlendir": yonlendir,
-     "onbellek": onbellek}.get(komut, lambda _: (print(__doc__), sys.exit(64)))(arg)
+     "onbellek": onbellek, "istem-kontrol": istem_kontrol, "sablon": sablon,
+     "sir-tara": sir_tara_komut}.get(komut, lambda _: (print(__doc__), sys.exit(64)))(arg)

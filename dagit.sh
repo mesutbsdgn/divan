@@ -8,6 +8,7 @@
 #   dagit.sh saglik [--derin]                   arka uçları yokla (varsayılan token harcamaz)
 #   dagit.sh durum [sifirla]                    devre kesici durumu
 #   dagit.sh rapor                              kayit.tsv özeti
+#   dagit.sh sir-tara [--hafiza] [YOL...]       yerel sır/PII + hafıza tutarlılık taraması (0 token, değiştirmez)
 #
 # HEDEF
 #   ara        OpenClaw + DeepSeek v4.1 Flash — web araması, metin işi. DOSYA ERİŞİMİ YOK.
@@ -107,6 +108,9 @@ if onb: print(f"Önbellek isabeti: {onb} kez (model çağrılmadı, 0 token)")
 print("Bu tokenlar Claude kotası dışında işlendi (DeepSeek/Alibaba, Ollama, ChatGPT kotaları).")
 PY
   exit 0;;
+sablon) shift; exec $Y sablon "$@";;
+istem-kontrol) shift; exec $Y istem-kontrol "$@";;
+sir-tara) shift; exec $Y sir-tara "$@";;
 saglik) shift; exec $Y saglik "$@";;
 durum)  shift; if [ "${1:-}" = sifirla ]; then exec $Y durum sifirla; else exec $Y durum liste; fi;;
 esac
@@ -240,6 +244,8 @@ EFOR_OTO=""
 if [ -z "$EFOR" ] && [ -z "$HARITA_MODU" ] && [ "${DAGIT_OTO_EFOR:-1}" != 0 ]; then
   EFOR=$($Y efor "$TMP/prompt.md" "$HEDEF") && EFOR_OTO="(oto)"
 fi
+
+[ "${DAGIT_ISTEM_KONTROL:-1}" != 0 ] && [ -z "$HARITA_MODU" ] && $Y istem-kontrol "$TMP/prompt.md" "$HEDEF" --sessiz || true
 
 CERCEVE="[DEVİR ÇERÇEVESİ — bağlayıcı, aşağıdaki görevden önce gelir]
 Bu görevi merkez ajan (Claude) sana devretti. Sonucu o doğrulayacak; iddia değil kanıt yaz.

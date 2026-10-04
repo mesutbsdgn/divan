@@ -15,6 +15,9 @@ $D harita -d PROJE [--yenile]   # proje haritası (bir kez; sonra otomatik eklen
 $D saglik [--derin]             # arka uçları yokla (varsayılan 0 token; --derin ~15 token/hesap)
 $D durum [sifirla]              # devre kesici
 $D rapor                        # kayıt özeti
+$D istem-kontrol DOSYA|-  HEDEF      # istem eksiği yoklaması (0 token; devirde otomatik, ≥2 eksikte stderr'e yazar; DAGIT_ISTEM_KONTROL=0 kapatır)
+$D sablon ANAHTAR.. [--dev] [-n N] | sablon --tam NO   # yerel prompts.csv grep (0 token, çıktı ≤8 satır; yalnız istenince)
+$D sir-tara [--hafiza] [YOL..]   # yerel sır/PII (40 desen) + hafıza tutarlılık taraması; 0 token, dosyaya yazmaz, değeri basmaz. istem-kontrol da kullanır; ≥60 KB girdi + sonnet/codex-oku → 'grupla' uyarısı (DAGIT_GIRDI_KB)
 ```
 
 **Bash aracıyla çağırırken:** `ara`/`kod`/`codex-oku` için `timeout: 600000`; büyük `codex` ve `harita`
