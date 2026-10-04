@@ -41,10 +41,16 @@ HÜKÜMLER (hepsi kasten bozularak sınanır: `tur_kapilari.py sina`):
     DIŞINDAYSA `⚠ kapsam dışı` basılır. Varsayılan UYARIdır (sayaç/çıkış değişmez);
     `kapsam.kati=true` ile dosya başına bulgu; `kapsam.etkin=false` hükmü kapatır.
     Defter/faz/`dosyalar:` yoksa `ℹ kapsam ölçülemedi` basılır, hiçbir şey artmaz.
+  · İnsan imzalı kabul defteri (1.3.0): `.tur-ezilme-kabul.json` commit'lenmiş
+    gerekçeli istisnaları tutar. Gözetimsiz turlar yalnız aralık tabanındaki kayda güvenir;
+    insan/pre-push denetimi aralık ucunu, hazırlanmış denetim diski okur.
+    Kayıtlar commit öneki, tam dosya adı, gerekçe, karar veren ve tarih ile doğrulanır.
+    Defter dosyası da kapı dosyasıdır; ekleme ve düzenleme insan tarafından yapılır.
 
 Alt komutlar:
   ezilme   [--aralik A..B | --hazirlanan --mesaj DOSYA] [--gozetimsiz]
   beyanlar [--aralik A..B | --son N] [--kati]
+  kabul   liste | oner --aralik A..B
   bagsiz   [--liste] [--kaynak disk|index|<ref>]
   kilit    [--kaynak disk|index|<ref>]
   kanca    pre-commit | commit-msg DOSYA | pre-push UZAK URL
@@ -72,7 +78,7 @@ import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
-KIT_SURUMU = "1.2.0"
+KIT_SURUMU = "1.3.0"
 YAPILANDIRMA = ".tur-kapilar.json"
 # Commit ayracı parçalı yazılır: bu dosyanın kendi diff'i ayrıştırmayı bölmesin.
 IMZA = "@@@" + "TURKAPI" + "@@@"
@@ -87,6 +93,7 @@ VARSAYILAN = {
         "etkin": True,
         "esik": 8,
         "pencere": 300,
+        "kabul_defteri": ".tur-ezilme-kabul.json",
         "haric": ["*.md", "*.json", "*.lock", "*.pdf", "*.svg", "*.csv", "*.log",
                   "*.txt", "reports/*", "prompts/*", "docs/*"],
     },
@@ -464,6 +471,131 @@ def _haric_spec(ayar) -> list[str]:
     return [f":!{d}" for d in ayar["ezilme"]["haric"]]
 
 
+def _kabul_kayitlari(metin: str | None) -> tuple[list[dict], list[tuple[int, str]]]:
+    """Defter JSON'unu okur; her kayıt için (girdi, hata) döndürür."""
+    if metin is None:
+        return [], []
+    try:
+        kok = json.loads(metin)
+    except (ValueError, TypeError):
+        return [], [(0, "JSON çözümlenemedi")]
+    if (not isinstance(kok, dict) or type(kok.get("surum")) is not int or kok.get("surum") != 1
+            or not isinstance(kok.get("kabul"), list)):
+        return [], [(0, "surum 1 ve kabul dizisi gerekli")]
+    return [(i, x) for i, x in enumerate(kok["kabul"], 1)], []
+
+
+def _kabul_dogrula(kayit, commitler: list[Commit], bugun: _dt.date) -> str:
+    if not isinstance(kayit, dict):
+        return "kayıt nesne değil"
+    sha = kayit.get("commit")
+    if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-fA-F]{7,40}", sha):
+        return "commit 7–40 hex olmalı"
+    eslesen = [c for c in commitler if c.kimlik.lower().startswith(sha.lower())]
+    if len(eslesen) > 1:
+        return "commit öneki belirsiz"
+    if commitler and not eslesen:
+        return "commit bulunamadı"
+    if not isinstance(kayit.get("dosya"), str) or not kayit["dosya"].strip():
+        return "dosya boş"
+    if not isinstance(kayit.get("gerekce"), str) or len(kayit["gerekce"].strip()) < 20:
+        return "gerekce en az 20 karakter olmalı"
+    if not isinstance(kayit.get("karar_veren"), str) or not kayit["karar_veren"].strip():
+        return "karar_veren boş"
+    tarih = kayit.get("tarih")
+    if not isinstance(tarih, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", tarih):
+        return "tarih YYYY-MM-DD olmalı"
+    try:
+        gun = _dt.date.fromisoformat(tarih)
+    except ValueError:
+        return "tarih geçersiz"
+    if gun > bugun:
+        return "tarih gelecekte"
+    if "en_fazla_satir" in kayit and (type(kayit["en_fazla_satir"]) is not int or kayit["en_fazla_satir"] <= 0):
+        return "en_fazla_satir pozitif tamsayı olmalı"
+    return ""
+
+
+def _kabul_uygula(bulgular: list[EzilmeBulgusu], metin: str | None,
+                  commitler: list[Commit] | None = None):
+    kayitlar, hatalar = _kabul_kayitlari(metin)
+    for no, hata in hatalar:
+        print(f"  ⚠ kabul defteri girdisi geçersiz: {hata}")
+    kabul_edilen, kullanilan = [], set()
+    # Önek belirsizliği, yalnız girdinin uygulandığı commit listesinden değil, ölçümün
+    # commit kümesinden hesaplanır; yinelenen/yanlış girdiler hiçbir bulguyu düşürmez.
+    commitler = commitler or list({b.commit.kimlik: b.commit for b in bulgular}.values())
+    if kayitlar:
+        bilinen = {c.kimlik for c in commitler}
+        commitler = commitler + [Commit(s, "") for s in _git("rev-list", "--all").split()
+                                 if s not in bilinen]
+    for no, kayit in kayitlar:
+        hata = _kabul_dogrula(kayit, commitler, _bugun())
+        if hata:
+            print(f"  ⚠ kabul defteri girdisi geçersiz: #{no}: {hata}")
+            continue
+        sha = kayit["commit"].lower()
+        ayni_commit = [b for b in bulgular if b.commit.kimlik.lower().startswith(sha)]
+        if ayni_commit and not any(b.dosya == kayit["dosya"] for b in ayni_commit):
+            print(f"  ⚠ kabul defteri girdisi geçersiz: #{no}: dosya bulguyla eşleşmiyor")
+            continue
+        ayni_dosya = [b for b in ayni_commit if b.dosya == kayit["dosya"]]
+        if ayni_dosya and "en_fazla_satir" in kayit and all(
+                b.sayi > kayit["en_fazla_satir"] for b in ayni_dosya):
+            print(f"  ⚠ kabul defteri girdisi geçersiz: #{no}: en_fazla_satir aşıldı")
+            continue
+        for i, b in enumerate(bulgular):
+            limit = kayit.get("en_fazla_satir")
+            if (i not in kullanilan and b.commit.kimlik.lower().startswith(sha)
+                    and b.dosya == kayit["dosya"] and (limit is None or b.sayi <= limit)):
+                kullanilan.add(i)
+                kabul_edilen.append((b, kayit))
+                break
+    kalan = [b for i, b in enumerate(bulgular) if i not in kullanilan]
+    for b, k in kabul_edilen:
+        print(f"  ✓ kabul defteri: {b.commit.kimlik[:9]} {b.dosya} ({b.sayi} satır) — "
+              f"{k['gerekce'][:70]} · karar: {k['karar_veren']} {k['tarih']}")
+    print(f"kabul defteri: {len(kabul_edilen)} bulgu kabul edildi")
+    return kalan
+
+
+def kabul_liste(ayar) -> int:
+    yol = ayar["ezilme"].get("kabul_defteri") or ".tur-ezilme-kabul.json"
+    metin = _dosya_oku(yol, "disk")
+    kayitlar, hatalar = _kabul_kayitlari(metin)
+    commitler = ([Commit(s, "") for s in _git("rev-list", "--all").split()]
+                 if _gecerli("HEAD") else [])
+    print(f"KABUL DEFTERİ — {yol}")
+    for _, hata in hatalar:
+        print(f"  ⚠ geçersiz: {hata}")
+    kotu = bool(hatalar)
+    for no, kayit in kayitlar:
+        hata = _kabul_dogrula(kayit, commitler, _bugun())
+        print(f"  {'⚠ geçersiz' if hata else '✓ geçerli'} #{no}: "
+              f"{hata or kayit.get('gerekce', '')}")
+        kotu = kotu or bool(hata)
+    if metin is None:
+        print("  (defter henüz yok)")
+    return 1 if kotu else 0
+
+
+def kabul_oner(ayar, aralik: str) -> int:
+    bas, _, son = aralik.partition("..")
+    son = son or "HEAD"
+    if not (_gecerli(bas) and _gecerli(son)):
+        raise OlcumYok(f"aralık geçersiz: {aralik}")
+    denetlenecek = set(_git("rev-list", "--no-merges", f"{bas}..{son}").split())
+    commitler = log_ayristir(_log(ayar, f"-n{len(denetlenecek) + int(ayar['ezilme']['pencere'])}", son))
+    bulgular, _ = ezilmeleri_bul(commitler, denetlenecek, _hedef_satirlari(son),
+                                 int(ayar["ezilme"]["esik"]),
+                                 gozetimsiz_mi=lambda c: _gozetimsiz(c.konu, ayar))
+    print(json.dumps({"surum": 1, "kabul": [
+        {"commit": b.commit.kimlik[:9], "dosya": b.dosya, "gerekce": "",
+         "karar_veren": "", "tarih": _bugun().isoformat()}
+        for b in bulgular]}, ensure_ascii=False, indent=2))
+    return 0
+
+
 def _log(ayar, *args: str) -> str:
     return _git("log", "--reverse", "--no-merges", "-p", "-U0", "--no-color", "--no-ext-diff",
                 "--date=short", f"--format={IMZA}%H%x00%an%x00%ad%x00%s%x00%b%x00",
@@ -523,6 +655,18 @@ def ezilme_olc(ayar, aralik: str = "", hazirlanan: bool = False, mesaj: str = ""
         commitler, denetlenecek, hedef, esik,
         gozetimsiz_mi=lambda c: gozetimsiz or _gozetimsiz(c.konu, ayar), faz_id=faz_id)
     _bayraklari_bas(bayraklar)
+    kontrol_commitleri = commitler
+    if hazirlanan:
+        defter_kaynagi = "disk"
+    else:
+        bas, _, son = aralik.partition("..")
+        son = son or "HEAD"
+        gok = gozetimsiz or any(_gozetimsiz(c.konu, ayar) for c in commitler if c.kimlik in denetlenecek)
+        ucu = bas if gok else son
+        ucu_sha = _git("rev-parse", "--verify", ucu).strip()
+        defter_kaynagi = ucu_sha
+    defter_yolu = e.get("kabul_defteri") or ".tur-ezilme-kabul.json"
+    bulgular = _kabul_uygula(bulgular, _dosya_oku(defter_yolu, defter_kaynagi), kontrol_commitleri)
     gz_beyan = [b for b in bayraklar if not b[3] and "gözetimsiz" in b[4]]
     for b in bulgular:
         print(f"  🔴 {b.commit.kimlik[:9]} «{b.commit.konu[:60]}»")
@@ -888,7 +1032,8 @@ def kilit_olc(ayar, kaynak: str = "disk") -> int:
 # ───────────────────────────── kapı ayarı ─────────────────────────────
 
 def _kapi_yollari(ayar) -> list[str]:
-    return [YAPILANDIRMA, ayar.get("kit_yolu") or VARSAYILAN["kit_yolu"], ".githooks/*"] + \
+    kabul = (ayar.get("ezilme") or {}).get("kabul_defteri") or ".tur-ezilme-kabul.json"
+    return [YAPILANDIRMA, ayar.get("kit_yolu") or VARSAYILAN["kit_yolu"], kabul, ".githooks/*"] + \
         list(ayar.get("korunan_yollar") or [])
 
 
@@ -1566,6 +1711,120 @@ def sina() -> int:
         git("config", "--unset", "core.hooksPath")
         r = sh(py, "tools/tur_kapilari.py", "durum", "--kati", ortam={"CI": ""})
         kontrol("durum --kati kancasız klonda kırmızı", r, False)
+    print("insan imzalı kabul defteri (geçici depo)")
+    with tempfile.TemporaryDirectory(prefix="turkapi-kabul-") as td:
+        d = Path(td)
+        env = dict(os.environ)
+        for k in ("TUR_GOZETIMSIZ", "TUR_FAZ_ID", "TUR_KAPI_KOK", "GIT_DIR", "GIT_INDEX_FILE"):
+            env.pop(k, None)
+        env.update({"GIT_AUTHOR_NAME": "sina", "GIT_AUTHOR_EMAIL": "s@x", "GIT_COMMITTER_NAME": "sina",
+                    "GIT_COMMITTER_EMAIL": "s@x", "TUR_KAPI_BUGUN": "2026-10-04"})
+
+        def q(*a, ortam=None):
+            e = dict(env)
+            e.update(ortam or {})
+            return subprocess.run(list(a), cwd=str(d), env=e, capture_output=True, text=True)
+
+        def q_git(*a):
+            return q("git", *a)
+
+        def q_yaz(yol, icerik):
+            p_ = d / yol
+            p_.parent.mkdir(parents=True, exist_ok=True)
+            p_.write_text(icerik, encoding="utf-8")
+
+        def q_commit(konu):
+            q_git("add", "-A")
+            r_ = q_git("commit", "-q", "-m", konu)
+            return r_
+
+        def q_sha():
+            return q_git("rev-parse", "HEAD").stdout.strip()
+
+        def q_kos(komut, *args, ortam=None):
+            e = {"TUR_KAPI_KOK": str(d)}
+            e.update(ortam or {})
+            return q(py, str(d / "tools" / "tur_kapilari.py"), komut, *args, ortam=e)
+
+        q_git("init", "-q", "-b", "main")
+        q_git("config", "commit.gpgsign", "false")
+        (d / "tools").mkdir()
+        shutil.copy2(kit, d / "tools" / "tur_kapilari.py")
+        q_yaz("app/a.py", "def original():\n    return 1\n")
+        q_commit("taban")
+        taban = q_sha()
+        govde = "\n".join(
+            f"def anlamli_fonksiyon_{i}(): return hesaplama_yardimcisi(parametre={i}, secenek='uzun_deger')"
+            for i in range(10))
+        q_yaz("app/a.py", "def original():\n    return 1\n\n" + govde + "\n")
+        q_commit("feat(f01): kod eklendi")
+        q_yaz("app/a.py", "def original():\n    return 1\n")
+        q_commit("feat(f02): kod yeniden yazildi")
+        ezilme_sha = q_sha()
+        aralik_kabul = taban + ".." + ezilme_sha
+        r = q_kos("ezilme", "--aralik", aralik_kabul)
+        kontrol("KABUL (a): defter yokken ezilme kırmızı", r, False)
+
+        # Gözetimsiz aralıkta sonradan eklenen kayıt taban commit'inde bulunmadığından uygulanmaz.
+        kayit = {"commit": ezilme_sha[:9], "dosya": "app/a.py",
+                 "gerekce": "İnsan tarafından incelendi ve bu silme bilinçli kararla yapıldı.",
+                 "karar_veren": "the maintainer", "tarih": "2026-10-04"}
+        q_yaz(".tur-ezilme-kabul.json", json.dumps({"surum": 1, "kabul": [kayit]}, ensure_ascii=False))
+        q_commit("chore: kabul kaydı eklendi")
+        r = q_kos("ezilme", "--aralik", taban + "..HEAD", "--gozetimsiz")
+        kontrol("KABUL (c): gözetimsiz aralık içi defter uygulanmaz", r, False)
+
+        # İnsan/pre-push ölçümü aralık ucundaki aynı imzalı kaydı okuyarak kabul eder.
+        r = q_kos("ezilme", "--aralik", taban + "..HEAD")
+        dogrula("KABUL (d): insan kipinde aralık içi defter kabul edilir",
+                r.returncode == 0 and "✓ kabul defteri" in r.stdout, r)
+        r = q_kos("kabul", "liste")
+        dogrula("KABUL (h): liste geçerlilik ve gerekçe basar",
+                r.returncode == 0 and "geçerli" in r.stdout and kayit["gerekce"] in r.stdout, r)
+        oncesi = set(p.relative_to(d).as_posix() for p in d.rglob("*"))
+        r = q_kos("kabul", "oner", "--aralik", aralik_kabul)
+        son = set(p.relative_to(d).as_posix() for p in d.rglob("*"))
+        dogrula("KABUL (h): öneri JSON iskeleti boş imza alanlı ve diske yazmaz",
+                r.returncode == 0 and '"gerekce": ""' in r.stdout
+                and '"karar_veren": ""' in r.stdout and oncesi == son, r)
+
+        # Kayıt silinince aynı ölçüm yeniden kırmızı olur.
+        q_yaz(".tur-ezilme-kabul.json", json.dumps({"surum": 1, "kabul": []}))
+        q_commit("review: kabul kaydı geri çekildi")
+        r = q_kos("ezilme", "--aralik", taban + "..HEAD")
+        kontrol("KABUL (g): kaydı silince kırmızı geri gelir", r, False)
+
+        # Her geçersiz kayıt için ayrı başlık ve kırmızı bulgu korunur.
+        gecersizler = [
+            ("kısa gerekçe", dict(kayit, gerekce="kısa gerekçe")),
+            ("yanlış dosya", dict(kayit, dosya="app/yanlis.py")),
+            ("gelecek tarih", dict(kayit, tarih="2999-01-01")),
+            ("satır sınırı aşıldı", dict(kayit, en_fazla_satir=1)),
+        ]
+        for ad, gecersiz in gecersizler:
+            # İnsan kipinde ölçüm aralık ucundaki commit'i okuduğu için her imzalı
+            # örneği gerçek bir defter commit'i olarak ekle.
+            q_yaz(".tur-ezilme-kabul.json", json.dumps({"surum": 1, "kabul": [gecersiz]}, ensure_ascii=False))
+            q_commit("review: gecersiz kabul kaydı " + ad)
+            r = q_kos("ezilme", "--aralik", taban + "..HEAD")
+            dogrula("KABUL (e): " + ad + " ⚠ geçersiz ve bulgu kırmızı kalır",
+                    r.returncode == 1 and "kabul defteri girdisi geçersiz" in r.stdout
+                    and "🔴" in r.stdout, r)
+
+        # Belirsiz öneği doğrulayıcıya iki gerçek biçimli commit kimliği vererek sınar.
+        sahte_commitler = [Commit("abcdef0123456789", "bir"), Commit("abcdef0fedcba987", "iki")]
+        amb = dict(kayit, commit="abcdef0")
+        saf("KABUL (e): birden çok commite uyan önek geçersiz",
+            _kabul_dogrula(amb, sahte_commitler, _bugun()) == "commit öneki belirsiz")
+
+        # Kapi-Degisikligi bildirimi olmayan gözetimsiz defter değişikliği kapı ihlalidir.
+        bas_gz = q_sha()
+        q_yaz(".tur-ezilme-kabul.json", json.dumps({"surum": 1, "kabul": []}, ensure_ascii=False))
+        q_git("add", "-f", ".tur-ezilme-kabul.json")
+        q_git("commit", "-q", "--no-verify", "-m", "Tur43: defter degisti")
+        r = q_kos("tur-sonu", "--aralik", bas_gz + "..HEAD", ortam={"TUR_FAZ_ID": "F43"})
+        kontrol("KABUL (f): gözetimsiz tur-sonu defter değişikliğini bulur", r, False)
+
     print("kapsam hükmü (geçici depo)")
     with tempfile.TemporaryDirectory(prefix="turkapi-kapsam-") as td:
         d = Path(td)
@@ -1673,6 +1932,11 @@ def main(argv=None) -> int:
     p.add_argument("--aralik", default="")
     p.add_argument("--son", type=int, default=50)
     p.add_argument("--kati", action="store_true")
+    p = alt.add_parser("kabul")
+    kabul_alt = p.add_subparsers(dest="kabul_komut", required=True)
+    kabul_alt.add_parser("liste")
+    p_oner = kabul_alt.add_parser("oner")
+    p_oner.add_argument("--aralik", required=True)
     p = alt.add_parser("bagsiz")
     p.add_argument("--liste", action="store_true")
     p.add_argument("--kaynak", default="disk")
@@ -1725,6 +1989,8 @@ def main(argv=None) -> int:
             return ezilme_olc(ayar, aralik=aralik, gozetimsiz=a.gozetimsiz)
         if a.komut == "beyanlar":
             return beyanlari_listele(ayar, a.aralik, a.son, a.kati)
+        if a.komut == "kabul":
+            return kabul_liste(ayar) if a.kabul_komut == "liste" else kabul_oner(ayar, a.aralik)
         if a.komut == "bagsiz":
             return bagsiz_olc(ayar, a.kaynak, a.liste, kati_borc=a.kati_borc)
         if a.komut == "kilit":

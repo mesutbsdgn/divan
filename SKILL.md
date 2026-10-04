@@ -787,6 +787,7 @@ tur kapi sina             # kit kendini geçici depoda kasten bozar (46 denetim)
 | **Bağsız** | erişilemeyen yeni aday modül · listede olup artık bağlı olan satır · fazsız/tarihsiz borç | borç listesindeki modül. **Süresi geçen borç 5.30.0'dan beri UYARIDIR** (`⏰`): gündelik commit'i durdurmaz; `tur tani` · CI · `--kati-borc` kırmızı yakar |
 | **Kapı ayarı** | `.tur-kapilar.json` / kit / `.githooks/` / `korunan_yollar` değişti ve geçerli `Kapi-Degisikligi:` yok · gözetimsizde her değişiklik | borç satırı SİLMEK her zaman serbest |
 | **Kapsam** (kit 1.2.0, UYARI) | tur diff'inde fazın `dosyalar:` listesi + `kapsam.izinli` dışında dosya var | listede/dizin altında/izinli desende · defter ya da faz bulunamazsa `ℹ ölçülemedi`, sayılmaz. `kapsam.kati=true` kırmızı yapar; `etkin`/`kati` gevşetmek ve `izinli` genişletmek beyan ister |
+| **Ezilme kabul defteri** (kit 1.3.0) | — | `.tur-ezilme-kabul.json`: insan imzalı, gerekçeli (≥20 kr) `{commit,dosya,gerekce,karar_veren,tarih}`; bulguyu kırmızıdan `✓ kabul defteri`ne çevirir. Gözetimsizde defter turun TABANINDAN okunur (ajan kendini aklayamaz); defter bir kapı dosyasıdır (`Kapi-Degisikligi:` ister). `kabul liste` · `kabul oner --aralik A..B` (iskelet, yazmaz) |
 | **Kilit** | `kilitli` dosyanın özeti değişti | — |
 | **Çekirdek** | `cekirdek` desenine uyan dosya `Cekirdek-Degisiklik:` beyansız değişti; gözetimsizde beyan etkin fazı (`TUR_FAZ_ID`) göstermiyor | beyan + dayanak |
 
