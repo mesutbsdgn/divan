@@ -387,14 +387,8 @@ Otomatik commit — insan incelemesi bekliyor."; then log "commit $(git log -1 -
       -e "s|{FAZ_ID}|$FAZ_ID|g" -e "s|{YOL_HARITASI}|$(yolh_etiket "$YOLH" "$KOK")|g" \
       -e "s|{HEAD_BAS}|$([ "$_HEAD_BAS" = yok ] && echo HEAD~1 || echo "${_HEAD_BAS:0:12}")|g" \
       "$SABLON" > .tur-inceleyici.md
-  # Projeye ozgu inceleyici notu (varsa) talimatin SONUNA eklenir: genel sablon projenin
-  # kapilarini bilmez. Olculdu 17 Eyl 2026, PROJEF: inceleyici bagsiz modul nobetcisini
-  # kosmadan 76 kutuphane fazina "bitti" dedi.
-  _INOT="${TUR_PROFILLER:-$HOME/.agents/skills/tur/profiller}/$PROJE.inceleyici-not.md"
-  [ -f "$_INOT" ] && { printf '\n## 7. Proje notu — %s (bağlayıcı)\n\n' "$PROJE"; cat "$_INOT"; } >> .tur-inceleyici.md
-  # Projeye ozgu inceleyici notu (varsa) talimatin SONUNA eklenir: genel sablon projenin
-  # kapilarini bilmez. Olculdu 17 Eyl 2026, PROJEF: inceleyici bagsiz modul nobetcisini
-  # kosmadan 76 kutuphane fazina "bitti" dedi.
+  # Projeye özgü inceleyici notu talimata tam bir kez eklenir. Çift ekleme aynı
+  # 4.8 KB'lık PROJEC notunu her inceleme promptunda iki kez taşıyordu.
   _INOT="${TUR_PROFILLER:-$HOME/.agents/skills/tur/profiller}/$PROJE.inceleyici-not.md"
   [ -f "$_INOT" ] && { printf '\n## 7. Proje notu — %s (bağlayıcı)\n\n' "$PROJE"; cat "$_INOT"; } >> .tur-inceleyici.md
 
