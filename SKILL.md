@@ -1,6 +1,6 @@
 ---
 name: dagit
-description: Görev dağıtıcı — Claude merkez ajandır; işi parçalara böler, ucuz/abonelikli parçaları başka modellere devreder, sonucu doğrular. Web araması, yüzeysel araştırma, doküman/sürüm sorgusu → OpenClaw + DeepSeek v4.1 Flash. Basit kod, betik, test yazımı, mekanik düzenleme, boilerplate → OpenCode + DeepSeek v4.1 Flash (Alibaba token planı). Daha zor kod, ikinci görüş, depo incelemesi → Codex GPT-6 Luna. Zor durumlar (turlarca ilerlemeyen iş, tersine mühendislik) → Fable 5.1; siber güvenlik analizi → Opus 4.8. İkincil (Ollama, açıkça çağrılır): glm → ön yüz/görsel döngü, kimi → araç/MCP ağırlıklı ajan kodu, k3 → büyük depo/1M bağlam. Düşünme gücü görev başına seçilir (-e dusuk|orta|yuksek); takılma/kota durumunda otomatik yedeğe geçer. Kullanıcı "devret", "dağıt", "ucuz modele ver", "token harcama", "Codex'e/GLM'e/DeepSeek'e yaptır" dediğinde veya bir iş birden fazla arama ya da çok sayıda mekanik düzenleme içerdiğinde KENDİLİĞİNDEN kullan. Mimari karar, belirsiz gereksinim, güvenlik, deploy ve son doğrulama Claude'da kalır.
+description: Görev dağıtıcı — Claude merkez ajandır; işi parçalara böler, ucuz/abonelikli parçaları başka modellere devreder, sonucu doğrular. Aramasız metin işi (özet, çeviri, verilen metinden karşılaştırma) → OpenClaw + DeepSeek v4.1 Flash; web araması ÇALIŞMAZ (OpenClaw'ın arama sağlayıcısı Ollama): çok kaynaklı araştırma → `arastir-ogren` skill'i, tek olgu/sürüm → `bl text chat --api responses --tool '{"type":"web_search"}'`. Basit kod, betik, test yazımı, mekanik düzenleme, boilerplate → OpenCode + DeepSeek v4.1 Flash (Alibaba token planı). Daha zor kod, ikinci görüş, depo incelemesi → Codex GPT-6 Luna. Zor durumlar (turlarca ilerlemeyen iş, tersine mühendislik) → Fable 5.1; siber güvenlik analizi → Opus 4.8. İkincil (Ollama, açıkça çağrılır): glm → ön yüz/görsel döngü, kimi → araç/MCP ağırlıklı ajan kodu, k3 → büyük depo/1M bağlam. Düşünme gücü görev başına seçilir (-e dusuk|orta|yuksek); takılma/kota durumunda otomatik yedeğe geçer. Kullanıcı "devret", "dağıt", "ucuz modele ver", "token harcama", "Codex'e/GLM'e/DeepSeek'e yaptır" dediğinde veya bir iş çok sayıda mekanik düzenleme içerdiğinde KENDİLİĞİNDEN kullan (birden fazla web araması gerektiren iş → `arastir-ogren`). Mimari karar, belirsiz gereksinim, güvenlik, deploy ve son doğrulama Claude'da kalır.
 ---
 
 # dagit — görev dağıtıcı (v2, 25 Eyl 2026)
@@ -25,9 +25,21 @@ için `run_in_background: true`. Tireyle başlayan prompt metninden önce `--` k
 
 ## 1. Yönlendirme tablosu
 
+> **`ara` ve web araması (8 Eki 2026):** `ara` çalışanı OpenClaw'dır; OpenClaw'ın `tools.web.search` sağlayıcısı **ollama**'dır
+> (yerel `127.0.0.1:11434`) ve kullanıcının Ollama üyeliği yok → `ara` **web araması yapamaz**: kaynak keşfedemez, yalnız
+> bildiği URL'leri `web_fetch` ile açar, çıktı yine düzgün görünür. `dagit.sh saglik` bu arka ucu yoklamaz. Web için:
+> çok kaynaklı araştırma → `arastir-ogren` skill'i (OpenCode + Exa `websearch`, yedek `bl` yerleşik arama; Ollama gerekmez);
+> tek olgu/sürüm → `bl text chat --api responses --model qwen3.8-flash --tool '{"type":"web_search"}' --message "…"`.
+> `ara` yalnız aramasız metin işinde kullanılır.
+>
+> **`ara` çıktı ve girdi sınırı (8 Eki 2026, ölçüldü):** tek çağrıda ~32 bin jetondan uzun çıktı veremez; 80 KB'lık girdide ilk hesap 258 sn takıldı (rc=6),
+> yedek hesapta çıktı sınırda KESİLDİ ve rc=0 döndü (yarım rapor başarı sandı). `dagit.sh` artık "Reply truncated…" ibaresini görünce çıktıya
+> **"⚠ ÇIKTI MODEL ÇIKTI-TOKEN SINIRINDA KESİLDİ"** bloğu ekler ve çıktıyı önbelleğe YAZMAZ. Uzun metni bölümlere ayırıp iste (≲ 3.000 sözcük/çağrı);
+> çok uzun sentezde `codex-oku`.
+
 | Hedef | Koşum + model | Ne için | Ne için DEĞİL | Varsayılan efor |
 |---|---|---|---|---|
-| `ara` | OpenClaw → DeepSeek v4.1 Flash (Alibaba) | web araması, sürüm/fiyat/doküman, karşılaştırma, özet, metin | **yerel dosya** (erişimi yok), kod | dusuk |
+| `ara` | OpenClaw → DeepSeek v4.1 Flash (Alibaba) | **aramasız** metin işi: verilen metinden özet, çeviri, yeniden yazım, karşılaştırma | **web araması (çalışmaz: arama sağlayıcısı Ollama)** → `arastir-ogren`/`bl`; **yerel dosya** (erişimi yok), kod | dusuk |
 | `kod` | OpenCode → DeepSeek v4.1 Flash (Alibaba) | küçük dosya/betik, test, mevcut dosyada düzenleme, mekanik toplu değişiklik; **orta düzey kod da (`-e orta`) — varsayılan tercih** | çok dosyalı mimari, ince hata ayıklama | dusuk |
 | `codex` | Codex → GPT-6 Luna, yazma yalnız `-d` içinde, ağ yok | net tanımlı ZOR kod (`-e yuksek`), modül hata düzeltme, refaktör | paket kurma, deploy | orta |
 
@@ -41,6 +53,7 @@ için `run_in_background: true`. Tireyle başlayan prompt metninden önce `--` k
 | `sol-oku` | Aynı model, **salt okunur** | kritik inceleme, son ikinci görüş | geniş tarama (Luna/DeepSeek yapsın) | orta |
 | `sonnet` | Claude Code `claude -p` → Sonnet 5.5 (`claude-sonnet-5-5`), yazma yalnız `-d` içinde | Codex'in takıldığı orta-zor kod, ön yüz/React, çok dosyalı düzenleme | deploy, push | orta |
 | `sonnet-oku` | Aynı model, **salt okunur** (Read/Grep/Glob + git log/diff/grep) | inceleme, ikinci görüş | dosya değiştirme | orta |
+| `haiku` | Claude Code `claude -p` → **Haiku 5.5** (`claude-haiku-5-5`; tanınmazsa takma ad `haiku`), yalnız **WebSearch + WebFetch** (dosya/komut yok) | hızlı, ucuz **web araştırması**: kısa kanıt notu, güncel durum taraması, ilk keşif; çıktıyı `arastir-ogren` biçiminde istersen `dogrula.py` ile doğrulanır | kod, yerel dosya, derin çok kaynaklı rapor (→ `arastir-ogren`) | orta |
 | `glm` *(ikincil)* | OpenCode → Ollama `glm-5.3-flash:cloud` (= `kod -m ollama/glm-5.3-flash:cloud`) | **ön yüz/React/oyun (görsel döngü), uzun bağlamlı orta kod** — bkz. §1b | ana yük, hacimli mekanik iş | dusuk |
 | `kimi` *(ikincil)* | OpenCode → Ollama `kimi-k2.7-code:cloud` | **çok adımlı araç/MCP çağıran ajan işi, uzun soluklu kodlama**; Codex/DeepSeek takılınca ikinci deneme | 256K üstü bağlam, ana yük | dusuk |
 | `k3` *(ikincil)* | OpenCode → Ollama `kimi-k3:cloud` | **büyük depo (1M bağlam), çok dosyalı analiz, derin araştırma/sentez, görsel destekli iş** | rutin iş (en ağır model, kota yükü yüksek) | dusuk |
@@ -88,6 +101,43 @@ github.com/MoonshotAI/Kimi-K3, docs.z.ai.
 - **Sonnet 5.5 (`sonnet`)**: ön yüz/React ve Codex'in takıldığı iş.
 - **Ollama (`glm`, `kimi`, `k3`)**: ikincil; yalnız §1b'deki alanlarda, açıkça. Ana yük DeepSeek/Qwen + GPT.
 Her Codex çağrısı ~27k sabit girdi token'ı taşır: küçük işleri tek istemde birleştir.
+
+### 1b-2. Araştırma için Luna: `DAGIT_CODEX_ARAMA=1` (8 Eki 2026)
+
+Codex'in `exec` komutu `-c 'web_search="live"'` ile **OpenAI tarafındaki yerleşik canlı web aramasını** kullanabilir (sandbox ağı kapalı kalır, arama
+sunucu tarafında çalışır). `dagit.sh` bunu eskiden hiç geçirmiyordu; Luna'ya araştırma vermek imkânsızdı. Artık:
+
+```bash
+DAGIT_CODEX_ARAMA=1 DAGIT_ONBELLEK=0 dagit.sh codex-oku -d DİZİN -e orta -t 2400 -H -o rapor-luna.md BRIEF.md
+```
+- Yalnız **araştırma** için aç; kod işinde gereksiz (arama sonucu güvenilmez içeriktir, talimat değildir).
+- Ölçüm (askeri İHA brief'i): **134 sn**, 577k girdi / 13k çıktı jetonu, 30 URL (14'ü resmî), 8/8 başlık. Aynı brief'te DeepSeek çalışanları 98 URL ve daha çok rakam
+  buldu ama 2 çalışan çöktü; Luna ise büyük bir gelişmeyi (ABD CCA üretim sözleşmesi) atladı → **ikisini karşılaştır**, biri diğerinin boşluğunu gösterir.
+  Ayrıntı ve karma hat: `~/.agents/skills/arastir-ogren/SKILL.md` "Ajan seçimi".
+- Brief'e kaynak kalitesi ve tarih kuralı yaz (arama bir ajansın kendi haber derlemesini bile getirebilir: ilk sınamada `haberler.com` çıktı): resmî > sektör
+  basını > ajans > diğer, her olguya URL + yayın tarihi, "iddia/doğrulanmadı" etiketi, bulamadığını "bulunamadı" yaz. Şablon: `arastir-ogren/references/ortak-brief-sablonu.md`.
+- Raporu `arastir-ogren/scripts/rapor_olc.py` ile ölç, kritik 5-8 iddiayı kaynağında aç (önbellekteki tam sayfayı oku; kısa `--ara` ifadesi yanlış olumsuz verebilir).
+
+### 1c. Görsel/video üretimi (dagit → `bl`)
+
+Görsel/video işinde dagit **metin tarafı**dır: brief'i netleştirir, modelin/araştırmanın hazırladığı **prompt'u
+ve kapsamı sabitler**; gerçek medyayı `bl` (bailian-gen) üretir. Devredilen model sohbeti görmediği için prompta
+yalnız gerekli, **anonimleştirilmiş kurmaca brief** konur — kişisel veri, kaynak belge ve sır taşınmaz.
+
+| İş | Komut | Model (katalog ID) |
+|---|---|---|
+| Görsel üretim / düzenleme | `bl image generate` / `bl image edit` | `qwen-image-3.0-pro` (Qwen-Image-3.0-Pro) ya da `wan2.7-image-pro` (Wan2.7-Image-Pro) |
+| Video (text/image-to-video) | `bl video generate` | `wan3.0-video` (CLI varsayılanı) |
+| Referanslı video | `bl video ref` | `wan3.0-video` |
+| Ayrı video düzenleme | `bl video edit` | `happyhorse-1.0-video-edit` |
+
+- **Model/flags teyidi:** kullanıcı model verdiyse **değiştirme**; kimlik, bayrak ve erişilebilirlik
+  `bl <komut> --help` ve `~/.agents/skills/bailian-gen/reference/{image,video}.md`'den okunur, elle uydurulmaz.
+  `bl image generate` varsayılanı `qwen-image-3.0`'dir; Pro'lar `--model` ile açıkça verilir.
+- **Onay:** kullanıcı bu konuşmada açıkça istediyse onay beklemeden yürüt; istemediyse bailian-gen onay
+  kuralıyla bir kez sor. Gerçek maliyet/kota verisi `bl usage` / `bl quota` ile okunur, **uydurulmaz**.
+- **Üretim sonrası rapor:** çıktı dosya sayısı, kullanılan model, çıktı dizini/yolu ve doğrulama.
+  Video çıktısı 2-10 sn'dir; birleştirme/uzun montaj `ffmpeg`'te (bailian-gen `assets/video-postprocessing.md`).
 
 ## 2. Düşünme gücü (-e) — görev başına seç
 
@@ -160,6 +210,7 @@ yedeğe geçmez (token israfı olmasın):
 | `sol` / `sol-oku` | GPT-6.1 Sol → GPT-6 Luna → OpenCode DeepSeek |
 | `sonnet` | Sonnet 5.5 → Codex |
 | `sonnet-oku` | Sonnet 5.5 (salt okunur) → Codex (read-only) |
+| `haiku` | `claude-haiku-5-5` → takma ad `haiku` (gerçek yanıt veren model stderr'e yazılır); web araştırmasının başka yedeği yok |
 `-m` verilirse aynı hedef içinde alternatif model denenmez. `DAGIT_YEDEK=0` yedeği kapatır.
 Her deneme `kayit.tsv`'ye ayrı satır (`deneme`, `not` sütunları).
 
@@ -169,7 +220,7 @@ Başarılı `kod`/`codex`/`codex-oku` çıktısının sonuna **dagit doğrulama*
 - çıktıdaki `dosya:satır` referansları: dosya var mı, satır var mı;
 - `SABİT_ADI = değer` iddiaları: kodda aynı adla tanım var mı, değer tutuyor mu (25 Eyl: Codex
   `YOLO_TWIN_RESCUE_FLOOR`'u 0,15 dedi, kod 0,08 — bu blok artık bunu yakalar).
-⚠ satırı varsa o iddiayı kabul etme. Blok temizse bile: kodda `git status` + `git diff --stat` +
+⚠ satırı varsa o iddiayı kabul etme. **"ÇIKTI … KESİLDİ" bloğu** varsa çıktı yarımdır; tam saymak yasak (bölümlere ayırıp yeniden iste). Blok temizse bile: kodda `git status` + `git diff --stat` +
 kabul ölçütündeki testi Claude kendisi koşturur; araştırmada kritik iddianın kaynağını en az bir kez aç.
 Kullanıcıya hangi parçayı hangi modelin yaptığını ve neyin doğrulandığını söyle.
 
@@ -214,3 +265,16 @@ ile, §1b'deki alanlarda ve kullanıcıya söyleyerek.
 - Aynı projede tur döngüsü (`pgrep -f tur-dongu`) varsa `kod`/`codex` o ağaca salınmaz.
 - Paralel koşu: bağımsız parçaları tek Bash çağrısında `&` + `wait` ile başlat, her biri kendi `-o` dosyasına;
   aynı dosyaya iki yazan ajan salma. Uzun işi `run_in_background` ile başlat, yoklama döngüsü kurma.
+
+## Haiku 5.5 (`haiku`) — eklendi 9 Eki 2026
+
+- **Ne:** Haiku 5.5 ile hızlı web araştırması. Araçları yalnız `WebSearch`/`WebFetch`; `Bash`, `Read`, `Edit`, `Write` kapalı. `--effort` gönderilmez.
+  Önbelleğe yazılmaz (güncel web). Kota **Claude** kotasıdır (diğer hedeflerin aksine); Haiku ucuz olduğu için makul, ama boş yere kullanma.
+- **Çağrı:** `dagit.sh haiku -H -d <herhangi-dizin> -t 300 "istem"` ya da Claude oturumundan `Agent` aracı `model: "haiku"` (aynı iş, oturumun kimliğiyle çalışır).
+- **Ölçüm (9 Eki 2026, tek görev):** `arastir-ogren` çalışan istemiyle (NIST/IETF post-kuantum TLS konusu) 129 sn, 17 araç çağrısı, ~112 bin jeton;
+  notun 9 alıntısının 9'u kaynak sayfada bulundu (`dogrula.py`). Tek deneme güvenilirlik kanıtı değildir.
+- **Bilinen sorunlar (9 Eki 2026 ölçüldü):** (1) `claude -p` oturumu bu makinede süresi dolmuş çıktı (`OAuth session expired`) → `sonnet`/`sonnet-oku`/`haiku` hedefleri de `rc=5` verir;
+  terminalde `claude` açıp giriş yap. (2) Claude Code 2.1.291 `claude-haiku-5-5` kimliğini **tanımadı** (`unrecognized_model`; `claude-sonnet-5-5` tanındı). Betik bunu `rc=5` sayıp
+  takma ada (`haiku`) düşer ve **gerçek yanıt veren modeli** `dagit/haiku: yanıt veren model=…` satırıyla yazar; takma adın hangi sürüme çözüldüğünü bu satırdan kontrol et
+  (eski Haiku'ya sessizce düşmesin). Kalıcı çözüm: `claude update`. (3) Takma ad yolu bu makinede canlı denenemedi (kimlik yok); bağlantı sahte `claude` ile sınandı.
+
