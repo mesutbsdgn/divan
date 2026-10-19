@@ -28,7 +28,7 @@
 #   TUR_GITHUB_IS_AKISI=pr-test.yml     test iş akışı
 #   TUR_GITHUB_BIRLESTIR=otomatik       otomatik | bekle
 #   TUR_GITHUB_IZINLI_KIRMIZI="Ön yüz — kalite (copy:check + eslint)"   birleştirmeyi durdurmayan iş adları (| ile)
-#   TUR_GITHUB_YETKILI="mesutbsdgn Saros-Cappa"                          /tur komutu verebilecekler
+#   TUR_GITHUB_YETKILI="mesutbsdgn"                          /tur komutu verebilecekler
 #   TUR_GITHUB_TEST_BEKLE=3600          GitHub testini bekleme tavanı (sn)
 #   TUR_MUHUR_OLCUM_KOMUTU="bash $HOME/.agents/skills/tur/scripts/tur-github.sh olc"
 #   TUR_MUHUR_TAM_PAKET_DOSYASI="reports/olcum_github.md"
@@ -40,7 +40,7 @@ ANA="${TUR_GITHUB_ANA:-main}"
 WF="${TUR_GITHUB_IS_AKISI:-pr-test.yml}"
 MOD_B="${TUR_GITHUB_BIRLESTIR:-otomatik}"
 IZINLI_K="${TUR_GITHUB_IZINLI_KIRMIZI:-}"
-YETKILI="${TUR_GITHUB_YETKILI:-mesutbsdgn Saros-Cappa}"
+YETKILI="${TUR_GITHUB_YETKILI:-mesutbsdgn}"
 BEKLE="${TUR_GITHUB_TEST_BEKLE:-3600}"
 ETIKET="${TUR_GITHUB_ETIKET:-tur}"
 PROJE="${TUR_PROJE:-$(basename "$PWD")}"
