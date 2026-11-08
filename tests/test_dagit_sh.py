@@ -814,7 +814,9 @@ def test_rapor_bos(ortam):
     r = ortam.dagit("rapor")
     assert r.returncode == 0
     assert "TOPLAM" in r.stdout
-    assert "Claude kotası dışında" in r.stdout
+    # 27 Eki: ileti "Claude kotası dışında" → tüm arka uçları kapsayan jeton notu + API bakiye özeti
+    assert "Jeton toplamı tüm dagit arka uçlarını kapsar" in r.stdout
+    assert "Claude API — yerel bakiye tahmini" in r.stdout
 
 
 def test_rapor_kayit_ozeti(ortam):
@@ -1118,7 +1120,9 @@ def test_sonnet_oku_yedek_codex_oku_readonly(ortam):
 
 
 def test_sol_oku_yedek_luna(ortam):
-    r = ortam.dagit("sol-oku", "-d", str(ortam.proje), "incele", plan="kota,ok")
+    # 8 Kas: tam takımda bir kez ['codex','opencode'] görüldü, tek başına geçti. Olası neden: yüklü
+    # makinede sahte CLI'nın ilk olayı 1 sn'lik DAGIT_ILK_SN'yi aşıyor → bekçi rc=6 → OpenCode yedeği.
+    r = ortam.dagit("sol-oku", "-d", str(ortam.proje), "incele", plan="kota,ok", env={"DAGIT_ILK_SN": "20"})
     assert r.returncode == 0
     assert [k["ad"] for k in ortam.model_cagrilari()] == ["codex", "codex"]
     assert deger(ortam.sonraki("codex")[1], "-m") == "gpt-6-luna"

@@ -139,7 +139,9 @@ def ornekleyici(kayit: Path, kok_pid: int) -> None:
                         continue
                     bilinen[pid] = {"pid": pid, "ppid": ppid, "ilk": _simdi(), "komut": kom[:2000]}
                     f.write(json.dumps({"olay": "basladi", **bilinen[pid]}, ensure_ascii=False) + "\n"); f.flush()
-            if bitti.exists() and son_an is None:
+            # dagit 'bitir' çağıramadan öldüyse (Ctrl-C, dış zaman aşımı) .bitti hiç gelmez:
+            # kök süreç yoksa koşu bitmiş say; yoksa örnekleyici sonsuza dek yetim kalır.
+            if (bitti.exists() or kok_pid not in tablo) and son_an is None:
                 son_an = time.time() + SONRA_IZLE_SN
                 canli = [bilinen[p] for p in bilinen if p in tablo]
                 f.write(json.dumps({"olay": "kosu_bitti_hala_canli", "an": _simdi(), "surecler": canli}, ensure_ascii=False) + "\n"); f.flush()
@@ -212,7 +214,9 @@ def k_basla(a) -> None:
     dizin = Path(a.dizin).resolve()
     damga = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     kayit = KOK / f"{damga}-{os.getpid()}"
-    kayit.mkdir(parents=True, exist_ok=True)
+    # Kayıt istem ve çıktı kopyası içerir: yalnız kullanıcı okuyabilsin.
+    KOK.mkdir(mode=0o700, parents=True, exist_ok=True)
+    kayit.mkdir(mode=0o700, parents=True, exist_ok=True)
     meta = {"baslangic": _simdi(), "baslangic_epoch": time.time(), "dizin": str(dizin), "hedef": a.hedef,
             "arka": a.arka, "model": a.model, "kok_pid": a.kok, "salt_okunur": a.arka.endswith("-oku")}
     (kayit / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))

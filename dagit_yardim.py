@@ -736,10 +736,11 @@ def api_bakiye(a):
                 if gir < 0 or cik < 0: raise ValueError()
             except ValueError:
                 print("dagit/api-bakiye: token sayısı geçersiz", file=sys.stderr); sys.exit(64)
-            if model not in API_RATES_USD_PER_MTOK:
+            bildirilen = a[4].strip() if len(a) > 4 else ""
+            # Claude Code gerçek maliyeti bildirdiyse fiyat tablosu gerekmez (ör. haiku takma adı yedeği).
+            if model not in API_RATES_USD_PER_MTOK and not bildirilen:
                 print(f"dagit/api-bakiye: fiyatı tanımlı olmayan Claude API modeli: {model}", file=sys.stderr)
                 sys.exit(64)
-            bildirilen = a[4].strip() if len(a) > 4 else ""
             try:
                 if bildirilen:
                     maliyet = para(bildirilen); kaynak = "Claude Code reported cost"
