@@ -109,7 +109,7 @@ Devredilen model sohbeti görmez. İstemde **amaç, bağlam (mutlak yollar), kap
 
 Çıktıyı iddia say: dosya/satır ve sabit değerleri kaynakta kontrol et, göreve uygun kabul ölçütünü uygula, kesik çıktı uyarısını tam sonuç sayma. Kullanıcıya hangi modelin ne yaptığını ve neyin doğrulandığını söyle.
 
-Komutların tamamı, proje haritası, otomatik yedek, önbellek, hata kodları ve ortam notları için [operations.md](references/operations.md); tarihli karşılaştırmalar ve ölçümler için [evidence.md](references/evidence.md) dosyasını yalnız gerektiğinde aç.
+Komutların tamamı, proje haritası, otomatik yedek, önbellek, hata kodları ve ortam notları için [operations.md](references/operations.md); tarihli karşılaştırmalar ve ölçümler için [evidence.md](references/evidence.md) dosyasını yalnız gerektiğinde aç. Makine okunur yönlendirme sözleşmesi (CockpitLLM planlayıcısı): [yonlendirme-kurallari.json](references/yonlendirme-kurallari.json), açıklaması [yonlendirme-kurallari.md](references/yonlendirme-kurallari.md), denetim `python3 -I references/yonlendirme_denetle.py`; uygulama tasarımı [uygulama-entegrasyonu.md](references/uygulama-entegrasyonu.md).
 
 ## 6. Hata kodları (önceki saha notları korunmuştur)
 
