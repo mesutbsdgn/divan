@@ -223,7 +223,12 @@ def dogrula(a):
                 continue
             for ad in iddialar:
                 if ad in t:
-                    for m in re.finditer(r"\b" + ad + r"\b\s*(?::\s*[\w.<>\[\] |]+)?\s*[=:]\s*(-?\d+(?:\.\d+)?)", t):
+                    # `:` ayracı bash varsayılan işleçlerinin parçası değildir (`${X:-10}` → 10, -10 DEĞİL);
+                    # varsayılan değer ayrıca aşağıda tanım olarak okunur.
+                    for m in re.finditer(r"\b" + ad + r"\b\s*(?::\s*[\w.<>\[\] |]+)?\s*(?:=|:(?![-=+?]))\s*(-?\d+(?:\.\d+)?)", t):
+                        sat = t.count("\n", 0, m.start()) + 1
+                        tanim.setdefault(ad, []).append((m.group(1), os.path.relpath(f, o.dizin), sat))
+                    for m in re.finditer(r"\$\{" + ad + r":[-=](-?\d+(?:\.\d+)?)\}", t):
                         sat = t.count("\n", 0, m.start()) + 1
                         tanim.setdefault(ad, []).append((m.group(1), os.path.relpath(f, o.dizin), sat))
         for ad, degerler in iddialar.items():
@@ -444,7 +449,7 @@ def efor(a):
     elif dosya > 4: puan += 1; neden.append(f"{dosya} dosya")
     if len(metin) > 6000: puan += 1; neden.append(f"uzun istem ({len(metin)} karakter)")
     if dusuk and not yuksek: puan -= 1; neden.append("basit-iş kelimesi")
-    taban = {"ara": 0, "kod": 0, "codex": 1, "codex-oku": 1}.get(hedef, 0)
+    taban = {"ara": 0, "kod": 0, "kod-oku": 0, "codex": 1, "codex-oku": 1}.get(hedef, 0)
     toplam = taban + puan
     sonuc = "yuksek" if toplam >= 2 else ("orta" if toplam >= 1 else "dusuk")
     print(sonuc)
@@ -525,7 +530,7 @@ def onbellek(a):
             if p.stat().st_mtime < esik: p.unlink(missing_ok=True)
         return
     kom, hedef, efor_, model, dizin, istem = a[:6]
-    if hedef not in ("ara", "codex-oku") or os.environ.get("DAGIT_ONBELLEK", "1") == "0":
+    if hedef not in ("ara", "kod-oku", "codex-oku") or os.environ.get("DAGIT_ONBELLEK", "1") == "0":
         sys.exit(1)
     k = _anahtar(hedef, efor_, model, dizin, pathlib.Path(istem).read_text(encoding="utf-8", errors="replace"))
     if not k: sys.exit(1)
@@ -541,7 +546,7 @@ def onbellek(a):
 # ----------------------------------------------------------------- istem büyük girdi denetimi
 GIRDI_YOL_RE = re.compile(r"(?<![\w.@+/-])(?:~/|\./|/)[^\s`\"'<>|*?]+")
 GIRDI_UZ_RE = re.compile(r"\.[A-Za-z0-9]{1,10}$")
-GIRDI_HEDEF = ("sonnet", "sonnet-oku", "codex-oku", "sol-oku")
+GIRDI_HEDEF = ("sonnet", "sonnet-oku", "opus", "opus-oku", "kod-oku", "codex-oku", "sol-oku")
 
 
 def _girdi_dosyalari(metin, azami=40):
@@ -598,7 +603,7 @@ def istem_kontrol(a):
         eksik.append("çıktı biçimi (ne, hangi formatta dönecek)")
     if not re.search(r"yalnız|yalnızca|sadece|dışında|dokunma|yasak|yapma|değiştirme|only|do not|don't|never|must not", k):
         eksik.append("kısıt/kapsam (neye dokunulmaz)")
-    if hedef in ("kod", "codex", "sol", "sonnet", "oto"):
+    if hedef in ("kod", "codex", "sol", "sonnet", "opus", "oto"):
         if not re.search(r"test|doğrula|kontrol et|çalıştır|başarı|ölçüt|geçmeli|verify|assert|pytest|build", k):
             eksik.append("doğrulama ölçütü (nasıl biter, hangi test geçmeli)")
         if not re.search(r"[\w./-]+\.(py|sh|js|ts|swift|md|json|yml|yaml|rs|go|html|css|tsx|jsx)\b|/[\w.-]+/", t):
@@ -619,6 +624,7 @@ def istem_kontrol(a):
     except ImportError:
         if re.search(r"sk-[A-Za-z0-9]{16,}|AKIA[0-9A-Z]{12,}|(?i:password|parola|api[_-]?key)\s*[:=]\s*\S{6,}", t):
             uyari.append("istemde anahtar/parola benzeri değer görünüyor — çıkar")
+            sir_bulundu = True   # --sessiz modunda da yedek dalın sır uyarısı yutulmasın
     buyuk = _buyuk_girdi_uyari(t, hedef)
     if sessiz and len(eksik) + len(uyari) < 2 and not sir_bulundu:
         if not buyuk:
@@ -669,9 +675,117 @@ def sir_tara_komut(a):
     """sir-tara [seçenekler] YOL... — yerel sır/PII taraması."""
     sys.exit(subprocess.call([sys.executable, str(pathlib.Path(__file__).resolve().with_name("sir_tara.py")), *a]))
 
+
+# ----------------------------------------------------------------- Anthropic API tahmini bakiye
+API_LEDGER_HEADER = ["event", "timestamp", "model", "input_tokens", "output_tokens",
+                     "cost_usd", "balance_usd", "source"]
+API_LEDGER_START_USD = "98.00"
+API_RATES_USD_PER_MTOK = {
+    "claude-haiku-5-5": ("0.10", "0.50"),
+    "claude-sonnet-5-5": ("2.00", "10.00"),
+    "claude-opus-5-5": ("4.00", "20.00"),
+}
+
+
+def api_bakiye(a):
+    """api-bakiye kaydet MODEL INPUT OUTPUT [TOTAL_COST_USD] | durum | rapor."""
+    import csv
+    from decimal import Decimal, InvalidOperation
+
+    eylem = a[0] if a else "rapor"
+    varsayilan = pathlib.Path.home() / ".local" / "state" / "yonlendir" / "anthropic-api-bakiye.tsv"
+    yol = pathlib.Path(os.environ.get("DAGIT_CLAUDE_API_LEDGER", str(varsayilan))).expanduser()
+    kilit = yol.with_suffix(yol.suffix + ".lock")
+    yol.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+
+    def para(s):
+        return Decimal(str(s or "0")).quantize(Decimal("0.00000001"))
+
+    def ilk_satir():
+        if yol.exists():
+            return
+        with yol.open("x", encoding="utf-8", newline="") as f:
+            w = csv.writer(f, delimiter="\t", lineterminator="\n")
+            w.writerow(API_LEDGER_HEADER)
+            w.writerow(["START", datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+                        "", "0", "0", "0.00000000", API_LEDGER_START_USD,
+                        "user-provided starting balance"])
+        os.chmod(yol, 0o600)
+
+    def oku():
+        with yol.open(encoding="utf-8", newline="") as f:
+            rows = list(csv.DictReader(f, delimiter="\t"))
+        start = next((para(r.get("balance_usd")) for r in rows if r.get("event") == "START"),
+                     Decimal(API_LEDGER_START_USD))
+        calls = [r for r in rows if r.get("event") == "CALL"]
+        spent = sum((para(r.get("cost_usd")) for r in calls), Decimal("0"))
+        return start, spent, start - spent, calls
+
+    with kilit.open("a", encoding="utf-8") as lf:
+        os.chmod(kilit, 0o600)
+        fcntl.flock(lf, fcntl.LOCK_EX)
+        ilk_satir()
+        start, spent, kalan, calls = oku()
+
+        if eylem == "kaydet":
+            if len(a) < 4:
+                print(api_bakiye.__doc__, file=sys.stderr); sys.exit(64)
+            model = a[1]
+            try:
+                gir, cik = int(a[2]), int(a[3])
+                if gir < 0 or cik < 0: raise ValueError()
+            except ValueError:
+                print("dagit/api-bakiye: token sayısı geçersiz", file=sys.stderr); sys.exit(64)
+            if model not in API_RATES_USD_PER_MTOK:
+                print(f"dagit/api-bakiye: fiyatı tanımlı olmayan Claude API modeli: {model}", file=sys.stderr)
+                sys.exit(64)
+            bildirilen = a[4].strip() if len(a) > 4 else ""
+            try:
+                if bildirilen:
+                    maliyet = para(bildirilen); kaynak = "Claude Code reported cost"
+                else:
+                    fiyat_girdi, fiyat_cikti = map(Decimal, API_RATES_USD_PER_MTOK[model])
+                    # Haiku fiyatı 100K üstü promptlarda artar; sayaçtan görülen girdi eşiğini uygula.
+                    if model == "claude-haiku-5-5" and gir > 100_000:
+                        fiyat_girdi, fiyat_cikti = Decimal("0.50"), Decimal("2.50")
+                    maliyet = para((Decimal(gir) * fiyat_girdi + Decimal(cik) * fiyat_cikti) / Decimal(1_000_000))
+                    kaynak = "token tahmini; önbellek/ek ücret farkı olabilir"
+                if maliyet < 0: raise InvalidOperation()
+            except (InvalidOperation, ValueError):
+                print("dagit/api-bakiye: bildirilen maliyet geçersiz", file=sys.stderr); sys.exit(64)
+            kalan = para(kalan - maliyet)
+            with yol.open("a", encoding="utf-8", newline="") as f:
+                csv.writer(f, delimiter="\t", lineterminator="\n").writerow([
+                    "CALL", datetime.datetime.now().astimezone().isoformat(timespec="seconds"), model,
+                    gir, cik, f"{maliyet:.8f}", f"{kalan:.8f}", kaynak])
+            print(f"{maliyet:.8f}\t{kalan:.8f}\t{kaynak}")
+            return
+
+        if eylem == "durum":
+            print(f"0.00000000\t{kalan:.8f}\tmevcut bakiye")
+            return
+        if eylem != "rapor":
+            print(api_bakiye.__doc__, file=sys.stderr); sys.exit(64)
+        print("Claude API — yerel bakiye tahmini")
+        print(f"Başlangıç bakiyesi: ${start:.8f}")
+        print(f"Kaydedilen API çağrısı: {len(calls)}")
+        print(f"Tahmini toplam harcama: ${spent:.8f}")
+        print(f"Tahmini kalan bakiye: ${kalan:.8f}")
+        by_model = {}
+        for row in calls:
+            item = by_model.setdefault(row.get("model") or "bilinmeyen", [0, Decimal("0")])
+            item[0] += 1
+            item[1] += para(row.get("cost_usd"))
+        if by_model:
+            print("Model bazında tahmini kullanım:")
+            for model, (count, cost) in sorted(by_model.items()):
+                print(f"  {model}: {count} çağrı, ${cost:.8f}")
+        print(f"Yerel kayıt: {yol}")
+        print("Not: Anthropic Console bakiyesi değildir. Claude Code maliyet alanı varsa onu, yoksa token ve model fiyatından tahmini kullanır; dagit dışındaki çağrılar dahil değildir.")
+
 if __name__ == "__main__":
     komut, arg = (sys.argv[1], sys.argv[2:]) if len(sys.argv) > 1 else ("", [])
     {"bekci": bekci, "durum": durum, "dogrula": dogrula, "harita": harita,
      "saglik": saglik, "kayit-gocu": kayit_gocu, "efor": efor, "yonlendir": yonlendir,
      "onbellek": onbellek, "istem-kontrol": istem_kontrol, "sablon": sablon,
-     "sir-tara": sir_tara_komut}.get(komut, lambda _: (print(__doc__), sys.exit(64)))(arg)
+     "sir-tara": sir_tara_komut, "api-bakiye": api_bakiye}.get(komut, lambda _: (print(__doc__), sys.exit(64)))(arg)

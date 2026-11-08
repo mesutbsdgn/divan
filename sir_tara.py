@@ -56,7 +56,7 @@ PATTERNS = [
     ("tr-mobile", _rx(r"(?<!\d)(?:\+?90[ -]?)?0?[ ]?5\d{2}[ -]?\d{3}[ -]?\d{2}[ -]?\d{2}(?!\d)")),
 ]
 
-_PLACEHOLDER = re.compile(r"(?:xxxx|\*{2,}|\$\{[^}]*\}|<[^>]*>|\bYOUR_[A-Z0-9_]*|örnek|example|dummy|changeme|change_me|placeholder|redacted)", re.I)
+_PLACEHOLDER = re.compile(r"(?:xxxx|\*{2,}|\$\{[^}]*\}|<[^>]*>|\bYOUR_[A-Z0-9_]*|örnek|ornek|example|sample|dummy|changeme|change_me|placeholder|redacted)", re.I)
 
 
 def _valid_tc(s):
@@ -89,12 +89,16 @@ def tara(metin):
                     continue
                 if label == "secret-assignment" and not re.search(r"\d", value):
                     continue  # rakamsız değer: düzyazı/model adı/yol; sızıntı değil (bilinen sınır)
+                if label == "secret-assignment" and re.match(r"[A-Za-z_][\w.]*[(\[]", value):
+                    continue  # kod ifadesi (os.getenv("X"), config["x"]): değer değil, okuma çağrısı
                 compact = re.sub(r"\D", "", value) if label == "tr-tc-kimlik" else value
                 if label == "tr-tc-kimlik" and not _valid_tc(compact):
                     continue
                 if label == "credit-card" and (not _valid_luhn(value) or len(set(re.sub(r"\D", "", value))) <= 2):
                     continue  # sıfır UUID / tekrarlı rakam kart değildir
-                out.append((label, line_no, f"{value[:3]}… (uzunluk {len(value)})"))
+                # Kişisel veride (TC, kart, IBAN, telefon) hiçbir hane gösterilmez; sır önekleri (sk-, AKI…) kalır.
+                kisisel = label in ("tr-tc-kimlik", "credit-card", "tr-iban", "tr-mobile")
+                out.append((label, line_no, f"{'•••' if kisisel else value[:3]}… (uzunluk {len(value)})"))
     return out
 
 
