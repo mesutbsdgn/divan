@@ -1,6 +1,6 @@
 # CockpitLLM entegrasyonu
 
-CockpitLLM (macOS SwiftUI, eski adı TokenSohbet) bu beceriyi "Tüm Ajanlarla Operasyon" ekranında kullanır. Sözleşme [yonlendirme-kurallari.json](yonlendirme-kurallari.json), şeması ise [yonlendirme-kurallari.md](yonlendirme-kurallari.md) dosyasındadır. Bu belge bir tasarım önerisidir; uygulamada henüz kodu yoktur.
+CockpitLLM (macOS SwiftUI, eski adı TokenSohbet) bu beceriyi "Tüm Ajanlarla Operasyon" ekranında kullanır. Sözleşme [yonlendirme-kurallari.json](yonlendirme-kurallari.json), şeması ise [yonlendirme-kurallari.md](yonlendirme-kurallari.md) dosyasındadır. Uygulamada `Operations` ekranı bu sözleşmeyi paket kopyasından okur (`Resources/Operations/yonlendirme-kurallari.json`); kopya bu depodaki dosyayla aynı tutulur, model kimliği değişince iki yer birlikte güncellenir.
 
 ## 1. Görev dağılımı önerisi
 
@@ -17,7 +17,7 @@ Yalnız `yol: "api"` olan hedefler ve uygulamanın kendi istemcilerinin destekle
 | Sağlayıcı | Uç | Not |
 |---|---|---|
 | Alibaba Token Plan (DeepSeek, Qwen) | `https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1` (OpenAI uyumlu) | `bl text chat` eşdeğeri. Yanıtta `status=completed` kontrol edilir; `incomplete` başarı sayılmaz. Web araması `web_search` aracıyla yapılır. |
-| Anthropic (Haiku/Sonnet/Opus 5.5) | Messages API | Kimlikler `claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5`. Haiku'da 100 bin jetonu aşan istem 5 kat fiyatlanır, planlayıcı bunu önceden uyarır. |
+| Anthropic (Haiku/Sonnet/Opus 5.5, Fable 5.2) | Messages API | Kimlikler `claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5`, `claude-fable-5-2` ($8 / $40). Haiku'da 100 bin jetonu aşan istem 5 kat fiyatlanır, planlayıcı bunu önceden uyarır. |
 | OpenAI | Uygulamada istemci yoksa kullanılmaz | GPT işleri §3'teki `codex exec` ile yapılır. |
 
 Kurallar:

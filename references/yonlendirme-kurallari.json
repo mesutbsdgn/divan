@@ -219,8 +219,8 @@
       "yasakli_is_turleri": ["saldiri-teknigi"]
     },
     "agent-fable": {
-      "tur": "harici", "dagit_hedefi": null, "model": "claude-fable-5-1", "yol": "agent",
-      "komut": "Agent model=fable | claude -p --model claude-fable-5-1", "salt_okunur": false, "yazma_kapsami": "çağıran ajanın izinleri", "faturalama": "claude",
+      "tur": "harici", "dagit_hedefi": null, "model": "claude-fable-5-2", "yol": "agent",
+      "komut": "Agent model=fable | claude -p --model claude-fable-5-2", "salt_okunur": false, "yazma_kapsami": "çağıran ajanın izinleri", "faturalama": "claude",
       "kota_maliyet": "Claude kotası; ANTHROPIC_API_KEY verilirse API kredisi.",
       "yasakli_is_turleri": []
     },

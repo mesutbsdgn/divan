@@ -185,3 +185,16 @@ def test_cli_bozuk_json_rc2(tmp_path):
     r = subprocess.run([sys.executable, "-I", str(REF / "yonlendirme_denetle.py"), str(p)],
                        capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 2
+
+
+def test_fable_kimligi_belgelerle_tutarli(veri):
+    """agent-fable hedefi güncel Fable kimliğini kullanır; SKILL.md ve targets.md aynı kimliği anar."""
+    hedef = veri["hedefler"]["agent-fable"]
+    assert hedef["model"] == "claude-fable-5-2"
+    assert "claude-fable-5-2" in hedef["komut"]
+    assert "claude-fable-5-1" not in hedef["komut"]
+    for ad in ("SKILL.md", "references/targets.md"):
+        metin = (KOK / ad).read_text(encoding="utf-8")
+        assert "claude-fable-5-2" in metin, ad
+    # Fable satırı SKILL.md'de eski kimliğe düşmemeli
+    assert "claude-fable-5-1" not in (KOK / "SKILL.md").read_text(encoding="utf-8")

@@ -28,11 +28,11 @@ Bu dosyayı özel model, kota veya alternatif arka uç seçerken oku. İlk göre
   claude_api ~/.agents/skills/yonlendir/dagit.sh opus-oku -d /mutlak/proje/yolu "Mimariyi salt okunur incele."
   ```
 
-- Fable 5.1 (`Agent` model `fable` veya `claude -p --model claude-fable-5-1`) turlarca çözülemeyen iş, tersine mühendislik ve hipotez/deney döngüsü içindir. API anahtarını bu çağrıya da ortamdan verirsen API kredisi kullanılır. Temiz oda projelerinde yasak kaynakları ve yalnız gözleme dayalı hipotez kuralını isteme ekle; erişim kaydına modeli yaz. Güvenlik, ürün/mimari kararı ve son doğrulama çağıran ajanda kalır.
+- Fable 5.2 (`Agent` model `fable` veya `claude -p --model claude-fable-5-2`; 5.1'in (`claude-fable-5-1`) yerini aldı, fiyat $8 / $40 MTok, 1M bağlam) turlarca çözülemeyen iş, tersine mühendislik ve hipotez/deney döngüsü içindir. API anahtarını bu çağrıya da ortamdan verirsen API kredisi kullanılır. Temiz oda projelerinde yasak kaynakları ve yalnız gözleme dayalı hipotez kuralını isteme ekle; erişim kaydına modeli yaz. Güvenlik, ürün/mimari kararı ve son doğrulama çağıran ajanda kalır.
 
 ## Üst katman modellerin güçlü alanları (Fable 5.2 çizelgesi, 10 Kas 2026)
 
-Kaynak: Anthropic'in Claude Fable 5.2 duyuru çizelgesi (üretici bildirimi; bağımsız doğrulanmadı, görüntüsü kullanıcıdan alındı). Karşılaştırılanlar: Fable 5.2, Fable 5.1, Opus 5.5, GPT-6 Astra, Gemini 4 Carbon. DeepSeek, Qwen, Haiku, Sonnet ve Luna/Sol çizelgede **yok**; onların sırası SKILL.md'deki önceki ölçümlerle kalır. Fable 5.2'nin API kimliği çizelgede yazmıyor: `claude-fable-5-2` diye varsayma, kullanmadan önce Anthropic model sayfasından doğrula; doğrulanana kadar `yonlendirme-kurallari.json` Fable 5.1'de kalır.
+Kaynak: Anthropic'in Claude Fable 5.2 duyuru çizelgesi (üretici bildirimi; bağımsız doğrulanmadı, görüntüsü kullanıcıdan alındı). Karşılaştırılanlar: Fable 5.2, Fable 5.1, Opus 5.5, GPT-6 Astra, Gemini 4 Carbon. DeepSeek, Qwen, Haiku, Sonnet ve Luna/Sol çizelgede **yok**; onların sırası SKILL.md'deki önceki ölçümlerle kalır. Fable 5.2'nin API kimliği `claude-fable-5-2`: 10 Kas 2026'da Anthropic model belgesinde ve `GET /v1/models/claude-fable-5-2` yanıtında (`Claude Fable 5.2`) doğrulandı; `yonlendirme-kurallari.json` buna geçirildi. Not: Claude Code 2.1.295 bu kimliği kendi katalogunda tanımıyor (`unrecognized_model` uyarısı, 200k pencere varsayar); `[1m]` ekle ya da Claude Code'u güncelle.
 
 | İş türü (ölçüt) | Fable 5.2 | Fable 5.1 | Opus 5.5 | GPT-6 Astra | Gemini 4 Carbon | Önde |
 |---|---|---|---|---|---|---|
@@ -52,8 +52,8 @@ Kaynak: Anthropic'in Claude Fable 5.2 duyuru çizelgesi (üretici bildirimi; ba�
 | Çok alanlı akıl yürütme (HLE, araçlı) | 74,2 | 65,6 | 67,7 | 57,2 | — | Fable 5.2 |
 | Grafik okuma (Chartography, araçsız) | 73,4 | 44,8 | 64,4 | 71,0 | 72,5 | Fable 5.2 |
 
-Yönlendirmeye etkisi (öneri; mevcut kurallar bu belgeyle değişmez):
-- Fable (5.2 çıkınca) en zor ajan kodlama, uzun terminal/araştırma işi, ajan web araştırması, bilgisayar kullanımı, uzun bilgi işi ve grafik/tablo okuma için en güçlü katman. Fable 5.1'e göre sıçrama büyük: FrontierCode +16,7, RLI +23,4, Robotik +37,3, Grafik okuma +28,6 puan.
+Yönlendirmeye etkisi (Fable 5.2 kural sözleşmesine işlendi; diğer hedefler değişmedi):
+- Fable 5.2 en zor ajan kodlama, uzun terminal/araştırma işi, ajan web araştırması, bilgisayar kullanımı, uzun bilgi işi ve grafik/tablo okuma için en güçlü katman. Fable 5.1'e göre sıçrama büyük: FrontierCode +16,7, RLI +23,4, Robotik +37,3, Grafik okuma +28,6 puan.
 - Opus 5.5 bilgi işi Elo'da (1800) Fable 5.2'nin (1785) önünde, rubrikte geride; insan beğenisi sıralamasının önem taşıdığı yazı/rapor işinde geçerli seçenek kalır.
 - İş akışı otomasyonunda (AutomationBench) Gemini 4 Carbon önde; `dagit.sh` hedefi yok, kullanıcı özellikle isterse harici olarak değerlendir.
 - Siber güvenlik, CVE ve protein satırlarındaki Fable 5.2 değerleri aslında **Mythos 5.2** modelinindir; Mythos dagit/Agent ile erişilebilir değildir. Yetkili siber analiz Opus 4.8 / `opus-oku` yolunda kalır, saldırı tekniği istenmez.
