@@ -42,7 +42,7 @@ Yerel `quoteproof` ayarında `dsk` = DeepSeek v4.1 Flash varsayılan, `dsk17` = 
 | Büyük depo ve uzun bağlam | Kimi K3: `k3` | İkincil Ollama kısayolu. |
 | En zor kod, mimari karar, geniş depo incelemesi | Claude Opus 5.5 API: `dagit.sh opus` / `opus-oku` | `opus-oku` salt okunur; yazma yalnız `-d` ile verilen proje kökünde. |
 | Yetkili siber güvenlik analizi | Claude Opus 5.5 API: `dagit.sh opus-oku` | Yalnız yetkili kapsam; son bulguları çağıran ajan doğrular. |
-| Turlarca çözülemeyen iş, tersine mühendislik | Fable 5.1: Claude `Agent` / `claude -p` | API anahtarı verilmiş `claude -p` çağrısı API kredisi kullanır. |
+| Turlarca çözülemeyen iş, tersine mühendislik | Fable 5.1: Claude `Agent` / `claude -p` | API anahtarı verilmiş `claude -p` çağrısı API kredisi kullanır. Fable 5.2 duyuruldu (10 Kas 2026): ajan kodlama, web araştırması, bilgisayar kullanımı ve bilgi işinde 5.1 ve Opus 5.5'in önünde; kimliği doğrulanınca bu satır ona geçer, ayrıntı [targets.md](references/targets.md). |
 
 `dagit.sh oto-kod`, yalnız orta kod için DeepSeek/Luna arasında eski içerik tabanlı seçimi yapar; `oto` geriye dönük uyumluluk adıdır. **Genel görev yönlendirmesinde ikisini de kullanma:** satırı çağıran ajan seçsin. Ollama hedefleri ana otomatik yedek zincirine girmez. Claude API çağrılarında model kimliğini, Keychain kullanımını ve yedek davranışını aşağıdaki API bölümüne göre seç; çıktıyı çağıran ajan doğrular. Model ve kota ayrıntısı için [targets.md](references/targets.md) dosyasını oku.
 

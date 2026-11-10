@@ -30,6 +30,36 @@ Bu dosyayı özel model, kota veya alternatif arka uç seçerken oku. İlk göre
 
 - Fable 5.1 (`Agent` model `fable` veya `claude -p --model claude-fable-5-1`) turlarca çözülemeyen iş, tersine mühendislik ve hipotez/deney döngüsü içindir. API anahtarını bu çağrıya da ortamdan verirsen API kredisi kullanılır. Temiz oda projelerinde yasak kaynakları ve yalnız gözleme dayalı hipotez kuralını isteme ekle; erişim kaydına modeli yaz. Güvenlik, ürün/mimari kararı ve son doğrulama çağıran ajanda kalır.
 
+## Üst katman modellerin güçlü alanları (Fable 5.2 çizelgesi, 10 Kas 2026)
+
+Kaynak: Anthropic'in Claude Fable 5.2 duyuru çizelgesi (üretici bildirimi; bağımsız doğrulanmadı, görüntüsü kullanıcıdan alındı). Karşılaştırılanlar: Fable 5.2, Fable 5.1, Opus 5.5, GPT-6 Astra, Gemini 4 Carbon. DeepSeek, Qwen, Haiku, Sonnet ve Luna/Sol çizelgede **yok**; onların sırası SKILL.md'deki önceki ölçümlerle kalır. Fable 5.2'nin API kimliği çizelgede yazmıyor: `claude-fable-5-2` diye varsayma, kullanmadan önce Anthropic model sayfasından doğrula; doğrulanana kadar `yonlendirme-kurallari.json` Fable 5.1'de kalır.
+
+| İş türü (ölçüt) | Fable 5.2 | Fable 5.1 | Opus 5.5 | GPT-6 Astra | Gemini 4 Carbon | Önde |
+|---|---|---|---|---|---|---|
+| Ajan kodlama (FrontierCode 2.0, xhigh) | 49,1 | 32,4 | 45,5 | 42,8 | 41,1 (medium) | Fable 5.2 |
+| Ajan kodlama (FrontierSWE v2) | 69,9 | 56,3 | 62,3 | 65,5 | 61,2 | Fable 5.2 |
+| İş akışı otomasyonu (AutomationBench) | 51,4 | 31,4 | 42,5 | 41,4 | **53,9** | Gemini 4 Carbon |
+| Ajan bilimsel araştırma (Terminal-Bench-Science 0.1) | 74,6 | 52,6 | 58,7 | 68,1 | 64,8 | Fable 5.2 |
+| Siber senaryo (CyScenarioBench) | 76,3 (Mythos 5.2) | 61,7 (Mythos 5.1) | 67,6 (korumasız) | 61 (GPT-6 Cyber) | — | Mythos 5.2 |
+| CVE yeniden keşfi | 89,6 (Mythos 5.2) | 78,3 | 81,3 (korumasız) | — | — | Mythos 5.2 |
+| Protein tasarımı (de novo, 24 sa) | 85,1 (Mythos 5.2) | 79,1 | 82,6 (korumasız) | — | — | Mythos 5.2 |
+| Ajan web araması (WANDR) | 82,1 | 68,7 | 72,3 | — | — | Fable 5.2 |
+| Bilgisayar kullanımı (OSWorld 2.1, çevrimdışı, kısmi) | 89,3 | 83,5 | 87,2 | 79,5 | 81,5 | Fable 5.2 |
+| Robotik (RoboDojo Sim) | 64,9 | 27,6 | 39,4 | 29,8 | — | Fable 5.2 |
+| Bilgi işi (AA-Briefcase v1.1, rubrik) | 66,1 | 61,5 | 61,2 | 52,0 | 61,8 | Fable 5.2 |
+| Bilgi işi (AA-Briefcase v1.1, Elo) | 1785 | 1669 | **1800** | 1569 | 1611 | Opus 5.5 |
+| Bilgi işi (Remote Labor Index, high) | 41,3 | 17,9 | 21,3 | 20,8 | — | Fable 5.2 |
+| Çok alanlı akıl yürütme (HLE, araçlı) | 74,2 | 65,6 | 67,7 | 57,2 | — | Fable 5.2 |
+| Grafik okuma (Chartography, araçsız) | 73,4 | 44,8 | 64,4 | 71,0 | 72,5 | Fable 5.2 |
+
+Yönlendirmeye etkisi (öneri; mevcut kurallar bu belgeyle değişmez):
+- Fable (5.2 çıkınca) en zor ajan kodlama, uzun terminal/araştırma işi, ajan web araştırması, bilgisayar kullanımı, uzun bilgi işi ve grafik/tablo okuma için en güçlü katman. Fable 5.1'e göre sıçrama büyük: FrontierCode +16,7, RLI +23,4, Robotik +37,3, Grafik okuma +28,6 puan.
+- Opus 5.5 bilgi işi Elo'da (1800) Fable 5.2'nin (1785) önünde, rubrikte geride; insan beğenisi sıralamasının önem taşıdığı yazı/rapor işinde geçerli seçenek kalır.
+- İş akışı otomasyonunda (AutomationBench) Gemini 4 Carbon önde; `dagit.sh` hedefi yok, kullanıcı özellikle isterse harici olarak değerlendir.
+- Siber güvenlik, CVE ve protein satırlarındaki Fable 5.2 değerleri aslında **Mythos 5.2** modelinindir; Mythos dagit/Agent ile erişilebilir değildir. Yetkili siber analiz Opus 4.8 / `opus-oku` yolunda kalır, saldırı tekniği istenmez.
+- GPT-6 Astra'nın Luna/Sol ile ilişkisi çizelgeden anlaşılmaz; Luna ve Sol sırasını Astra puanlarına bakıp değiştirme.
+- Hacimli ve ucuz işler (DeepSeek, Qwen, Haiku) bu çizelgeyle değişmez: üst katmana yalnız alttaki yetmediğinde çık.
+
 ## Alibaba görsel ve video
 
 - `bl image generate` ve `bl image edit` yardım metni `qwen-image-3.0` varsayılanını gösterebilir; **aktif profil bunu ezer**. 10 Eki canlı çağrıda `bl config show` içindeki `default_image_model=wan2.7-image` uygulandı. Qwen-Image 3.0, `qwen-image-3.0-pro` veya `wan2.7-image-pro` gerekiyorsa model erişimini kontrol edip açıkça seç. Görselin içeriğini anlamak için `bl vision describe` varsayılanı `qwen3-vl-plus` olarak belgelenmiştir.
