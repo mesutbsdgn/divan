@@ -11,12 +11,19 @@ import signal
 import subprocess
 import sys
 import time
+import types
 import urllib.error
 import urllib.request
 
 import pytest
 
 import dagit_yardim as m
+
+
+def _zaman(f):
+    """bekçi artık time.monotonic kullanır; yalnız bekçi modülündeki `time` adını taklitle değiştir
+    (genel time.monotonic'i yamalamak subprocess/pytest içindeki saat okumalarını bozar)."""
+    return types.SimpleNamespace(monotonic=f, time=time.time, sleep=time.sleep)
 
 
 # ----------------------------------------------------------------- yardımcılar
@@ -111,7 +118,7 @@ def test_bekci_toplam_sure_asildi(tmp_path, monkeypatch):
     monkeypatch.setattr(m.subprocess, "Popen", _fake_popen(ProcHepTimeout()))
     monkeypatch.setattr(m.os, "killpg", lambda pid, sig: None)
     tik = iter([0.0, 1000.0, 1000.0])
-    monkeypatch.setattr(m.time, "time", lambda: next(tik))
+    monkeypatch.setattr(m, "time", _zaman(lambda: next(tik)))
     c, h, n = tmp_path / "c", tmp_path / "h", tmp_path / "n"
     with pytest.raises(SystemExit) as e:
         m.bekci(["--toplam", "1", "--cikti", str(c), "--hata", str(h), "--neden", str(n), "x"])
@@ -123,7 +130,7 @@ def test_bekci_ilk_olay_gelmedi(tmp_path, monkeypatch):
     monkeypatch.setattr(m.subprocess, "Popen", _fake_popen(ProcHepTimeout()))
     monkeypatch.setattr(m.os, "killpg", lambda pid, sig: None)
     tik = iter([0.0, 1000.0])
-    monkeypatch.setattr(m.time, "time", lambda: next(tik))
+    monkeypatch.setattr(m, "time", _zaman(lambda: next(tik)))
     c, h, n = tmp_path / "c", tmp_path / "h", tmp_path / "n"
     with pytest.raises(SystemExit) as e:
         m.bekci(["--toplam", "99999", "--ilk", "5", "--cikti", str(c), "--hata", str(h),
@@ -136,7 +143,7 @@ def test_bekci_bos_cikti_takildi(tmp_path, monkeypatch):
     monkeypatch.setattr(m.subprocess, "Popen", _fake_popen(ProcHepTimeout()))
     monkeypatch.setattr(m.os, "killpg", lambda pid, sig: None)
     tik = iter([0.0, 10.0, 1000.0])
-    monkeypatch.setattr(m.time, "time", lambda: next(tik))
+    monkeypatch.setattr(m, "time", _zaman(lambda: next(tik)))
     gercek = os.path.getsize
 
     def sahte(p):
@@ -155,7 +162,7 @@ def test_bekci_izle_ikisi_stderr_de_sayilir(tmp_path, monkeypatch):
     killed = []
     monkeypatch.setattr(m.os, "killpg", lambda pid, sig: killed.append(sig))
     tik = iter([0.0, 1000.0])
-    monkeypatch.setattr(m.time, "time", lambda: next(tik))
+    monkeypatch.setattr(m, "time", _zaman(lambda: next(tik)))
     gercek = os.path.getsize
 
     def sahte(p):
@@ -1211,3 +1218,95 @@ def test_sir_tara_komut_cagirir(tmp_path, monkeypatch):
     assert e.value.code == 3
     assert yakalanan["cmd"][1].endswith("sir_tara.py")
     assert yakalanan["cmd"][2:] == ["--yardim"]
+
+# ----------------------------------------------------------------- 10 Kas 2026: bekçi sinyal/yaşam hattı, Claude sınıflandırma
+def _pid_olu_mu(pid, bekle=5.0):
+    son = time.time() + bekle
+    while time.time() < son:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def _bekci_baslat(tmp_path, ortam_ek=None, toplam="60"):
+    pidf = tmp_path / "cocuk.pid"
+    env = dict(os.environ); env.pop("DAGIT_ANA_PID", None); env.update(ortam_ek or {})
+    p = subprocess.Popen(
+        [sys.executable, str(pathlib.Path(m.__file__)), "bekci", "--toplam", toplam,
+         "--cikti", str(tmp_path / "c"), "--hata", str(tmp_path / "h"), "--neden", str(tmp_path / "n"), "--",
+         "sh", "-c", f"echo $$ > {pidf}; exec sleep 60"],
+        env=env, stdin=subprocess.DEVNULL)
+    son = time.time() + 10
+    while time.time() < son and not (pidf.exists() and pidf.read_text().strip()):
+        time.sleep(0.05)
+    return p, int(pidf.read_text().strip())
+
+
+def test_bekci_sigterm_cocugu_oksuz_birakmaz(tmp_path):
+    p, cocuk = _bekci_baslat(tmp_path)
+    try:
+        p.send_signal(signal.SIGTERM)
+        assert p.wait(timeout=15) == 128 + signal.SIGTERM
+        assert _pid_olu_mu(cocuk), "bekçi öldü ama model süreci yaşıyor (öksüz)"
+        assert "sinyal" in (tmp_path / "n").read_text()
+    finally:
+        if p.poll() is None:
+            p.kill()
+        try:
+            os.kill(cocuk, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+
+def test_bekci_cagiran_olurse_cocugu_durdurur(tmp_path):
+    ana = subprocess.Popen(["sleep", "60"])
+    p, cocuk = _bekci_baslat(tmp_path, {"DAGIT_ANA_PID": str(ana.pid)})
+    try:
+        assert p.poll() is None
+        ana.kill(); ana.wait()          # reap: zombi kalırsa kill(pid,0) başarılı görünür
+        assert p.wait(timeout=15) == 129
+        assert _pid_olu_mu(cocuk), "çağıran öldü ama model süreci yaşıyor"
+        assert "sonlandı" in (tmp_path / "n").read_text()
+    finally:
+        for pid in (p.pid, cocuk):
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+
+
+def test_bekci_isleyicileri_geri_koyar(tmp_path, monkeypatch):
+    monkeypatch.setattr(m.subprocess, "Popen", _fake_popen(ProcHemen(0)))
+    once = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)}
+    with pytest.raises(SystemExit):
+        m.bekci(["--toplam", "5", "--cikti", str(tmp_path / "c"), "--hata", str(tmp_path / "h"), "x"])
+    assert {s: signal.getsignal(s) for s in once} == once
+
+
+@pytest.mark.parametrize("metin,beklenen", [
+    ("Credit balance is too low", 8),
+    ("400 insufficient_quota: billing hard limit", 8),
+    ("overloaded_error 529", 6),
+    ("API Error 503 service unavailable", 6),
+    ("rate limit 429 quota", 2),
+    ("usage limit reached", 2),
+    ("Failed to authenticate: OAuth session expired and could not be refreshed", 5),
+    ("login required unauthorized 401", 5),
+    ("[claude-code:unrecognized_model] {\"model\":\"claude-fable-5-2\"}", 7),
+    # uyarı her çağrıda stderr'de olabilir: gerçek hata önce gelmeli
+    ("[claude-code:unrecognized_model] ... Credit balance is too low", 8),
+    ("[claude-code:unrecognized_model] ... OAuth session expired", 5),
+    ("beklenmeyen ayrıştırma hatası", 3),
+    ("", 3),
+    (None, 3),
+])
+def test_siniflandir_claude_tablo(metin, beklenen):
+    assert m.siniflandir_claude(metin) == beklenen
+
+
+def test_devre_kodlari_121_122_tanimli(tmp_path, monkeypatch):
+    assert m.KAPAMA[121] == 600 and m.KAPAMA[122] == 3600
+    assert "tanınmadı" in m.NEDEN[121] and "bakiye" in m.NEDEN[122]

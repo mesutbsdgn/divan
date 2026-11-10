@@ -164,6 +164,7 @@ case "$EFOR" in
 esac
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+export DAGIT_ANA_PID=$$   # bekçi bu süreç ölürse (SIGKILL dahil) model CLI grubunu durdurur
 DIZIN="$(cd "$DIZIN" 2>/dev/null && pwd -P)" || { echo "dagit: dizin yok" >&2; exit 64; }
 
 if [ -n "$HARITA_MODU" ]; then
@@ -443,8 +444,10 @@ PY
     local crc=$?
     if [ $crc -ge 124 ] && [ $crc -le 126 ]; then RC=6; echo "dagit/$arka: bekçi durdurdu — $(cat "$TMP/neden" 2>/dev/null)" >&2
     else
-    python3 - "$TMP" "$arka" <<'PY'
-import json, sys, pathlib, re
+    DAGIT_KOK="$KOK" python3 - "$TMP" "$arka" <<'PY'
+import json, os, sys, pathlib, re
+sys.path.insert(0, os.environ["DAGIT_KOK"])
+from dagit_yardim import siniflandir_claude
 t = pathlib.Path(sys.argv[1]); ad = sys.argv[2]
 try: d = json.loads((t/"cevap.json").read_text(encoding="utf-8"))
 except Exception as e:
@@ -452,12 +455,10 @@ except Exception as e:
     raw = (t/"cevap.json").read_text(errors="replace").lower() if (t/"cevap.json").exists() else ""
     h = err + " " + raw
     print(f"dagit/{ad}: ayrıştırılamadı ({e}) {(err or raw)[:200]}", file=sys.stderr)
-    if "unrecognized_model" in h:   # CLI bu model kimliğini bilmiyor (sürüm eski olabilir): yedek adıma geç
-        print(f"dagit/{ad}: model kimliği bu Claude Code sürümünde tanınmadı (claude update?)", file=sys.stderr); sys.exit(5)
-    if re.search(r'(?<!\d)(?:500|502|503|504|529)(?!\d)', h) or "overloaded" in h or "econnreset" in h: sys.exit(6)
-    if any(w in h for w in ("rate limit", "usage limit", "quota", "429", "at capacity")): sys.exit(2)
-    if any(w in h for w in ("login", "unauthorized", "401", "403", "permission_error", "api key")): sys.exit(5)
-    sys.exit(3)
+    rc = siniflandir_claude(h)
+    if rc == 7: print(f"dagit/{ad}: model kimliği bu Claude Code sürümünde tanınmadı (claude update ya da model adına [1m] ekle)", file=sys.stderr)
+    if rc == 8: print(f"dagit/{ad}: Anthropic API bakiyesi bitti (Console'dan kredi yükle ya da ANTHROPIC_API_KEY vermeden abonelikle çalıştır)", file=sys.stderr)
+    sys.exit(rc)
 u = d.get("usage", {}) or {}
 gir = u.get("input_tokens", 0) + u.get("cache_read_input_tokens", 0) + u.get("cache_creation_input_tokens", 0)
 (t/"tok").write_text(f"{gir} {u.get('output_tokens',0)}\n")
@@ -470,16 +471,20 @@ if cost is not None: (t/"cost_usd").write_text(str(cost))
 m = (d.get("result") or "").strip()
 if d.get("is_error") or not m:
     h = (m or json.dumps(d)[:300]).lower(); print(f"dagit/{ad}: " + h[:200], file=sys.stderr)
-    if re.search(r'(?<!\d)(?:500|502|503|504|529)(?!\d)', h) or "overloaded" in h or "econnreset" in h: sys.exit(6)
-    if any(w in h for w in ("rate limit", "usage limit", "quota", "429", "at capacity")): sys.exit(2)
-    if any(w in h for w in ("login", "unauthorized", "401", "403", "permission_error", "oauth", "authenticate")): sys.exit(5)
-    sys.exit(3)
+    rc = siniflandir_claude(h)
+    if rc == 8: print(f"dagit/{ad}: Anthropic API bakiyesi bitti (Console'dan kredi yükle ya da ANTHROPIC_API_KEY vermeden abonelikle çalıştır)", file=sys.stderr)
+    sys.exit(rc)
 gercek = sorted((d.get("modelUsage") or {}).keys())
 if gercek:   # takma ad (haiku) hangi sürüme çözüldü? Kullanıcıya gerçeği göster: sessizce eski modele düşmesin
     print("dagit/" + ad + ": yanıt veren model=" + ", ".join(gercek), file=sys.stderr)
 (t/"son.txt").write_text(m + "\n", encoding="utf-8")
 PY
-    RC=$?; fi
+    RC=$?
+    case "$RC" in   # iç sınıf kodları: dış rc değişmez, yalnız devre kesici nedeni ayrışır
+      7) RC=5; RC_BEKCI=121;;   # model kimliği tanınmadı → yedek adım; yalnız 10 dk kapat (6 sa değil)
+      8) RC=2; RC_BEKCI=122;;   # API bakiyesi bitti → yedek adım; 1 sa kapat
+    esac
+    fi
     ;;
   esac
 }

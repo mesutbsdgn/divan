@@ -21,9 +21,60 @@ DURUM = KOK / "durum.json"
 HARITALAR = KOK / "haritalar"
 
 # rc -> devre kesici bekleme süresi (sn). 3 (görev hatası) ve 0 devreyi açık tutar.
-KAPAMA = {2: 3600, 5: 6 * 3600, 6: 900, 125: 900, 126: 900}
-NEDEN = {2: "kota", 5: "kimlik/oturum", 6: "süre aşımı", 125: "ilk olay gelmedi (takıldı)",
+KAPAMA = {2: 3600, 5: 6 * 3600, 6: 900, 121: 600, 122: 3600, 125: 900, 126: 900}
+NEDEN = {2: "kota", 5: "kimlik/oturum", 6: "süre aşımı", 121: "model kimliği CLI'da tanınmadı",
+         122: "API bakiyesi bitti", 125: "ilk olay gelmedi (takıldı)",
          126: "uzun süre çıktı yok (takıldı)"}
+
+
+# ----------------------------------------------------------------- Claude hata sınıflandırması
+def siniflandir_claude(metin):
+    """Claude CLI/API hata metnini heredoc çıkış koduna çevirir (tek kaynak).
+    Dönüş: 8 = API bakiyesi bitti (dagit.sh rc 2 + devre kodu 122), 6 = altyapı/aşırı yük,
+    2 = kota/hız sınırı, 5 = kimlik/oturum, 7 = model kimliği CLI'da tanınmadı (rc 5 + devre kodu 121,
+    yalnız 10 dk kapanır), 3 = görev hatası. Sıra önemli: 'unrecognized_model' uyarısı her çağrının
+    stderr'inde bulunabilir; bu yüzden gerçek hata sözcükleri önce, tanınmama en sonda aranır."""
+    h = (metin or "").lower()
+    if any(w in h for w in ("credit balance", "insufficient credit", "insufficient_quota", "billing")):
+        return 8
+    if re.search(r'(?<!\d)(?:500|502|503|504|529)(?!\d)', h) or "overloaded" in h or "econnreset" in h:
+        return 6
+    if any(w in h for w in ("rate limit", "usage limit", "quota", "429", "at capacity")):
+        return 2
+    if any(w in h for w in ("login", "unauthorized", "401", "403", "permission_error", "api key",
+                            "oauth", "authenticate", "session expired")):
+        return 5
+    if "unrecognized_model" in h:
+        return 7
+    return 3
+
+
+def _grubu_durdur(pr):
+    """Süreç grubunu önce SIGTERM, sonra SIGKILL ile durdurur; ayrı oturumdaki torunlar dahil."""
+    for sig, bekle in ((signal.SIGTERM, 8), (signal.SIGKILL, 3)):
+        try:
+            os.killpg(pr.pid, sig)
+        except ProcessLookupError:
+            break
+        try:
+            pr.wait(timeout=bekle)
+            break
+        except subprocess.TimeoutExpired:
+            continue
+    try:  # doğrudan çocuk çıkmış olsa da gruptaki artıkları temizle
+        os.killpg(pr.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+def _yasiyor(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
 
 
 # ----------------------------------------------------------------- bekçi
@@ -45,7 +96,22 @@ def bekci(a):
     fin = open(o.girdi, "rb") if o.girdi else subprocess.DEVNULL
     fout, ferr = open(o.cikti, "wb"), open(o.hata, "wb")
     pr = subprocess.Popen(komut, stdin=fin, stdout=fout, stderr=ferr, start_new_session=True)
-    bas = time.time(); son_boy = 0; son_degisim = bas; ilk_gordu = False; sebep = None
+    # monotonic: duvar saati ayarı/uyku süre hesabını bozmasın (macOS'ta uyku süresi sayılmaz).
+    bas = time.monotonic(); son_boy = 0; son_degisim = bas; ilk_gordu = False; sebep = None
+    # Çağıran (dagit.sh) bekçiyi öldürürse ayrı oturumdaki model CLI'ı öksüz kalıp `-d` içinde yazmaya
+    # devam etmesin (10 Kas 2026 denetimi: bekçiye SIGTERM → çocuk yaşıyordu).
+    ana = int(os.environ["DAGIT_ANA_PID"]) if os.environ.get("DAGIT_ANA_PID", "").isdigit() else 0
+
+    def _kapat(rc, aciklama):
+        _grubu_durdur(pr)
+        fout.close(); ferr.close()
+        if o.neden:
+            pathlib.Path(o.neden).write_text(aciklama + "\n", encoding="utf-8")
+        sys.exit(rc)
+
+    def _sinyal(signum, _frame):
+        _kapat(128 + signum, f"bekçi sinyal aldı ({signal.Signals(signum).name}); süreç grubu durduruldu")
+    eski_isleyiciler = {s: signal.signal(s, _sinyal) for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)}
 
     def boy():
         s = os.path.getsize(o.cikti)
@@ -59,34 +125,25 @@ def bekci(a):
             break
         except subprocess.TimeoutExpired:
             pass
-        simdi = time.time(); b = boy()
+        simdi = time.monotonic(); b = boy()
         if b != son_boy:
             son_boy, son_degisim = b, simdi
             if os.path.getsize(o.cikti) > 0:
                 ilk_gordu = True
-        if simdi - bas > o.toplam:
+        if ana and not _yasiyor(ana):
+            sebep = (129, f"çağıran dagit.sh ({ana}) sonlandı; süreç grubu durduruldu")
+        elif simdi - bas > o.toplam:
             sebep = (124, f"toplam süre aşıldı ({o.toplam} sn)")
         elif o.ilk and not ilk_gordu and simdi - bas > o.ilk:
             sebep = (125, f"{o.ilk} sn içinde ilk olay gelmedi")
         elif o.bos and ilk_gordu and simdi - son_degisim > o.bos:
             sebep = (126, f"{o.bos} sn boyunca yeni çıktı yok")
         if sebep:
-            for sig, bekle in ((signal.SIGTERM, 8), (signal.SIGKILL, 3)):
-                try:
-                    os.killpg(pr.pid, sig)
-                except ProcessLookupError:
-                    break
-                try:
-                    pr.wait(timeout=bekle)
-                    break
-                except subprocess.TimeoutExpired:
-                    continue
-            try:  # doğrudan çocuk çıkmış olsa da gruptaki artıkları temizle
-                os.killpg(pr.pid, signal.SIGKILL)
-            except (ProcessLookupError, PermissionError):
-                pass
+            _grubu_durdur(pr)
             rc = sebep[0]
             break
+    for sg, eski in eski_isleyiciler.items():
+        signal.signal(sg, eski)
     fout.close(); ferr.close()
     if o.neden:
         pathlib.Path(o.neden).write_text((sebep[1] if sebep else "") + "\n", encoding="utf-8")

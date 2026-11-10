@@ -45,7 +45,7 @@ $D sir-tara [--hafiza] [YOL..]
 
 ## Yedek zinciri ve sınırlar
 
-Yedek yalnız altyapı hatasında (rc 2 kota, 5 kimlik, 6 takılma/süre) denenir. Görevin başarısızlığı (rc 3) otomatik yedek tetiklemez. `DAGIT_YEDEK=0` yedeği kapatır. `-m` yalnız ilk modeli seçer; kullanıcı belirli model istediğinde sessiz model değişimini önlemek için ayrıca `DAGIT_YEDEK=0` gerekir. Yedek zinciri gereken yeteneği korumuyorsa otomatik geçişi kapat; yeniden atamayı çağıran ajan değerlendirir.
+Yedek yalnız altyapı hatasında (rc 2 kota, 5 kimlik, 6 takılma/süre) denenir. Claude dalında iki iç sınıf daha vardır (dış rc değişmez, yalnız devre kesici nedeni ayrışır): API bakiyesi bitti ("Credit balance is too low") rc 2 + devre kodu 122 (1 sa), model kimliği CLI'da tanınmadı (`unrecognized_model`) rc 5 + devre kodu 121 (10 dk; eskiden 6 sa kapanıyordu). Sınıflandırma tek yerde: `dagit_yardim.siniflandir_claude`. Bekçi (`bekci`) artık SIGTERM/SIGINT/SIGHUP alınca ya da çağıran `dagit.sh` ölünce (`DAGIT_ANA_PID`, SIGKILL dahil) model CLI'ın süreç grubunu durdurur; süreleri `time.monotonic` ile ölçer. Görevin başarısızlığı (rc 3) otomatik yedek tetiklemez. `DAGIT_YEDEK=0` yedeği kapatır. `-m` yalnız ilk modeli seçer; kullanıcı belirli model istediğinde sessiz model değişimini önlemek için ayrıca `DAGIT_YEDEK=0` gerekir. Yedek zinciri gereken yeteneği korumuyorsa otomatik geçişi kapat; yeniden atamayı çağıran ajan değerlendirir.
 
 | İlk hedef | Altyapı hatasındaki sıra |
 |---|---|

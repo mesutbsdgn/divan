@@ -104,7 +104,7 @@ if model:
 n = sayac_artir() if model else -1
 d = davranis(n) if model else "ok"
 log({"ad": NAME, "argv": ARGV, "model": model, "cwd": os.getcwd(),
-     "stdin": stdin_veri[:20000], "msg": msg[:20000]})
+     "stdin": stdin_veri[:20000], "msg": msg[:20000], "ana": os.environ.get("DAGIT_ANA_PID", "")})
 if not model:
     sys.exit(0)
 
@@ -179,6 +179,11 @@ if NAME == "claude":
         yaz(J({"is_error": True, "result": "rate limit 429 quota"}) + "\n")
     elif d == "kimlik":
         yaz(J({"is_error": True, "result": "login required unauthorized 401"}) + "\n")
+    elif d == "bakiye":
+        yaz(J({"is_error": True, "result": "Credit balance is too low", "api_error_status": 400}) + "\n")
+    elif d == "modeltanimsiz":
+        sys.stderr.write('[claude-code:unrecognized_model] {"model":"claude-fable-5-2"}\n')
+        sys.exit(1)
     elif d == "ariza":
         yaz(J({"is_error": True, "result": "overloaded 529"}) + "\n")
     elif d == "bos":
@@ -211,6 +216,11 @@ class Ortam:
             hedef = self.bin / ad
             if not hedef.exists():
                 os.symlink(self.fake, hedef)
+        # macOS yeni çalıştırılabilir dosyanın İLK exec'ini değerlendirir (ölçüm: ~95 ms; yeni-dosya exec yükünde
+        # ~350 ms; Xcode derlemesinde >1 sn). opencode bunu bekçi dışındaki `run --help` yoklamasıyla öder, codex
+        # bekçinin 1 sn'lik --ilk penceresi İÇİNDE öderdi → kesikli test. Model sayılmayan yoklamayla ısıt.
+        subprocess.run([str(self.bin / "codex"), "login", "status"], env={**os.environ, "SAHTE_LOG": ""},
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
         self.log = self.tmp / "sahte.jsonl"
         self.sayac = self.tmp / "sayac.txt"
         self.env = dict(os.environ)
@@ -225,8 +235,9 @@ class Ortam:
             "DAGIT_OGREN": "0",
             "DAGIT_HARITA": "0",
             "DAGIT_OTO_EFOR": "0",
-            "DAGIT_ILK_SN": "1",
-            "DAGIT_BOS_SN": "1",
+            # 125/126 mantığı test_dagit_yardim.py'de birim olarak sınanır; burada yalnız takılmayı sınırlar.
+            "DAGIT_ILK_SN": "15",
+            "DAGIT_BOS_SN": "15",
         })
 
     # ---- çalıştırma ----
@@ -1120,9 +1131,9 @@ def test_sonnet_oku_yedek_codex_oku_readonly(ortam):
 
 
 def test_sol_oku_yedek_luna(ortam):
-    # 8 Kas: tam takımda bir kez ['codex','opencode'] görüldü, tek başına geçti. Olası neden: yüklü
-    # makinede sahte CLI'nın ilk olayı 1 sn'lik DAGIT_ILK_SN'yi aşıyor → bekçi rc=6 → OpenCode yedeği.
-    r = ortam.dagit("sol-oku", "-d", str(ortam.proje), "incele", plan="kota,ok", env={"DAGIT_ILK_SN": "20"})
+    # 8 Kas: tam takımda bir kez ['codex','opencode'] görüldü. Kök neden (10 Kas): macOS'un yeni dosya ilk exec
+    # gecikmesi 1 sn'lik --ilk penceresini aşıyordu; harness artık ısıtıyor ve pencere 15 sn.
+    r = ortam.dagit("sol-oku", "-d", str(ortam.proje), "incele", plan="kota,ok")
     assert r.returncode == 0
     assert [k["ad"] for k in ortam.model_cagrilari()] == ["codex", "codex"]
     assert deger(ortam.sonraki("codex")[1], "-m") == "gpt-6-luna"
@@ -1245,3 +1256,43 @@ def test_kesik_cikti_uyarisi_ve_onbellek_yok(ortam):
     n = len(ortam.model_cagrilari())
     r2 = ortam.dagit("ara", "özetle")  # kesik çıktı önbelleğe yazılmamalı
     assert len(ortam.model_cagrilari()) == n + 1
+
+# =====================================================================
+# 10 Kas 2026: Claude API bakiyesi / model kimliği tanınmadı / bekçi yaşam hattı
+# =====================================================================
+def _devre(ortam):
+    import json as _j
+    return _j.loads(ortam.durum_metni() or "{}")
+
+
+def test_claude_bakiye_bitti_yedege_gecer_ve_nedeni_yazar(ortam):
+    r = ortam.dagit("sonnet", "-d", str(ortam.proje), "kodu duzelt", plan="bakiye,ok")
+    assert r.returncode == 0
+    assert [k["ad"] for k in ortam.model_cagrilari()] == ["claude", "codex"]
+    assert "bakiyesi bitti" in r.stderr
+    kayit = [v for k, v in _devre(ortam).items() if k.startswith("sonnet:")]
+    assert kayit and kayit[0]["rc"] == 122 and "bakiye" in kayit[0]["neden"]
+
+
+def test_claude_bakiye_yedeksiz_opus_rc2(ortam):
+    r = ortam.dagit("opus-oku", "-d", str(ortam.proje), "incele", plan="bakiye", env={"DAGIT_YEDEK": "0"})
+    assert r.returncode == 2
+    assert "bakiyesi bitti" in r.stderr
+
+
+def test_claude_model_tanimsiz_devre_kesiciyi_6_saat_kapatmaz(ortam):
+    import time as _t
+    r = ortam.dagit("opus-oku", "-d", str(ortam.proje), "incele", plan="modeltanimsiz", env={"DAGIT_YEDEK": "0"})
+    assert r.returncode == 5
+    assert "tanınmadı" in r.stderr
+    kayit = [v for k, v in _devre(ortam).items() if k.startswith("opus:")]
+    assert kayit and kayit[0]["rc"] == 121
+    assert kayit[0]["kadar"] - _t.time() <= 600 + 5, "kısa devre (10 dk) olmalı, 6 saat değil"
+
+
+def test_bekci_cagiran_dagit_ortam_degiskenini_alir(ortam):
+    """dagit.sh bekçiye DAGIT_ANA_PID verir; model CLI'ı sahte, argv'den çalıştığı doğrulanır."""
+    r = ortam.dagit("codex-oku", "-d", str(ortam.proje), "incele")
+    assert r.returncode == 0
+    ana = ortam.model_cagrilari()[0]["ana"]
+    assert ana.isdigit() and int(ana) > 1, "model süreci DAGIT_ANA_PID (dagit.sh PID'i) ile başlamalı"
