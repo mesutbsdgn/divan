@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MADDE ARŞİVLEME — bir ## bölümündeki KAPANMIŞ tur maddelerini arşive taşır.
+r"""MADDE ARŞİVLEME — bir ## bölümündeki KAPANMIŞ tur maddelerini arşive taşır.
 
 kilavuz_kucult.py bölüm (###) düzeyinde çalışır; bazı kılavuzlarda tarihçe ### bölümü
 değil, tek bir "## Güncel durum" bölümünün altındaki madde listesidir. Bu betik o

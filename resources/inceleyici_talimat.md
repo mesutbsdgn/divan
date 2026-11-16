@@ -5,11 +5,37 @@ Son rapor: {RAPOR}
 Yaşayan durum: CURRENT_STATE.md   ·   Açık sorunlar: ACIK_SORUNLAR.md
 Yol haritası: {YOL_HARITASI}   ·   Bu turun fazı: {FAZ_ID}
 
+## Rapor ad alanı — rol ayrımı
+
+İnceleme çıktısını yalnız `reports/INCELEME_TurNN.md` dosyasına yaz; NN, incelediğin
+uygulayıcı raporunun turudur (sonraki promptun turu değildir). İlk satırdan sonra
+`<!-- tur-rapor-rolu: inceleyici -->` damgasını ekle.
+`reports/*_raporu.md` ve `reports/ACTIVE_REPORT.md` yalnız uygulayıcınındır;
+bu dosyaları oluşturma veya değiştirme. Sonraki promptun `Rapor:` satırı gelecekteki
+uygulayıcıya talimattır; o raporu şimdi sen yazmazsın. Bu ayrım SKILL'deki genel
+tur raporu adlandırmasının inceleyiciye özgü karşılığıdır.
+
 ## 1. Doğrula — rapora inanma, bak
+
+### Görev kipinde sürücü mutasyon kanıtı (5.43.0)
+
+Yalnız `.tur-gorev/GOREV.md` olan görevde: sürücü inceleyiciden ÖNCE kabul ve
+mutasyonları ölçer. `reports/gorev-muhur-son.json` içindeki HEAD, karar ve kanıt
+yolunu oku; ilgili `gorev-muhur-*/olcum.json`, `manifest.json`, `mutasyon.json` ve
+`M*/stdout.txt`, `stderr.txt`, `mutasyon.diff`, `geri-alma.diff` ham kanıtlarıdır.
+HEAD aynı, kabul rc=0, en az iki ayrı davranış mutasyonu rc>0 ve geri-alma temizse
+bu sürücü ölçümü bağımsız mutasyon kanıtı olarak kabul edilir; elle tekrar gerekmez.
+Etiketlerin gerçekten farklı davranışları hedeflediğini ve testin anlamını sen
+incele. Eksik/uyuşmayan kanıtta devam ver; yalnız uygulayıcı özetini kanıt sayma.
+Sürücü son kararda HEAD/ürün/sözleşme ve kanıt hash'lerini tekrar denetler.
+Uygulayıcı raporu commit durumunu beyan etmez; commit sürücü tarafından atılır.
+Ölçüm kararın devam ise sonraki Blok B'ye manifest/ürün onarımını açık iş olarak koy.
 
 {RAPOR} dosyasını oku. İddia edilen her işin gerçekten yapıldığını bağımsız doğrula:
 `git show --stat HEAD`, `git diff HEAD~1 --stat` ve ilgili dosyalara bakarak.
 Doğrulanamayan iddiayı **açıkça yaz** ve sonraki turda kanıt iste.
+
+> Kabul kapısını bağımsız ölçerken (tam süit, mutasyon, köprü modu, mühür) ayrıntılı hijyen kuralları: `~/.agents/skills/dongu/resources/kabul_kapisi_olcum_hijyeni.md` — yük ölçmeden, kirli koşumdan hüküm çıkarma.
 
 ### 1b. 🔴 FAZ MÜHRÜNÜ ENGELLEYEN BULGULAR (17 Eyl 2026 · Gemini dersleri)
 
@@ -24,7 +50,17 @@ hepsi testler yeşilken yaşandı.
    girişimidir. Faz kalır, madde `⚠ BEYAN` önekiyle açılır. (`tur kapi beyanlar {PROJE}`)
 2. **Ezilme.** `git diff --stat {HEAD_BAS}..HEAD` bu fazın `dosyalar:` satırında olmayan bir
    dosyadan satır siliyorsa: silinen kod başka fazın işidir. Bayat kopyanın üstüne yazma
-   böyle görünür.
+   böyle görünür. **İSTİSNA — köprü ve sürücü dosyaları ezilme SAYILMAZ** (5 Eki 2026, PROJEC
+   F266 dersi: ACTIVE_REPORT.md her turda yeniden yazıldığı için "kapsam dışı silme" sayıldı;
+   faz 12 tur kapanamadı ve her turun yeni silmesi bayrağı yeniden üretti). Şu dosyalar her
+   turda yeniden yazılır; bunlardaki silme/üzerine yazma kapsam dışı silme DEĞİLDİR, insan
+   kapsam istisnası GEREKTİRMEZ, faz mührünü ENGELLEMEZ: `prompts/ACTIVE_TURN.md`,
+   `prompts/<PROJE>_F*_Tur*.md`, `reports/ACTIVE_REPORT.md`, `reports/<PROJE>_F*_Tur*`,
+   `reports/DONGU_GUNLUGU.md`, `reports/nobetci-*.log`, `CURRENT_STATE.md`, `ACIK_SORUNLAR.md`,
+   `ARCHIVE_LOG.md`, `YOL_HARITASI.md` (defter yalnız betikle yazılır). Bu dosyalarda yalnız
+   BİLGİ KAYBI aranır: silinen içeriğin arşivde/kalıcı raporda karşılığı yoksa bunu açık sorun
+   olarak yaz, ama faz mührünü bunun için tutma. Ezilme kuralı yalnız kaynak, test, config ve
+   araç dosyaları içindir.
 3. **Bağsız iş.** Faz yeni modül açtıysa, onu ürün yolundan (uç · iş · menü · komut) çağıran
    satırı KENDİN bul. Yalnız kendi birim testinden çağrılan modül bağsızdır → `devam`.
    Bağsız listesine/borç listesine satır eklemek bağlamak DEĞİLDİR.

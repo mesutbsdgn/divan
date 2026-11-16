@@ -7,8 +7,16 @@
 #   $TUR_INCELEYICI_RUNNER  girdi_talimati yazılacak_prompt
 # Adaptör çıkış kodları: 0=tamam  2=kota doldu  4=DUR  diğer=hata
 set -uo pipefail
+_TUR_KAYNAK="${BASH_SOURCE[0]}"
+while [ -L "$_TUR_KAYNAK" ]; do
+  _TUR_BAG=$(readlink "$_TUR_KAYNAK") || exit 2
+  case "$_TUR_BAG" in /*) _TUR_KAYNAK="$_TUR_BAG";;
+    *) _TUR_KAYNAK="$(dirname "$_TUR_KAYNAK")/$_TUR_BAG";; esac
+done
+export TUR_BECERI_KOK="${TUR_BECERI_KOK:-$(cd "$(dirname "$_TUR_KAYNAK")/.." && pwd -P)}"
 
-RUNNERS="${TUR_RUNNERS:-$HOME/.agents/skills/tur/runners}"
+. "$TUR_BECERI_KOK/scripts/faz-kimlik.sh" || exit 2
+RUNNERS="${TUR_RUNNERS:-$TUR_BECERI_KOK/runners}"
 KOK="${TUR_KOK:?TUR_KOK gerekli — döngünün koşacağı dizin}"
 PROJE="${TUR_PROJE:?TUR_PROJE gerekli — örn. ORNEK_PROJE}"
 FAZ="${TUR_FAZ:-Faz1}"
@@ -24,11 +32,11 @@ INC="${TUR_INCELEYICI_RUNNER:-$RUNNERS/claude-inceleyici.sh}"   # 5.35.0: opencl
 # 5.36.0 — GITHUB KİPİ (TUR_GITHUB=1): her faz güncel main'den kendi dalında (tur/<issue>-<faz>),
 # kabul GitHub test koşusundan okunur, mühürlenen fazın PR'ı birleştirilir, tur özeti Issue'ya düşer,
 # "Tur kontrol" Issue'sundaki /tur komutları okunur. Kapalıyken hiçbir satırı çalışmaz.
-GH="${TUR_GITHUB_BETIK:-$HOME/.agents/skills/tur/scripts/tur-github.sh}"
+GH="${TUR_GITHUB_BETIK:-$TUR_BECERI_KOK/scripts/tur-github.sh}"
 GITHUB="${TUR_GITHUB:-0}"
 # YOL HARITASI — fazlarin tek gercek kaynagi. Yoksa dongu eskisi gibi calisir.
 YOLH="${TUR_YOL_HARITASI:-$KOK/YOL_HARITASI.md}"
-YH="${TUR_YH_BETIK:-$HOME/.agents/skills/tur/scripts/yol-haritasi.py}"
+YH="${TUR_YH_BETIK:-$TUR_BECERI_KOK/scripts/yol-haritasi.py}"
 FAZ_HEDEF="${TUR_FAZ_HEDEF:-0}"   # 0 = faz sayaci kapali, yalniz tur tavani gecerli
 export TUR_KOK
 # 5.29.0 — GÖZETİMSİZ KOŞU İŞARETİ (17 Eyl 2026 Gemini dersleri). Kapı kiti bu değişkeni
@@ -41,6 +49,54 @@ ONARIM_DUR="$KOK/.tur-ONARIM-DUR"   # onarım tavanı durdurması (kalıcı; ins
 
 DUR="$KOK/.tur-DUR"; GUNLUK="$KOK/reports/DONGU_GUNLUGU.md"; BAS=$(date +%s)
 log(){ printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" | tee -a "$GUNLUK" >&2; }
+RAPOR_ARACI="$TUR_BECERI_KOK/scripts/rapor_rolu.py"
+son_no(){ python3 -I "$RAPOR_ARACI" son --proje "$PROJE" --gunluk "$GUNLUK"; }
+
+# Aynı koruma ilk model girdisinde ve DONGU_BITTI dahil her inceleme sonunda.
+# Donmuş metin/ayraç değişmez; yerleştirme yalnız mevcut araçtan geçer.
+blok_a_geri_yukle(){
+  local dos sonuc rc
+  dos="${TUR_BLOKA_DOSYASI:-$TUR_BECERI_KOK/profiller/${PROJE}.blok-a.md}"
+  [ -f "$dos" ] || return 0
+  sonuc=$(python3 "$TUR_BECERI_KOK/scripts/blok-a-sabitle.py" --donmus "$dos" --proje "$PROJE" prompts 2>&1); rc=$?
+  case "$rc:$sonuc" in
+    0:*"geri yüklendi"*) log "Blok A: donmuş dosyadan geri yüklendi · $sonuc" ;;
+    0:*) : ;;
+    *) log "⚠ Blok A koruması çalışmadı (rc=$rc): $sonuc"; return "$rc" ;;
+  esac
+}
+
+# Yalnız köprü/defter kayıtları. Günlüğe SONRADAN yazılmaz: final çağrı bütün
+# kapanış satırlarını da alır. Olmayan pathspec bütün git add'ı düşürmesin.
+kopru_kaydet(){
+  [ "$MOD" != kopru ] && [ "${TUR_COMMIT:-1}" != 0 ] || return 0
+  local y staged yollar=() gorev_yollari=()
+  for y in "$YOLH" ACIK_SORUNLAR.md CURRENT_STATE.md ARCHIVE_LOG.md prompts reports; do
+    [ -e "$y" ] || continue
+    if [ -n "${TUR_GOREV_DIZINI:-}" ] && [ "$y" = "$YOLH" ]; then
+      gorev_yollari+=("$y")
+    else yollar+=("$y"); fi
+  done
+  if [ -n "${TUR_GOREV_DIZINI:-}" ]; then
+    for y in GOREV.md kabul.sh ONCEKI_ACTIVE_TURN.md; do
+      [ ! -f "$TUR_GOREV_DIZINI/$y" ] || gorev_yollari+=("$TUR_GOREV_DIZINI/$y")
+    done
+  fi
+  # Başka bir ajanın sahnesini kapanış commit'ine katma.
+  staged=$(git diff --cached --name-only)
+  [ -z "$staged" ] || { echo "Kapanış kaydedilmedi: sahnede dosya var; git diff --cached --name-only ile incele." >&2; return 1; }
+  if [ "${#gorev_yollari[@]}" -gt 0 ]; then git add -f -- "${gorev_yollari[@]}" || return 1; fi
+  [ "${#yollar[@]}" -gt 0 ] || return 0
+  git add -- "${yollar[@]}" || return 1
+  git diff --cached --quiet && return 0
+  git commit -q -m "docs(Tur${NO:-00}): defter mührü ve köprü kaydı
+
+${KARAR_SATIRI:-kapanış kaydı}
+Otomatik — inceleme, mühür ve köprü kayıtları." || {
+    echo "Kapanış commit'i reddedildi; git status --short ile incele." >&2; return 1;
+  }
+  echo "defter mührü ve köprü kaydı commit'lendi ($(git rev-parse --short HEAD))" >&2
+}
 
 cd "$KOK" || exit 2
 [ -x "$UYG" ] || { echo "uygulayıcı adaptörü çalıştırılabilir değil: $UYG" >&2; exit 2; }
@@ -68,6 +124,7 @@ if [ -f "$ONARIM_DUR" ]; then
   exit 6
 fi
 rm -f "$DUR"; mkdir -p reports prompts
+blok_a_geri_yukle || exit 6
 
 log "başladı · dal=$DAL · tavan=$MAX_TUR tur / $SURE_DK dk"
 log "mod=$MOD · uygulayıcı=$(basename "$UYG") · inceleyici=$(basename "$INC")"
@@ -82,7 +139,7 @@ log "mod=$MOD · uygulayıcı=$(basename "$UYG") · inceleyici=$(basename "$INC"
 # ONCE isliyoruz ki onceki kosunun fazi bu kosunun hedefine sayilmasin.
 if [ -s .tur-faz-sonuc ] && [ -f "$YOLH" ] && [ -x "$YH" ]; then
   _KK=$(head -1 .tur-faz-sonuc)
-  _KNO=$(ls -1 reports 2>/dev/null | sed -n "s/^${PROJE}_[A-Za-z0-9]*_Tur0*\([0-9]\{1,\}\)_[A-Za-z0-9_]*raporu\.md$/\1/p" | sort -n | tail -1)
+  _KNO=$(son_no)
   if "$YH" --dosya "$YOLH" uygula .tur-faz-sonuc --tur "Tur${_KNO:-?}" >/dev/null 2>&1; then
     log "kesilmiş koşudan kalan karar işlendi (Tur${_KNO:-?}): $_KK"
   else
@@ -139,7 +196,7 @@ pointer_no(){
 # yazdi ve gece boyu hic tur kosulmadi.
 yolh_etiket(){ case "${1#$2/}" in /*) printf '%s' "$1";; *) printf '%s' "${1#$2/}";; esac; }
 
-son_no(){ ls -1 reports 2>/dev/null | sed -n "s/^${PROJE}_[A-Za-z0-9]*_Tur0*\([0-9]\{1,\}\)_[A-Za-z0-9_]*raporu\.md$/\1/p" | sort -n | tail -1; }
+# son_no yalnız uygulayıcı raporlarını sayar; inceleyicinin yanlış adını onarmaz/silmez.
 
 for (( t=1; t<=MAX_TUR; t++ )); do
   [ "$GITHUB" = 1 ] && bash "$GH" komut 2>/dev/null | while read -r _k _r; do log "GitHub komutu: /tur $_k${_r:+ $_r}"; done
@@ -175,7 +232,7 @@ for (( t=1; t<=MAX_TUR; t++ )); do
   # ('FAZ_ID: **F31**') eski desen eslesmiyordu ve FAZ_ID '—' oluyordu; bu da
   # inceleyici talimatina '—' olarak geciyor, faz sayaci ilerlemiyor ve kosu
   # sessizce tavana kadar bosa donuyordu. Olculdu 11 Eyl 2026, PROJED Tur111.
-  FAZ_ID=$(grep -m1 -oE 'FAZ_ID:[[:space:]*_`"'"'"']*[FG][0-9]+' "$GIRDI_PROMPT" 2>/dev/null | grep -oE '[FG][0-9]+')
+  FAZ_ID=$(grep -m1 -oE 'FAZ_ID:[[:space:]*_`"'"'"']*'"${FAZ_KIMLIK_ERE}" "$GIRDI_PROMPT" 2>/dev/null | grep -oE "${FAZ_KIMLIK_ERE}")
   FAZ_ID="${FAZ_ID:-—}"
   export TUR_FAZ_ID="$FAZ_ID"   # kapı kiti: gözetimsiz çekirdek beyanı etkin fazı göstermeli
   [ "$YOLH_VAR" = 1 ] && log "faz kimliği: $FAZ_ID"
@@ -227,7 +284,7 @@ for (( t=1; t<=MAX_TUR; t++ )); do
   # KAPSAM: yalnız `F<sayı>` biçimli etiketler; serbest etiket (FazB, Sprint3…) ve
   # yalnız yazımı farklı olan aynı numara (F1 ↔ F01) DOKUNULMAZ — adlandırma
   # sözleşmesi bozulmasın.
-  if [ -z "${PFAZ:-}" ] && [ "$FAZ_ID" != "—" ]      && printf '%s' "$FAZ" | grep -qE '^[FG][0-9]+$'      && [ "$FAZ" != "$FAZ_ID" ]; then
+  if [ -z "${PFAZ:-}" ] && [ "$FAZ_ID" != "—" ]      && printf '%s' "$FAZ" | grep -qE "^${FAZ_KIMLIK_ERE}$"      && [ "$FAZ" != "$FAZ_ID" ]; then
     log "faz rapor adı için FAZ_ID'den alındı: $FAZ → $FAZ_ID (prompt dosya adı taşımıyordu)"
     FAZ="$FAZ_ID"
     RAPOR="reports/${PROJE}_${FAZ}_Tur${NO}_raporu.md"
@@ -325,6 +382,13 @@ for (( t=1; t<=MAX_TUR; t++ )); do
     log "   commit'e girecek; defterin 'dosyalar' satırı bunu istemiyorsa inceleyici reddetmeli"
   fi
   # shellcheck disable=SC2086
+  if [ -n "${TUR_GOREV_DIZINI:-}" ]; then
+    # .tur-* gitignore kuralı görev sözleşmesini kayıtsız bırakmasın.
+    # Force yalnız görev köprüsü ve uygulayıcının mutasyon manifestine uygulanır.
+    for _gf in GOREV.md YOL_HARITASI.md kabul.sh ONCEKI_ACTIVE_TURN.md mutasyon.json; do
+      [ ! -f "$TUR_GOREV_DIZINI/$_gf" ] || git add -f -- "$TUR_GOREV_DIZINI/$_gf"
+    done
+  fi
   git add -- $IZINLI_YOLLAR 2>/dev/null
   if ! git diff --cached --quiet 2>/dev/null; then
     if git commit -q -m "Tur${NO}: gözetimsiz döngü turu
@@ -378,7 +442,7 @@ Otomatik commit — insan incelemesi bekliyor."; then log "commit $(git log -1 -
     log "DUR — turda değişiklik var: yarım iş kalmasın diye inceleyici koşuyor, ardından durulacak"
   fi
   SON=$(printf '%02d' $((10#$NO + 1)))
-  SABLON="${TUR_TALIMAT_SABLON:-$HOME/.agents/skills/tur/resources/inceleyici_talimat.md}"
+  SABLON="${TUR_TALIMAT_SABLON:-$TUR_BECERI_KOK/resources/inceleyici_talimat.md}"
   [ -f "$SABLON" ] || { log "inceleyici şablonu yok: $SABLON"; break; }
   [ -f ACIK_SORUNLAR.md ] || printf '# Açık Sorunlar\n\n_(henüz yok)_\n' > ACIK_SORUNLAR.md
   sed -e "s|{KOK}|$KOK|g" -e "s|{DAL}|$DAL|g" -e "s|{MOD}|$MOD|g" \
@@ -389,7 +453,7 @@ Otomatik commit — insan incelemesi bekliyor."; then log "commit $(git log -1 -
       "$SABLON" > .tur-inceleyici.md
   # Projeye özgü inceleyici notu talimata tam bir kez eklenir. Çift ekleme aynı
   # 4.8 KB'lık PROJEC notunu her inceleme promptunda iki kez taşıyordu.
-  _INOT="${TUR_PROFILLER:-$HOME/.agents/skills/tur/profiller}/$PROJE.inceleyici-not.md"
+  _INOT="${TUR_PROFILLER:-$TUR_BECERI_KOK/profiller}/$PROJE.inceleyici-not.md"
   [ -f "$_INOT" ] && { printf '\n## 7. Proje notu — %s (bağlayıcı)\n\n' "$PROJE"; cat "$_INOT"; } >> .tur-inceleyici.md
 
   # 5.14.0 — BAYAT ACIK SORUN, UYARI DEGIL GOREV. Doktor bunlari sayiyordu ama
@@ -462,7 +526,10 @@ PY
     fi
   fi
   _HEAD_INC=$(git rev-parse HEAD 2>/dev/null || echo yok)
+  _RAPOR_ONCE=$(python3 -I "$RAPOR_ARACI" anlik --proje "$PROJE")
   "$INC" .tur-inceleyici.md .tur-ozet.md; rc=$?
+  # Başlığı yanlış/eksik olsa da bu aralıkta yazılan raporun tarafı bellidir.
+  printf '%s' "$_RAPOR_ONCE" | python3 -I "$RAPOR_ARACI" kaydet --proje "$PROJE" --gunluk "$GUNLUK"
   # 23 Eyl 2026 — İNCELEYİCİ ROL SINIRI (PROJEG Tur01: Codex inceleyici ürün kodunu kendisi düzeltip
   # commit'ledi). Geri alınmaz — düzeltme doğru olabilir — ama görünür kılınır; insan karar verir.
   if [ "$_HEAD_INC" != yok ] && [ "$(git rev-parse HEAD 2>/dev/null)" != "$_HEAD_INC" ]; then
@@ -487,6 +554,7 @@ PY
   fi
   OZET=$(head -c 800 .tur-ozet.md 2>/dev/null)
   { echo; echo "### Tur${NO} — inceleyici özeti"; echo "$OZET"; } >> "$GUNLUK"
+  blok_a_geri_yukle || break
   # DONGU_BITTI: inceleyici kosunun bittigine hukmetti. AMA once MUHUR atilir.
   # Olculdu 12 Eyl 2026, PROJED: inceleyici F43'u 16/16 ve tam paket 1960/1960 ile
   # dogruladi, ".tur-faz-sonuc" dosyasina "F43 bitti · kanit" yazdi VE ayni ozette
@@ -521,21 +589,6 @@ PY
   [ "$ONCEKI_HASH" = "$YENI_HASH" ] && { log "ACTIVE_TURN.md değişmedi — kısır döngü riski, duruluyor"; break; }
   log "inceleyici tamam → Tur${SON} promptu hazır"
 
-  # ── BLOK A KORUMASI (5.34.0) ───────────────────────────────────────────
-  # Donmuş Blok A'yı model değil sürücü yerleştirir. Ölçüldü 19 Eyl 2026, PROJEF:
-  # bir günde üç kayma, üç biçim (fazla boş satır · yazım bozulması · eski sürüme dönüş);
-  # "bayt bayt kopyala" kuralı yazılıydı ve durdurmadı. Dosya yoksa koruma kapalıdır.
-  # Bilinçli Blok A yükseltmesi = profildeki donmuş dosyayı insan günceller.
-  _BLOKA_DOS="${TUR_BLOKA_DOSYASI:-$(dirname "$(dirname "$YH")")/profiller/${PROJE}.blok-a.md}"
-  if [ -f "$_BLOKA_DOS" ]; then
-    _BLOKA_SONUC=$(python3 "$(dirname "$YH")/blok-a-sabitle.py" --donmus "$_BLOKA_DOS" --proje "$PROJE" prompts 2>&1); _BLOKA_RC=$?
-    case "$_BLOKA_RC:$_BLOKA_SONUC" in
-      0:*"geri yüklendi"*) log "⚠ Blok A: inceleyici kaydırdı → sürücü geri yükledi · $_BLOKA_SONUC" ;;
-      0:*) : ;;
-      *) log "⚠ Blok A koruması çalışmadı (rc=$_BLOKA_RC): $_BLOKA_SONUC" ;;
-    esac
-  fi
-
   # ── TUR SAĞLIK KONTROLÜ ────────────────────────────────────────────────
   # Bir tur "başarılı" (rc=0) dönüp yine de HİÇBİR İŞ YAPMAMIŞ olabilir: adaptör
   # sözleşmesi yalnız "süreç hatasız bitti" der, "iş yapıldı" demez. Bu blok o
@@ -551,7 +604,7 @@ PY
     if ! grep -qm1 '^=== BLOK B' prompts/ACTIVE_TURN.md 2>/dev/null; then
       _SU="$_SU blokB-ayracı-yok"
     elif [ -n "$ONCEKI_BLOKA" ] && [ "$ONCEKI_BLOKA" != "$_YENI_BLOKA" ]; then
-      _SU="$_SU blokA-değişti(önbellek-kırıldı)"
+      _SU="$_SU blokA-değişti(girdi-bütünlüğü; önbellek-kullanımı-ölçülmedi)"
     fi
     _BB=$(awk 'f{print} /^=== BLOK B/{f=1}' prompts/ACTIVE_TURN.md 2>/dev/null | wc -c | tr -d ' ')
     [ "${_BB:-0}" -gt "${TUR_BLOKB_TAVAN:-6144}" ] && _SU="$_SU blokB-büyük(${_BB}B)"
@@ -663,17 +716,7 @@ PY
     # 2026, PROJEA: bagimsiz denetim dal ucuna (b633973) inip F33-F40'i "GEÇTİ ama
     # MÜHÜRSÜZ" gordu — kapilar yesildi, defter o commit'te hala [ ] diyordu.
     # Artik muhur kendi commit'ini aliyor: tarih kendi icinde tutarli kaliyor.
-    if [ "$MOD" != kopru ] && [ "${TUR_COMMIT:-1}" != 0 ]; then
-      git add -- "$YOLH" ACIK_SORUNLAR.md CURRENT_STATE.md ARCHIVE_LOG.md prompts reports 2>/dev/null
-      if ! git diff --cached --quiet 2>/dev/null; then
-        git commit -q -m "docs(Tur${NO}): defter mührü ve köprü kaydı
-
-${KARAR_SATIRI:-karar yazılmadı}
-Otomatik — kod commit'i bir önceki, bu onun defter karşılığı." 2>/dev/null \
-          && log "defter mührü commit'lendi ($(git rev-parse --short HEAD))" \
-          || log "UYARI: defter mührü commit'lenemedi — elle bak"
-      fi
-    fi
+    kopru_kaydet || break
 
     # 5.36.0 — GitHub kipi: faz bu turda mühürlendiyse PR'ı birleştir (ya da bekle ve dur)
     if [ "$GITHUB" = 1 ] && [ "$FAZ_ID" != "—" ] && grep -qE "^## \[x\] $FAZ_ID " "$YOLH" 2>/dev/null; then
@@ -715,4 +758,5 @@ if [ "${YOLH_VAR:-0}" = 1 ]; then
 fi
 log "bitti · $(( ($(date +%s)-BAS)/60 ))dk · dal=$DAL · toplam $TOP_TOK token / \$$TOP_USD"
 log "incele: git log --oneline $DAL   ·   günlük: $GUNLUK"
+kopru_kaydet || exit 6
 command -v osascript >/dev/null && osascript -e "display notification \"Döngü bitti — $DAL\" with title \"tur-promptu\"" 2>/dev/null

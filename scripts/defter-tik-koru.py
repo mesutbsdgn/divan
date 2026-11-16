@@ -17,7 +17,12 @@ import pathlib
 import re
 import sys
 
-BASLIK = re.compile(r"^## \[(.)\] (F\d+)\b")
+# -I altında da yalnız fiziksel beceri kökünden içe aktar.
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from faz_kimlik import FAZ_KIMLIK_RE
+
+BASLIK = re.compile(rf"^## \[(.)\] ({FAZ_KIMLIK_RE})\b")
 
 
 def fazlar(satirlar):

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tur-doktor.sh — tur-promptu sağlık denetimi.
+# tur-doktor.sh — dongu (eski ad: tur) sağlık denetimi.
 #
 # Tanımlı BÜTÜN profilleri tarar; her projenin köprüsünü, dalını, işaretçisini ve
 # adaptörlerini denetler; sonra projeler ARASI çakışmaları arar (aynı dizin, iç içe
@@ -8,11 +8,37 @@
 #
 #   tur-doktor                bütün profiller
 #   tur-doktor PROJEA PROJEF   yalnız bunlar
+#   tur-doktor --ozet         yalnız özet tablo + HATA listesi (kısa)
+#   tur-doktor --json         makine okunur çıktı (araç/CI için)
+#   tur-doktor --hata         yalnız HATA satırları
+#   tur-doktor --kurulum      yalnız kurulum denetimi (PATH, ajan bağlantıları)
 #
 # Çıkış kodu: 0 temiz (uyarı olabilir) · 1 en az bir HATA var
 set -uo pipefail
-PROFILLER="${TUR_PROFILLER:-$HOME/.agents/skills/tur/profiller}"
-VERI=$(mktemp); trap 'rm -f "$VERI"' EXIT
+_TUR_KAYNAK="${BASH_SOURCE[0]}"
+while [ -L "$_TUR_KAYNAK" ]; do
+  _TUR_BAG=$(readlink "$_TUR_KAYNAK") || exit 2
+  case "$_TUR_BAG" in /*) _TUR_KAYNAK="$_TUR_BAG";;
+    *) _TUR_KAYNAK="$(dirname "$_TUR_KAYNAK")/$_TUR_BAG";; esac
+done
+export TUR_BECERI_KOK="${TUR_BECERI_KOK:-$(cd "$(dirname "$_TUR_KAYNAK")/.." && pwd -P)}"
+. "$TUR_BECERI_KOK/scripts/profil-yukle.sh" || exit 2
+PROFILLER="${TUR_PROFILLER:-$TUR_BECERI_KOK/profiller}"
+MOD=tam; ADLAR=()
+for a in "$@"; do
+  case "$a" in
+    --ozet) MOD=ozet;; --json) MOD=json;; --hata) MOD=hata;; --kurulum) MOD=kurulum;;
+    --*) echo "bilinmeyen bayrak: $a" >&2; exit 2;;
+    *) ADLAR+=("$a");;
+  esac
+done
+set -- "${ADLAR[@]+"${ADLAR[@]}"}"
+VERI=""
+if ! VERI=$(mktemp) || [ -z "$VERI" ] || [ ! -f "$VERI" ]; then
+  echo "doktor: geçici dosya oluşturulamadı; denetim başlatılmadı" >&2
+  exit 2
+fi
+trap '[ -n "$VERI" ] && [ -f "$VERI" ] && rm -f -- "$VERI"' EXIT
 
 # Profilleri alt kabukta sourceleyip değerleri TSV olarak dök ($HOME açılmış hâlde).
 for f in "$PROFILLER"/*.env; do
@@ -24,7 +50,7 @@ for f in "$PROFILLER"/*.env; do
     [ "$istendi" = 1 ] || continue
   fi
   (
-    set -a; . "$f" >/dev/null 2>&1; set +a
+    tur_profil_yukle "$f" || exit 2
     kok="${TUR_KOK:-}"; kok="${kok/#\$HOME/$HOME}"
     printf '%s\t' "$ad" "${TUR_PROJE:-}" "$kok" "${TUR_FAZ:-}" "${TUR_IZINLI_YOLLAR:-}" \
       "${TUR_MOD:-kod}" "${TUR_ETKIN:-1}" "${TUR_UYGULAYICI_RUNNER:-}" \
@@ -33,18 +59,20 @@ for f in "$PROFILLER"/*.env; do
       "${TUR_KAPI_ZORUNLU:-1}" "${TUR_BAGLANTI_ZORUNLU:-1}" "${TUR_KAPI_NOT:-}" \
       "${TUR_KAPI_DURUM:-}" "${TUR_KAPI_TUR_SONU:-}"
     printf '\n'
-  ) >> "$VERI"
+  ) >> "$VERI" || exit 2
 done
 
 [ -s "$VERI" ] || { echo "denetlenecek profil yok ($PROFILLER)" >&2; exit 1; }
 
-TUR_BECERI_KOK="$(cd "$(dirname "$0")/.." && pwd)" \
-TUR_IKILI="$(cd "$(dirname "$0")" && pwd)/tur-ikili.py" TUR_PROFILLER="$PROFILLER" \
-PROFILLER="$PROFILLER" python3 - "$VERI" <<'PY'
+TUR_IKILI="$TUR_BECERI_KOK/scripts/tur-ikili.py" TUR_PROFILLER="$PROFILLER" \
+PROFILLER="$PROFILLER" TUR_DOKTOR_MOD="$MOD" python3 - "$VERI" <<'PY'
 import collections, hashlib, json, os, pathlib, re, subprocess, sys
 
 VERI = pathlib.Path(sys.argv[1])
 KOK_SKILL = pathlib.Path(os.environ.get("TUR_BECERI_KOK") or pathlib.Path(os.environ.get("PROFILLER")).parent)  # 5.35.0: profil klasörü başka yerdeyse de doğru
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(KOK_SKILL / "scripts"))
+from rapor_rolu import uygulayici_raporlari
 YH = KOK_SKILL / "scripts" / "yol-haritasi.py"
 
 ALANLAR = ("ad proje kok faz izinli mod etkin uygulayici inceleyici surucu "
@@ -65,6 +93,12 @@ for satir in VERI.read_text(encoding="utf-8").splitlines():
     projeler.append(dict(zip(ALANLAR, p)))
 
 HATA, UYARI, KURULMAMIS = [], [], []
+MOD = os.environ.get("TUR_DOKTOR_MOD", "tam")
+_GERCEK_STDOUT = sys.stdout
+if MOD in ("ozet", "json", "hata", "kurulum"):
+    sys.stdout = open(os.devnull, "w")   # ayrıntıyı sustur; sonda yalnız istenen basılır
+PROJE_SATIR = {}                          # proje -> ekrana basılacak satırlar
+PROJE_DURUM = {}                          # proje -> "temiz|uyarı|hata|kilitli|kurulmamış"
 
 def hata(ad, mesaj, cozum=""):
     HATA.append((ad, mesaj, cozum))
@@ -81,7 +115,7 @@ _, ps, _ = kos("bash", "-lc", "pgrep -fl '^bash .*scripts/tur-dongu' || true")
 kosanlar = ps
 
 print("═" * 74)
-print(f"tur-promptu sağlık denetimi · {len(projeler)} profil")
+print(f"dongu sağlık denetimi · {len(projeler)} profil")
 print("═" * 74)
 
 for pr in projeler:
@@ -121,6 +155,8 @@ for pr in projeler:
     _, kirli, _ = kos("git", "status", "--porcelain", cwd=kok)
     kirli_n = len([x for x in kirli.splitlines() if x.strip()])
     pr["dal"] = dal
+    _, _gc, _ = kos("git", "rev-parse", "--path-format=absolute", "--git-common-dir", cwd=kok)
+    pr["repo"] = os.path.realpath(_gc) if _gc else ""
 
     if not dal:
         hata(ad, f"detached HEAD ({sha}) — döngü dal adı olmadan koşmaz",
@@ -168,7 +204,7 @@ for pr in projeler:
         satirlar.append("✗ köprü: ACTIVE_TURN.md yok/boş")
     else:
         # işaretçi tazeliği
-        raporlar = [f.name for f in reports.glob(f"{pr['proje']}_*_Tur*_raporu.md")]
+        raporlar = [f.name for f in uygulayici_raporlari(reports, pr['proje'])]
         nolar = [n for n in (tur_no(x) for x in raporlar) if n]
         son = max(nolar) if nolar else 0
         icerik = aktif.read_text(encoding="utf-8", errors="replace")
@@ -199,7 +235,7 @@ for pr in projeler:
         elif pno <= son:
             hata(ad, f"işaretçi hizasız: ACTIVE_TURN Tur{pno:02d}, son rapor Tur{son:02d} — "
                      f"sonraki tur promptu üretilmemiş, döngü başlamaz",
-                 f"tur baslat/faz bunu KENDİ koşturur (5.7.0). Yalnız hizalayıp durmak için: "
+                 f"tur baslat bunu kendiliğinden onarır (faz da aynı yolu kullanır). Yalnız hizalayıp durmak için: "
                  f"tur devral {ad}")
             satirlar.append(f"✗ işaretçi: Tur{pno:02d} hizasız (son rapor Tur{son:02d})")
         else:
@@ -210,7 +246,7 @@ for pr in projeler:
         # ayni dizinde yasayan iki farkli projenin raporlari ikiz sanilir
         # (olculdu: projec.v3 icinde PROJEJ_* ve PROJEC_* raporlari).
         gruplar = collections.defaultdict(list)
-        for f in reports.glob("*_raporu.md"):
+        for f in uygulayici_raporlari(reports, pr['proje']):
             n = tur_no(f.name)
             onek = f.name.split("_")[0]
             if n and onek == pr["proje"]:
@@ -521,7 +557,14 @@ for pr in projeler:
             satirlar.append("✗ TUR_SURUCU yolu yok")
 
     # --- izinli yollar gerçekten var mı
-    yok = [y for y in pr["izinli"].split() if not (d / y).exists()]
+    import glob as _glob
+    def _var(y):
+        # ':(glob)*.py' gibi git pathspec'i ya da * ? [ içeren desen yol değildir: desenle ara
+        desen = re.sub(r"^:\((?:glob|top|literal)[^)]*\)", "", y).lstrip(":/")
+        if any(c in desen for c in "*?["):
+            return bool(_glob.glob(str(d / desen), recursive=True))
+        return (d / desen).exists()
+    yok = [y for y in pr["izinli"].split() if not _var(y)]
     if yok and pr["mod"] != "kopru":
         uyari(ad, f"TUR_IZINLI_YOLLAR içinde olmayan yol: {' '.join(yok)}")
         satirlar.append(f"⚠ izinli yollar: {' '.join(yok)} yok")
@@ -553,7 +596,12 @@ for pr in projeler:
         if rc == 0:
             satirlar.append(f"· yol haritası: {out.split(':')[-1].strip()}")
         else:
-            hata(ad, f"yol haritası biçimi bozuk: {yh_yol.name}",
+            _bas = len(re.findall(r"(?m)^#{2,3}\s+\[.\]\s+\S+", yh_yol.read_text(encoding="utf-8", errors="replace")))
+            _ek = ""
+            if "hiç faz yok" in (out + err) and _bas:
+                _ek = (f" — {_bas} başlık var ama faz kimliği kanonik dilbilgisine uymuyor "
+                       f"(ör. 'UX-D1'): ayrıştırıcı hiçbirini faz saymıyor")
+            hata(ad, f"yol haritası biçimi bozuk: {yh_yol.name}{_ek}",
                  f"{YH} --dosya {yh_yol} dogrula")
             satirlar.append("✗ yol haritası bozuk")
     else:
@@ -685,27 +733,213 @@ for proje, adlar in ad_esle.items():
               "dizinler ayrıysa dosyalar çakışmaz ama karışıklık kaçınılmaz; ad ver")
         print(f"  ⚠ aynı proje adı '{proje}': {', '.join(adlar)}")
 
+# AYNI DAL yalnız AYNI DEPODA çakışmadır: farklı depolardaki 'main' birbirine dokunmaz.
+# (Eski sürüm yalnız dal adına bakıyordu: PROJEK/PROJEH/PROJEF farklı depolar
+# olduğu hâlde "aynı dal main" HATASI veriyordu — sahte alarm, ölçüldü 17 Eki 2026.)
 dal_esle = collections.defaultdict(list)
 for p in canli:
     if p.get("dal"):
-        dal_esle[p["dal"]].append(p["ad"])
-for dal, adlar in dal_esle.items():
+        dal_esle[(p.get("repo") or p["kok"], p["dal"])].append(p["ad"])
+for (_repo, dal), adlar in dal_esle.items():
     if len(adlar) > 1:
         carpisma += 1
-        hata(" & ".join(adlar), f"AYNI DAL: '{dal}' — iki döngü aynı dala commit atar",
+        hata(" & ".join(adlar), f"AYNI DEPODA AYNI DAL: '{dal}' — iki döngü aynı dala commit atar",
              "her profil kendi dalında koşmalı")
-        print(f"  ✗ aynı dal '{dal}': {', '.join(adlar)}")
+        print(f"  ✗ aynı depoda aynı dal '{dal}': {', '.join(adlar)}")
 
 if carpisma == 0:
     print("  ✓ çakışma yok")
 
+# ── KURULUM DENETİMİ ──────────────────────────────────────────────────────
+# Doktor yalnız projeleri değil KENDİ kurulumunu da denetler: kısayollar, ajan
+# bağlantıları, profillerdeki yollar. (Ad değiştirme sırasında ~/.local/bin/tur
+# kırıldı ve hiçbir denetim yakalamadı — bu bölüm o boşluk için, 17 Eki 2026.)
+KURULUM = []   # (durum, mesaj, çözüm)  durum: ok|uyari|hata
+def kur(durum, mesaj, cozum=""):
+    KURULUM.append((durum, mesaj, cozum))
+
+HOME = pathlib.Path.home()
+ben = KOK_SKILL.name
+fm = (KOK_SKILL / "SKILL.md")
+if fm.is_file():
+    mm = re.search(r"(?m)^name:\s*(\S+)", fm.read_text(encoding="utf-8", errors="replace"))
+    if mm and mm.group(1) != ben:
+        kur("uyari", f"SKILL.md adı '{mm.group(1)}' ama dizin adı '{ben}'", "ikisini eşitle")
+    else:
+        kur("ok", f"skill adı tutarlı: {ben}")
+import shutil
+for exe in ("git", "python3"):
+    kur("ok" if shutil.which(exe) else "hata", f"{exe}: {shutil.which(exe) or 'YOK'}")
+
+# PATH kısayolları
+for k in ("tur", "tur-baslat", "tur-arastir", "tur-doktor"):
+    y = HOME / ".local" / "bin" / k
+    if not (y.exists() or y.is_symlink()):
+        hedef = f"scripts/{k}.sh" if k in ("tur-arastir", "tur-doktor") else f"bin/{k}"
+        kur("uyari", f"~/.local/bin/{k} yok", f"ln -s {KOK_SKILL}/{hedef} ~/.local/bin/{k}")
+    elif not y.exists():
+        kur("hata", f"~/.local/bin/{k} KIRIK bağlantı → {os.readlink(y)}",
+            f"ln -sfn <doğru hedef> ~/.local/bin/{k}")
+    elif not os.access(y, os.X_OK):
+        kur("hata", f"~/.local/bin/{k} çalıştırılabilir değil", f"chmod +x {y}")
+    else:
+        kur("ok", f"kısayol ~/.local/bin/{k} → {os.path.realpath(y).replace(str(HOME), '~')}")
+
+# ~/.local/bin içindeki betikler artık var olmayan skill yollarına bakıyor mu?
+for f in sorted((HOME / ".local" / "bin").glob("tur*")):
+    if f.is_symlink() or not f.is_file() or f.stat().st_size > 60000 or ".yedek" in f.name or "eski" in f.name:
+        continue
+    try:
+        metin = f.read_text(encoding="utf-8", errors="ignore")
+    except Exception:
+        continue
+    for m in set(re.findall(r"\$HOME/\.agents/skills/([A-Za-z0-9_-]+)", metin)):
+        if not (HOME / ".agents" / "skills" / m).exists():
+            kur("hata", f"{f.name}: var olmayan skill yoluna bakıyor: ~/.agents/skills/{m}",
+                f"yolu '{ben}' olarak güncelle")
+
+# Ajan skill dizinleri
+AJANLAR = {"Claude": ".claude/skills", "Codex": ".codex/skills", "OpenCode": ".config/opencode/skills",
+           "OpenClaw": ".openclaw/skills", "Antigravity": ".gemini/antigravity/skills",
+           "Gemini/config": ".gemini/config/skills"}
+for ajan, rel in AJANLAR.items():
+    d_ = HOME / rel
+    if not d_.is_dir():
+        kur("uyari", f"{ajan}: {rel} dizini yok"); continue
+    bag = d_ / ben
+    if not (bag.exists() or bag.is_symlink()):
+        kur("uyari", f"{ajan}: '{ben}' bağlı değil", f"ln -sfn {KOK_SKILL} {bag}")
+    elif os.path.realpath(bag) != os.path.realpath(KOK_SKILL):
+        kur("hata", f"{ajan}: '{ben}' başka yere bakıyor → {os.path.realpath(bag)}", f"ln -sfn {KOK_SKILL} {bag}")
+    else:
+        kur("ok", f"{ajan}: '{ben}' bağlı")
+    kirik = [x.name for x in d_.iterdir() if x.is_symlink() and not x.exists()]
+    if kirik:
+        kur("uyari", f"{ajan}: {len(kirik)} kırık skill bağlantısı ({', '.join(sorted(kirik)[:4])}…)",
+            "unlink ile kaldır (hedefleri silinmiş)")
+    eski = d_ / "tur"
+    if (eski.exists() or eski.is_symlink()) and ben != "tur":
+        kur("uyari", f"{ajan}: eski ad 'tur' hâlâ kayıtlı — aynı skill iki kez görünür", f"unlink {eski}")
+
+# Sabit yazılmış eski yollar için uyumluluk bağlantısı (profiller, githook'lar buna bağlı)
+eskiyol = HOME / ".agents" / "skills" / "tur"
+if ben != "tur":
+    if eskiyol.is_symlink() and os.path.realpath(eskiyol) == os.path.realpath(KOK_SKILL):
+        kur("ok", "uyumluluk bağlantısı ~/.agents/skills/tur → " + ben)
+    else:
+        kur("hata", "~/.agents/skills/tur uyumluluk bağlantısı yok — profiller/githook'lar eski yola bakıyor",
+            f"ln -s {ben} ~/.agents/skills/tur")
+
+# Profillerde ölü skill yolu
+for f in sorted(pathlib.Path(os.environ["PROFILLER"]).glob("*.env")):
+    for m in set(re.findall(r"(?:\$HOME|%s)/\.agents/skills/([A-Za-z0-9_./-]+)" % re.escape(str(HOME)),
+                            f.read_text(encoding="utf-8", errors="ignore"))):
+        hedef = HOME / ".agents" / "skills" / m.rstrip("/")
+        if not hedef.exists():
+            kur("hata", f"profil {f.name}: var olmayan yol ~/.agents/skills/{m}", "yolu düzelt")
+
 # ── ÖZET ──────────────────────────────────────────────────────────────────
+sys.stdout = _GERCEK_STDOUT
+
+def _proje_say(ad):
+    h = sum(1 for a, m, *_ in HATA if ad in a.split(" & ") and not _onarilabilir(m))
+    u = sum(1 for a, *_ in UYARI if ad in a.split(" & ") or a.startswith(ad + " ⊃") or (" ⊃ " in a and ad in a.split(" ⊃ ")))
+    return h, u
+
+# `tur baslat` işaretçi hizasızlığını KENDİLİĞİNDEN onarır (OTO_DEVRAL): bu yüzden toplu
+# görünümlerde (--ozet/--hata/--json) gerçek HATA sayılmaz, "onarılabilir" ayrı gösterilir.
+# Tam rapor ve tur-baslat'ın ayrıştırdığı HATA satırları DEĞİŞMEZ.
+def _onarilabilir(m):
+    return "işaretçi hizasız" in m
+
+ONAR = [h for h in HATA if _onarilabilir(h[1])]
+GERCEK = [h for h in HATA if not _onarilabilir(h[1])]
+
+satir_tablo = []
+for pr in projeler:
+    ad = pr["ad"]
+    if pr["etkin"] == "0":
+        satir_tablo.append((ad, "kilitli", 0, 0))
+    elif any(k == ad for k, _ in KURULMAMIS):
+        satir_tablo.append((ad, "kurulmamış", 0, 0))
+    else:
+        h, u = _proje_say(ad)
+        o = sum(1 for a, m, *_ in HATA if ad in a.split(" & ") and _onarilabilir(m))
+        durum = "HATA" if h else ("onarılabilir" if o else ("uyarı" if u else "temiz"))
+        satir_tablo.append((ad, durum, h, u))
+
+def tablo():
+    print("\nproje özeti")
+    print(f"  {'proje':<14}{'durum':<12}{'hata':>5}{'uyarı':>7}")
+    for ad, dm, h, u in satir_tablo:
+        isaret = {"HATA": "✗", "onarılabilir": "↻", "uyarı": "⚠", "temiz": "✓"}.get(dm, "·")
+        print(f"  {ad:<14}{isaret} {dm:<10}{h:>5}{u:>7}")
+    kh = sum(1 for d_, *_ in KURULUM if d_ == "hata"); ku = sum(1 for d_, *_ in KURULUM if d_ == "uyari")
+    print(f"  {'(kurulum)':<14}{'✗' if kh else ('⚠' if ku else '✓')} {'HATA' if kh else ('uyarı' if ku else 'temiz'):<10}{kh:>5}{ku:>7}")
+
+def kurulum_yaz(sadece_sorun=False):
+    print("\n" + "═" * 74 + "\nkurulum denetimi\n" + "═" * 74)
+    for d_, m, c in KURULUM:
+        if sadece_sorun and d_ == "ok":
+            continue
+        print(f"  {'✓' if d_ == 'ok' else ('⚠' if d_ == 'uyari' else '✗')} {m}")
+        if c and d_ != "ok":
+            print(f"      → {c}")
+
+def hata_yaz():
+    if ONAR:
+        print(f"ONARILABİLİR ({len(ONAR)}) — işaretçi hizasız; `tur baslat` kendiliğinden onarır:")
+        for ad, m, c in ONAR:
+            print(f"  ↻ {ad}: {m.split(' — ')[0]}")
+        print()
+    if GERCEK:
+        print(f"HATA ({len(GERCEK)}) — bunlar düzeltilmeden döngü koşmaz ya da yanlış koşar:")
+        for ad, m, c in GERCEK:
+            print(f"  ✗ {ad}: {m}")
+            if c:
+                print(f"      → {c}")
+    for d_, m, c in KURULUM:
+        if d_ == "hata":
+            print(f"  ✗ kurulum: {m}")
+            if c:
+                print(f"      → {c}")
+
+KUR_HATA = any(d_ == "hata" for d_, *_ in KURULUM)
+
+if MOD == "json":
+    print(json.dumps({
+        "surum": (KOK_SKILL / "VERSION").read_text().strip() if (KOK_SKILL / "VERSION").is_file() else "",
+        "projeler": [dict(ad=a, durum=d_, hata=h, uyari=u) for a, d_, h, u in satir_tablo],
+        "hata": [dict(proje=a, mesaj=m, cozum=c) for a, m, c in GERCEK],
+        "onarilabilir": [dict(proje=a, mesaj=m, cozum=c) for a, m, c in ONAR],
+        "uyari": [dict(proje=a, mesaj=m, cozum=c) for a, m, c in UYARI],
+        "kurulmamis": [dict(ad=a, kok=k) for a, k in KURULMAMIS],
+        "kurulum": [dict(durum=d_, mesaj=m, cozum=c) for d_, m, c in KURULUM],
+        "kosan_dongu": bool(kosanlar)}, ensure_ascii=False, indent=2))
+    sys.exit(1 if (GERCEK or KUR_HATA) else 0)
+if MOD == "kurulum":
+    kurulum_yaz()
+    sys.exit(1 if KUR_HATA else 0)
+if MOD == "hata":
+    hata_yaz()
+    if not GERCEK and not KUR_HATA:
+        print("✓ gerçek HATA yok" + (f" ({len(ONAR)} onarılabilir)" if ONAR else ""))
+    sys.exit(1 if (GERCEK or KUR_HATA) else 0)
+
 print("\n" + "═" * 74)
 if kosanlar:
     print("ŞU AN KOŞAN DÖNGÜ VAR:")
     for s in kosanlar.splitlines():
         print(f"  {s[:110]}")
     print()
+
+if MOD == "ozet":
+    tablo()
+    print()
+    hata_yaz()
+    print(f"\nUYARI sayısı: {len(UYARI)} (ayrıntı için: tur doktor)  ·  kurulmamış profil: {len(KURULMAMIS)}")
+    print("═" * 74)
+    sys.exit(1 if (GERCEK or KUR_HATA) else 0)
 
 if KURULMAMIS:
     print(f"KURULMAMIŞ ({len(KURULMAMIS)}) — profil var, worktree yok. "
@@ -729,8 +963,10 @@ if UYARI:
 if not HATA and not UYARI and not KURULMAMIS:
     print("✓ hepsi temiz")
 
+kurulum_yaz(sadece_sorun=True)
+tablo()
 print("═" * 74)
 # Tek proje sorulduysa kurulmamis olmasi da engeldir; toplu taramada degildir.
 tekil_kurulmamis = bool(KURULMAMIS) and len(projeler) == 1
-sys.exit(1 if (HATA or tekil_kurulmamis) else 0)
+sys.exit(1 if (HATA or KUR_HATA or tekil_kurulmamis) else 0)
 PY

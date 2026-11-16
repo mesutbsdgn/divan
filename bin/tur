@@ -7,6 +7,7 @@
 #   tur liste                     tanımlı projeler
 #   tur kur PROJE                 worktree aç + köprüyü tohumla
 #   tur baslat PROJE [tur]        döngüyü koştur
+#   tur gorev PROJE|--dizin DİZİN "görev" [--kabul "KOMUT"] [--kuru]
 #   tur faz PROJE 4               yol haritasından 4 faz kapat, sonra dur
 #   tur devral PROJE [tur]        elle yapılan işi devral, işaretçiyi hizala
 #                                 (baslat/faz işaretçi hizasızsa bunu KENDİ koşturur)
@@ -38,7 +39,15 @@
 # Eski adlar çalışmaya devam eder: tur-baslat · tur-doktor
 set -uo pipefail
 
-KOK="$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")/.." && pwd)"
+_TUR_KAYNAK="${BASH_SOURCE[0]}"
+while [ -L "$_TUR_KAYNAK" ]; do
+  _TUR_BAG=$(readlink "$_TUR_KAYNAK") || exit 2
+  case "$_TUR_BAG" in /*) _TUR_KAYNAK="$_TUR_BAG";;
+    *) _TUR_KAYNAK="$(dirname "$_TUR_KAYNAK")/$_TUR_BAG";; esac
+done
+export TUR_BECERI_KOK="${TUR_BECERI_KOK:-$(cd "$(dirname "$_TUR_KAYNAK")/.." && pwd -P)}"
+KOK="$TUR_BECERI_KOK"
+. "$KOK/scripts/profil-yukle.sh" || exit 2
 BASLAT="$KOK/bin/tur-baslat"
 DOKTOR="$KOK/scripts/tur-doktor.sh"
 DOGRULA="$KOK/scripts/tur-dogrula.py"
@@ -54,7 +63,7 @@ profil_yukle(){
   local p="$PROFILLER/$1.env"
   [ -f "$p" ] || { echo "Profil yok: $1" >&2
     echo "Tanımlılar için:  tur liste" >&2; exit 1; }
-  set -a; . "$p"; set +a
+  tur_profil_yukle "$p" || exit 2
   TUR_KOK="${TUR_KOK/#\$HOME/$HOME}"
 }
 
@@ -78,6 +87,9 @@ case "$KOMUT" in
   baslat|kos)
            [ -n "${1:-}" ] || { echo "kullanım: tur baslat PROJE [tur sayısı]" >&2; exit 1; }
            exec "$BASLAT" "$@" ;;
+
+  gorev|görev)
+           exec python3 -I "$KOK/scripts/tur-gorev.py" "$@" ;;
 
   faz)     [ -n "${2:-}" ] || { echo "kullanım: tur faz PROJE <faz sayısı>" >&2; exit 1; }
            P="$1"; N="$2"; shift 2
@@ -160,7 +172,7 @@ case "$KOMUT" in
   github)  [ -n "${1:-}" ] && [ -n "${2:-}" ] || { echo "kullanım: tur github PROJE kur|durum|komut|bekci [--arka|--durdur]|dal F|olc|birlestir F" >&2; exit 1; }
            _GP="$1"; shift; _PR="$KOK/profiller/$_GP.env"
            [ -f "$_PR" ] || { echo "profil yok: $_PR" >&2; exit 1; }
-           set -a; . "$_PR" >/dev/null 2>&1; set +a
+           tur_profil_yukle "$_PR" || exit 2
            _GK="${TUR_KOK/#\$HOME/$HOME}"; cd "$_GK" || { echo "proje kökü yok: $_GK" >&2; exit 1; }
            export TUR_PROJE="$_GP"
            if [ "${1:-}" = bekci ]; then

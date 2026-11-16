@@ -8,7 +8,16 @@
 # Dört aşama: kanıt (betik) → eksenler (paralel ajan, web) → süzgeç (ajan) → kapı (betik).
 # Canlı yol haritası yalnız son aşamada, tüm denetimler geçerse değişir.
 set -uo pipefail
-KOKDIZ="${TUR_SKILL:-$HOME/.agents/skills/tur}"
+_TUR_KAYNAK="${BASH_SOURCE[0]}"
+while [ -L "$_TUR_KAYNAK" ]; do
+  _TUR_BAG=$(readlink "$_TUR_KAYNAK") || exit 2
+  case "$_TUR_BAG" in /*) _TUR_KAYNAK="$_TUR_BAG";;
+    *) _TUR_KAYNAK="$(dirname "$_TUR_KAYNAK")/$_TUR_BAG";; esac
+done
+export TUR_BECERI_KOK="${TUR_BECERI_KOK:-$(cd "$(dirname "$_TUR_KAYNAK")/.." && pwd -P)}"
+KOKDIZ="${TUR_SKILL:-$TUR_BECERI_KOK}"
+. "$KOKDIZ/scripts/faz-kimlik.sh" || exit 2
+. "$KOKDIZ/scripts/profil-yukle.sh" || exit 2
 PROFILLER="${TUR_PROFILLER:-$KOKDIZ/profiller}"
 RES="$KOKDIZ/resources"; SCR="$KOKDIZ/scripts"
 
@@ -18,10 +27,10 @@ listele(){ echo "Tanımlı profiller ($PROFILLER):"
     printf '  %-14s %s\n' "$(basename "${f%.env}")" "$(grep -m1 '^TUR_KOK=' "$f" | cut -d'"' -f2)"
   done; }
 [ "${1:-}" = "--liste" ] && { listele; exit 0; }
-[ $# -eq 0 ] && { echo "kullanım: tur-arastir <PROJE> [--hedef N] [--eksen a,b] [--aday N] [--sur DİZİN] [--kuru]" >&2; listele; exit 1; }
+[ $# -eq 0 ] && { echo "kullanım: tur-arastir <PROJE> [--aile F|G|UX-AI] [--hedef N] [--eksen a,b] [--aday N] [--sur DİZİN] [--kuru]" >&2; listele; exit 1; }
 
 PROJE="$1"; shift
-HEDEF=""; EKSENLER=""; ADAY=20; KURU=0; SUR=""
+HEDEF=""; EKSENLER=""; ADAY=20; KURU=0; SUR=""; FAZ_AILE_ARG=""
 # Adaptor disaridan degistirilebilir (Bolum C: saticidan bagimsizlik). Sinav bunu
 # sahte bir adaptorle degistirip agsiz, ucretsiz kosar.
 RUNNER="${TUR_ARASTIRMA_RUNNER:-$KOKDIZ/runners/claude-arastirmaci.sh}"
@@ -29,6 +38,7 @@ RUNNER="${TUR_ARASTIRMA_RUNNER:-$KOKDIZ/runners/claude-arastirmaci.sh}"
 # profilden once okunuyordu; profile TUR_PLANCI_MODEL=sonnet yazmak etkisizdi, planci opus kaldi.
 ARZ_MODEL=""; PLAN_MODEL=""
 while [ $# -gt 0 ]; do case "$1" in
+  --aile) FAZ_AILE_ARG="${2:-}"; [ -n "$FAZ_AILE_ARG" ] || { echo "--aile değer ister" >&2; exit 1; }; shift 2;;
   --hedef) HEDEF="$2"; shift 2;;
   --eksen) EKSENLER="$2"; shift 2;;
   --aday) ADAY="$2"; shift 2;;
@@ -40,10 +50,16 @@ while [ $# -gt 0 ]; do case "$1" in
 
 P="$PROFILLER/$PROJE.env"
 [ -f "$P" ] || { echo "profil yok: $P" >&2; listele; exit 1; }
-set -a; . "$P"; set +a
+tur_profil_yukle "$P" || exit 2
 # oncelik: bayrak > profil/ortam > varsayilan
 ARZ_MODEL="${ARZ_MODEL:-${TUR_ARASTIRMA_MODEL:-sonnet}}"
 PLAN_MODEL="${PLAN_MODEL:-${TUR_PLANCI_MODEL:-opus}}"
+TUR_ARASTIRMA_FAZ_AILE="${FAZ_AILE_ARG:-${TUR_ARASTIRMA_FAZ_AILE:-F}}"
+if ! printf '%s' "$TUR_ARASTIRMA_FAZ_AILE" | grep -Eq '^[A-Z]{1,3}(-[A-Z]{1,3})?$'; then
+  echo "geçersiz faz ailesi: $TUR_ARASTIRMA_FAZ_AILE (örnek: F, G, UX-AI)" >&2
+  exit 1
+fi
+export TUR_ARASTIRMA_FAZ_AILE
 
 # ── ARAŞTIRMA MOTORU BANNERI (19 Eyl 2026) ─────────────────────────────────
 # Ölçüldü: bir orkestratör (Gemini/Antigravity/Claude Code/OpenClaw) düz
@@ -124,7 +140,15 @@ trap kilidi_birak EXIT INT TERM
 # Olculdu 12 Eyl 2026, arastir-sinavi: sahte dongu $P'de kosuyordu, lsof
 # /private/var/... diyordu, kapi hic kapanmadi.
 KOK_GERCEK=$(cd "$KOK" 2>/dev/null && pwd -P || echo "$KOK")
-for _pid in $(pgrep -f "scripts/tur-dongu" 2>/dev/null); do
+# macOS pgrep bazı çok baytlı/bozuk yerel ayarlarda ASCII deseninde bile
+# "illegal byte sequence" verebiliyor. Süreç taraması kapının güvenlik dayanağıdır;
+# pgrep sonucu boşsa ps listesinden aynı çalışma dizini doğrulamasına geri dön.
+_DONGU_PIDS=$(LC_ALL=C pgrep -f "scripts/tur-dongu" 2>/dev/null || true)
+if [ -z "$_DONGU_PIDS" ]; then
+  _DONGU_PIDS=$(LC_ALL=C ps -axo pid=,command= 2>/dev/null \
+    | LC_ALL=C awk '$0 ~ /scripts\/tur-dongu/ {print $1}')
+fi
+for _pid in $_DONGU_PIDS; do
   _cwd=$(lsof -a -p "$_pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | tail -1)
   case "${_cwd:-}" in
     "$KOK"|"$KOK"/*|"$KOK_GERCEK"|"$KOK_GERCEK"/*)
@@ -134,13 +158,7 @@ for _pid in $(pgrep -f "scripts/tur-dongu" 2>/dev/null); do
   esac
 done
 
-FAZ_AILE=$(grep -m1 -E '^#{2,3} \[([ x~!-])\] [FG][0-9]+' "$HARITA" | sed -E 's/^#{2,3} \[([ x~!-])\] ([FG])[0-9]+.*/\2/')
-FAZ_AILE=${FAZ_AILE:-F}
-FAZ_AILE_SAYISI=$(grep -E '^#{2,3} \[([ x~!-])\] [FG][0-9]+' "$HARITA" | sed -E 's/^#{2,3} \[([ x~!-])\] ([FG])[0-9]+.*/\2/' | sort -u | wc -l | tr -d ' ')
-if [ "${FAZ_AILE_SAYISI:-0}" -gt 1 ]; then
-  echo "yol haritasında F/G faz aileleri karışık; araştırma güvenli biçimde durdu" >&2
-  exit 3
-fi
+FAZ_AILE="$TUR_ARASTIRMA_FAZ_AILE"
 MEVCUT=$(grep -cE "^#{2,3} \[.\] ${FAZ_AILE}[0-9]+" "$HARITA")
 # Tek kosuda cok faz istemek sentezi siglastirir: plancinin butun adaylari ayni
 # baglamda tartmasi gerekir. Varsayilan tavan 40; 150 basliga ulasmak icin komutu
@@ -149,7 +167,7 @@ if [ -z "$HEDEF" ]; then HEDEF=$(( 150 - MEVCUT )); [ "$HEDEF" -gt 40 ] && HEDEF
 [ "$HEDEF" -lt 1 ] && HEDEF=10
 
 log "proje $PROJE · kök $KOK"
-log "defter $HARITA · mevcut $MEVCUT faz · hedef +$HEDEF faz"
+log "defter $HARITA · yeni kimlik ailesi $FAZ_AILE · canlı $MEVCUT faz · hedef +$HEDEF faz"
 log "çalışma dizini $IS"
 
 # ---------- AŞAMA 1: kanıt -------------------------------------------------

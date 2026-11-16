@@ -8,18 +8,17 @@
 # Kullanım: arastirma-kanit.sh <calisma_dizini>
 # Ortam   : TUR_PROJE TUR_KOK TUR_YOL_HARITASI
 set -uo pipefail
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)/scripts/faz-kimlik.sh" || exit 2
 IS="${1:?calisma dizini gerek}"
 KOK="${TUR_KOK:?TUR_KOK yok}"
 HARITA="${TUR_YOL_HARITASI:-$KOK/YOL_HARITASI.md}"
 PROJE="${TUR_PROJE:-PROJE}"
 K="$IS/kanit.md"
 cd "$KOK" || exit 3
-FAZ_AILE=$(grep -m1 -E '^#{2,3} \[([ x~!-])\] [FG][0-9]+' "$HARITA" | sed -E 's/^#{2,3} \[([ x~!-])\] ([FG])[0-9]+.*/\2/')
-FAZ_AILE=${FAZ_AILE:-F}
-FAZ_AILE_SAYISI=$(grep -E '^#{2,3} \[([ x~!-])\] [FG][0-9]+' "$HARITA" | sed -E 's/^#{2,3} \[([ x~!-])\] ([FG])[0-9]+.*/\2/' | sort -u | wc -l | tr -d ' ')
-if [ "${FAZ_AILE_SAYISI:-0}" -gt 1 ]; then
-  echo "yol haritasında F/G faz aileleri karışık; araştırma güvenli biçimde durdu" >&2
-  exit 3
+FAZ_AILE="${TUR_ARASTIRMA_FAZ_AILE:-F}"
+if ! printf '%s' "$FAZ_AILE" | grep -Eq '^[A-Z]{1,3}(-[A-Z]{1,3})?$'; then
+  echo "geçersiz araştırma faz ailesi: $FAZ_AILE" >&2
+  exit 2
 fi
 
 # Projenin kendi yorumlayıcısı — çıplak python3 eksik paketle sahte sonuç üretir.
@@ -100,19 +99,20 @@ if [ -n "${TUR_KANIT_EK_KOMUTU:-}" ]; then
   echo
 fi
 
-echo "## 4. Mevcut faz envanteri — BU BAŞLIKLARIN HİÇBİRİNİ TEKRARLAMA"
+echo "## 4. Mevcut faz envanteri — tüm aileler; BU BAŞLIKLARIN HİÇBİRİNİ TEKRARLAMA"
+echo "Yeni faz ailesi: \`$FAZ_AILE\` (numara bu aile içinde sıradaki boş değerden başlar)."
 echo "Canlı defter:"
 echo '```'
-grep -E "^#{2,3} \[.\] ${FAZ_AILE}[0-9]+" "$HARITA" | sed -E 's/^#{2,3} //'
+grep -E "^#{2,3} \[.\] ${FAZ_KIMLIK_ERE}" "$HARITA" | sed -E 's/^#{2,3} //'
 echo '```'
 for a in "${HARITA%.md}_ARSIV.md" "$(dirname "$HARITA")/YOL_HARITASI_ARSIV.md" "$(dirname "$HARITA")/ARCHIVE_LOG.md"; do
   [ -f "$a" ] || continue
-  n=$(grep -cE "^#{2,3} \[.\] ${FAZ_AILE}[0-9]+" "$a" 2>/dev/null || true)
+  n=$(grep -cE "^#{2,3} \[.\] ${FAZ_KIMLIK_ERE}" "$a" 2>/dev/null || true)
   n=${n:-0}
   [ "$n" = 0 ] && continue
   echo "Arşiv \`$(basename "$a")\` ($n faz) — bu konular ZATEN KAPANDI:"
   echo '```'
-  grep -E "^#{2,3} \[.\] ${FAZ_AILE}[0-9]+" "$a" | sed -E 's/^#{2,3} //'
+  grep -E "^#{2,3} \[.\] ${FAZ_KIMLIK_ERE}" "$a" | sed -E 's/^#{2,3} //'
   echo '```'
 done
 echo
@@ -120,7 +120,7 @@ echo
 echo "## 5. Engelli fazlar ve kullanıcı kararı bekleyenler"
 echo "Engelliye bağlı iş yazma; bu konuda yeni faz da yazma."
 echo '```'
-grep -E "^#{2,3} \[!\] ${FAZ_AILE}[0-9]+" "$HARITA" | sed -E 's/^#{2,3} //' || echo "(engelli faz yok)"
+grep -E "^#{2,3} \[!\] ${FAZ_KIMLIK_ERE}" "$HARITA" | sed -E 's/^#{2,3} //' || echo "(engelli faz yok)"
 echo '```'
 echo '```'
 awk '/^## Kullanıcı Kararı Bekleyenler/{f=1;next} /^## /{if(f)exit} f' "$HARITA" | head -40
@@ -183,7 +183,11 @@ echo "YENİ FAZLAR **%%SONRAKI%%** kimliğinden başlar ve boşluksuz ilerler."
 SON=$( { cat "$HARITA"; for a in "${HARITA%.md}_ARSIV.md" "$(dirname "$HARITA")/YOL_HARITASI_ARSIV.md" "$(dirname "$HARITA")/ARCHIVE_LOG.md"; do [ -f "$a" ] && cat "$a"; done; } \
   | grep -oE "^#{2,3} \[.\] ${FAZ_AILE}[0-9]+" | grep -oE '[0-9]+' | sort -n | tail -1 )
 SON=${SON:-0}
-YENI=$(printf "${FAZ_AILE}%02d" $((10#$SON + 1)))
+if [[ "$FAZ_AILE" == "F" || "$FAZ_AILE" == "G" ]]; then
+  YENI=$(printf "${FAZ_AILE}%02d" $((10#$SON + 1)))
+else
+  YENI="${FAZ_AILE}$((10#$SON + 1))"
+fi
 sed -i '' "s/%%SONRAKI%%/$YENI/" "$K"
 echo "$YENI" > "$IS/.sonraki-kimlik"
 echo "kanıt yazıldı: $K ($(wc -c < "$K" | tr -d ' ') B) · sıradaki kimlik $YENI" >&2

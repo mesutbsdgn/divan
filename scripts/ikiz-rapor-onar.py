@@ -28,6 +28,10 @@ import shutil
 import subprocess
 import sys
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from rapor_rolu import uygulayici_raporlari
+
 KANONIK = re.compile(r"^(?P<proje>[A-Za-z0-9]+)_(?P<faz>[A-Za-z0-9]+)_Tur(?P<no>\d+)_raporu\.md$")
 KONULU = re.compile(r"^(?P<proje>[A-Za-z0-9]+)_(?P<faz>[A-Za-z0-9]+)_Tur(?P<no>\d+)_(?P<konu>.+)_raporu\.md$")
 ONARIM_DAMGASI = "_(ikiz rapor onarımı:"
@@ -38,9 +42,13 @@ def profil_koku(ad, profiller):
     p = pathlib.Path(profiller) / f"{ad}.env"
     if not p.is_file():
         sys.exit(f"profil yok: {p}")
-    out = subprocess.run(
-        ["bash", "-c", f'set -a; . "{p}" >/dev/null 2>&1; set +a; printf "%s" "$TUR_KOK"'],
-        capture_output=True, text=True).stdout.strip()
+    r = subprocess.run(
+        ["bash", "-c", '. "$1"; tur_profil_yukle "$2" || exit 2; printf "%s" "$TUR_KOK"',
+         "profil", str(pathlib.Path(__file__).resolve().with_name("profil-yukle.sh")), str(p)],
+        capture_output=True, text=True)
+    if r.stderr: print(r.stderr, end="", file=sys.stderr)
+    if r.returncode: raise SystemExit(2)
+    out = r.stdout.strip()
     return os.path.expandvars(out.replace("$HOME", os.path.expanduser("~")))
 
 
@@ -69,7 +77,7 @@ def main():
     # Ayrac model-bagimsiz: SURUCUNUN yazdigi dosyada "Tur kullanimi (otomatik)"
     # tablosu vardir, ajanin yazdiginda yoktur. Onarilacak hedef surucunun dosyasidir.
     gruplar = {}
-    for f in rd.glob("*_raporu.md"):
+    for f in uygulayici_raporlari(rd):
         m = KANONIK.match(f.name) or KONULU.match(f.name)
         if m:
             gruplar.setdefault((m["proje"], int(m["no"])), []).append(f)

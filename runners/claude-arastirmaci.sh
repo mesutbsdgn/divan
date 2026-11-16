@@ -6,6 +6,13 @@
 # TUR_ARASTIRMA_ROL=arastirmaci → web araması + okuma + kendi eksen dosyasını yazma
 # TUR_ARASTIRMA_ROL=planci      → web yok, eksen dosyalarını okur, yeni fazları yazar
 set -uo pipefail
+_TUR_KAYNAK="${BASH_SOURCE[0]}"
+while [ -L "$_TUR_KAYNAK" ]; do
+  _TUR_BAG=$(readlink "$_TUR_KAYNAK") || exit 2
+  case "$_TUR_BAG" in /*) _TUR_KAYNAK="$_TUR_BAG";;
+    *) _TUR_KAYNAK="$(dirname "$_TUR_KAYNAK")/$_TUR_BAG";; esac
+done
+export TUR_BECERI_KOK="${TUR_BECERI_KOK:-$(cd "$(dirname "$_TUR_KAYNAK")/.." && pwd -P)}"
 GIRDI="$1"; CIKTI="$2"
 ROL="${TUR_ARASTIRMA_ROL:-arastirmaci}"
 MODEL="${TUR_ARASTIRMA_MODEL:-sonnet}"
@@ -31,7 +38,7 @@ for _k in ${TUR_ARASTIRMA_OLCUM:-rg grep find}; do ARACLAR+=("Bash($_k:*)"); don
 for _v in .venv venv; do
   [ -x "$_v/bin/python" ] && ARACLAR+=("Bash($_v/bin/python:*)" "Bash($_v/bin/pytest:*)") && break
 done
-ARACLAR+=("Bash($HOME/.agents/skills/tur/scripts/yol-haritasi.py:*)")
+ARACLAR+=("Bash($TUR_BECERI_KOK/scripts/yol-haritasi.py:*)")
 
 # Calisma dizini depo disinda (~/.tur-arastirma/...). Ajanin oraya yazabilmesi icin
 # dizin acikca yetkilendirilmeli; yoksa Write reddedilir ve eksen ciktisi hic olusmaz.

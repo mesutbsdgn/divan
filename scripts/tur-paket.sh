@@ -18,6 +18,8 @@
 # Sonuç: ~/.tur-paket/<PROJE>/<damga>/KONTROL.md · en sonuncusu ~/.tur-paket/<PROJE>/SON
 set -uo pipefail
 SKILL="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$SKILL/scripts/faz-kimlik.sh" || exit 2
+. "$SKILL/scripts/profil-yukle.sh" || exit 2
 BEN="$SKILL/scripts/tur-paket.sh"
 TUR="$SKILL/bin/tur"
 YH="$SKILL/scripts/yol-haritasi.py"
@@ -37,7 +39,7 @@ esac; done
 [ -n "$PROJE" ] || { echo "kullanım: tur paket PROJE [--goster|--durum|--kontrol] [--boyut N]" >&2; exit 1; }
 PROFIL="$SKILL/profiller/$PROJE.env"
 [ -f "$PROFIL" ] || { echo "profil yok: $PROFIL" >&2; exit 1; }
-set -a; . "$PROFIL" >/dev/null 2>&1; set +a
+tur_profil_yukle "$PROFIL" || exit 2
 KOK="${TUR_KOK/#\$HOME/$HOME}"
 [ -d "$KOK" ] || { echo "proje kökü yok: $KOK" >&2; exit 1; }
 YOLH="${TUR_YOL_HARITASI:-$KOK/YOL_HARITASI.md}"; YOLH="${YOLH/#\$HOME/$HOME}"
@@ -49,9 +51,9 @@ ARSIV="${TUR_PAKET_ARSIV:-$HOME/.tur-paket}/$PROJE"
 NOBETCI="${TUR_PAKET_NOBETCI:-$TUR nobetci}"
 GUNLUK="$KOK/reports/DONGU_GUNLUGU.md"
 
-bitti_listesi(){ grep -oE '^##+#? \[x\] [FG][0-9]+' "$YOLH" | awk '{print $3}' | sort; }
-bekleyenler(){ grep -E '^##+#? \[( |~)\] [FG][0-9]+' "$YOLH" | sed -E 's/^##+#? \[.\] ([FG][0-9]+) · (.{0,80}).*$/\1  \2/'; }
-isaretliler(){ grep -E "^##+#? \[$1\] [FG][0-9]+" "$YOLH" | sed -E 's/^##+#? \[.\] ([FG][0-9]+) · (.{0,80}).*$/\1  \2/'; }
+bitti_listesi(){ grep -oE "^##+#? \[x\] ${FAZ_KIMLIK_ERE}" "$YOLH" | awk '{print $3}' | sort; }
+bekleyenler(){ grep -E "^##+#? \[( |~)\] ${FAZ_KIMLIK_ERE}" "$YOLH" | sed -E "s/^##+#? \[.\] (${FAZ_KIMLIK_ERE}) · (.{0,80}).*$/\1  \3/"; }
+isaretliler(){ grep -E "^##+#? \[$1\] ${FAZ_KIMLIK_ERE}" "$YOLH" | sed -E "s/^##+#? \[.\] (${FAZ_KIMLIK_ERE}) · (.{0,80}).*$/\1  \3/"; }
 kosan_paket(){ pgrep -f "tur-paket.sh $PROJE __kos" 2>/dev/null | grep -vx "$$" | head -1; }
 kosan_dongu(){
   local pid
@@ -103,7 +105,7 @@ kontrol(){
     # Nöbetçi DUR dosyasında da rc 0 ile çekilir; hedefin altında kalan paket YEŞİL sayılmaz.
     [ -n "$nrc" ] && [ "$kapanan" -lt "$boy" ] && kirmizi="$kirmizi eksik-faz($kapanan/$boy)"
     if [ "$kapanan" -gt 0 ]; then
-      "$TUR" yol "$PROJE" 2>/dev/null | grep -E '^\s+\[x\] [FG][0-9]+' | while IFS= read -r satir; do
+      "$TUR" yol "$PROJE" 2>/dev/null | grep -E "^\s+\[x\] ${FAZ_KIMLIK_ERE}" | while IFS= read -r satir; do
         printf '%s\n' "$yeni" | grep -qx "$(printf '%s' "$satir" | awk '{print $2}')" && printf '  %s\n' "$(printf '%s' "$satir" | sed -E 's/^ +//' | cut -c1-150)"
       done
     fi

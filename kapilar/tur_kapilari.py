@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """TUR KAPI KİTİ — evrensel önleme kapıları (tur becerisi · kit sürümü aşağıda).
 
-Tek dosya, yalnız standart kütüphane, Python ≥ 3.8. Kanonik kopya
+Kit + üretilmeden kopyalanan faz_kimlik.py, yalnız standart kütüphane, Python ≥ 3.8. Kanonik kopya
 `~/.agents/skills/tur/kapilar/tur_kapilari.py`; projeye `tools/tur_kapilari.py` olarak
 KOPYALANIR (CI ve kancalar becerinin dizinini göremez). Sürüm kayması `tur tani`da görünür.
 
@@ -78,7 +78,16 @@ import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
-KIT_SURUMU = "1.3.0"
+# -I ve projeye kopyalanmış kit için açık, yerel kaynak.
+sys.dont_write_bytecode = True
+_faz_dizin = Path(__file__).resolve().parent
+if (_faz_dizin / "faz_kimlik.py").is_file():
+    sys.path.insert(0, str(_faz_dizin))
+else:
+    sys.path.insert(0, str(_faz_dizin.parent / "scripts"))
+from faz_kimlik import FAZ_KIMLIK_RE, parcalar
+
+KIT_SURUMU = "1.4.0"
 YAPILANDIRMA = ".tur-kapilar.json"
 # Commit ayracı parçalı yazılır: bu dosyanın kendi diff'i ayrıştırmayı bölmesin.
 IMZA = "@@@" + "TURKAPI" + "@@@"
@@ -1033,7 +1042,8 @@ def kilit_olc(ayar, kaynak: str = "disk") -> int:
 
 def _kapi_yollari(ayar) -> list[str]:
     kabul = (ayar.get("ezilme") or {}).get("kabul_defteri") or ".tur-ezilme-kabul.json"
-    return [YAPILANDIRMA, ayar.get("kit_yolu") or VARSAYILAN["kit_yolu"], kabul, ".githooks/*"] + \
+    return [YAPILANDIRMA, ayar.get("kit_yolu") or VARSAYILAN["kit_yolu"],
+            str(Path(ayar.get("kit_yolu") or VARSAYILAN["kit_yolu"]).parent / "faz_kimlik.py"), kabul, ".githooks/*"] + \
         list(ayar.get("korunan_yollar") or [])
 
 
@@ -1215,14 +1225,17 @@ def kanca_pre_push(ayar, girdi: str) -> int:
     return 0
 
 
-_FAZ_BASLIK = re.compile(r"^##\s+\[[^]]+\]\s+(F\d+)\s*·")
+_FAZ_BASLIK = re.compile(rf"^##\s+\[[^]]+\]\s+({FAZ_KIMLIK_RE})\s*·")
 _DOSYALAR_SATIRI = re.compile(r"^\s*-\s*dosyalar\s*:\s*(.*)$", re.IGNORECASE)
 _DOSYA_ACIKLAMASI = re.compile(r"\s+\((?:yeni|değiştirilir|degistirilir|silinir|taşınır|tasinir)\)\s*$", re.IGNORECASE)
 
 
 def _faz_anahtari(faz: str) -> str | None:
-    m = re.fullmatch(r"F(\d+)", faz.strip(), re.IGNORECASE)
-    return str(int(m.group(1))) if m else None
+    try:
+        onek, sayi = parcalar(faz.strip().upper())
+    except ValueError:
+        return None
+    return onek + str(int(sayi))
 
 
 def _kapsam_deseni(girdi: str) -> str:
@@ -1402,6 +1415,8 @@ def kur(ayar_var: bool, zorla: bool, olc: bool) -> int:
     if kaynak != kit_hedef.resolve():
         kit_hedef.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(kaynak, kit_hedef)
+        shutil.copy2(_faz_dizin / "faz_kimlik.py" if (_faz_dizin / "faz_kimlik.py").is_file()
+                     else _faz_dizin.parent / "scripts/faz_kimlik.py", kit_hedef.parent / "faz_kimlik.py")
         print(f"  kit kopyalandı → {kit_hedef.relative_to(KOK)}")
     mevcut = _git("config", "--get", "core.hooksPath", sessiz=True).strip()
     if mevcut and mevcut != ".githooks" and not zorla:

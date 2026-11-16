@@ -30,7 +30,7 @@
 #   TUR_GITHUB_IZINLI_KIRMIZI="Ön yüz — kalite (copy:check + eslint)"   birleştirmeyi durdurmayan iş adları (| ile)
 #   TUR_GITHUB_YETKILI="mesutbsdgn"                          /tur komutu verebilecekler
 #   TUR_GITHUB_TEST_BEKLE=3600          GitHub testini bekleme tavanı (sn)
-#   TUR_MUHUR_OLCUM_KOMUTU="bash $HOME/.agents/skills/tur/scripts/tur-github.sh olc"
+#   TUR_MUHUR_OLCUM_KOMUTU="bash $TUR_BECERI_KOK/scripts/tur-github.sh olc"
 #   TUR_MUHUR_TAM_PAKET_DOSYASI="reports/olcum_github.md"
 set -uo pipefail
 SKILL="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -375,7 +375,7 @@ Profile ekle (tur ikili'nin bloğunun ÜSTÜNE):
   TUR_GITHUB=1
   TUR_GITHUB_UZAK=$UZAK
   TUR_GITHUB_BIRLESTIR=otomatik
-  TUR_MUHUR_OLCUM_KOMUTU="bash \$HOME/.agents/skills/tur/scripts/tur-github.sh olc"
+  TUR_MUHUR_OLCUM_KOMUTU='bash "$SKILL/scripts/tur-github.sh" olc'
   TUR_MUHUR_TAM_PAKET_DOSYASI="reports/olcum_github.md"
 Bekçi (GitHub'dan /tur baslat için, Mac açıkken):
   tur github $PROJE bekci --arka

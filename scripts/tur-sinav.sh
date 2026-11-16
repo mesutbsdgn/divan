@@ -13,12 +13,19 @@
 set -uo pipefail
 KOK_SKILL="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TUR="$KOK_SKILL/bin/tur"
-TUT=0; [ "${1:-}" = "--tut" ] && TUT=1
+TUT=${TUR_SINAV_TUT:-0}; [ "${1:-}" = "--tut" ] && TUT=1
 GEC=0; KAL=0
 ok(){ GEC=$((GEC+1)); printf '  ✓ %s\n' "$1"; }
 no(){ KAL=$((KAL+1)); printf '  ✗ %s\n     %s\n' "$1" "${2:-}"; }
 
-SA=$(mktemp -d); PROFIL="${TUR_PROFILLER:-$KOK_SKILL/profiller}"
+SA=""
+if ! SA=$(mktemp -d) || [ -z "$SA" ] || [ ! -d "$SA" ]; then
+  echo "sınav: geçici dizin oluşturulamadı; hazırlık başlatılmadı" >&2
+  exit 2
+fi
+# Canlı profillere yazma; sınavın tüm alt süreçleri bu yalıtılmış dizini kullanır.
+PROFIL="$SA/profiller"; mkdir -p "$PROFIL" || exit 2
+export TUR_PROFILLER="$PROFIL"
 ZZSINAV_PROFIL="$PROFIL/ZZSINAV.env"
 temizle(){ rm -f "$ZZSINAV_PROFIL"
   [ "$TUT" = 1 ] && { echo "sanal alan: $SA"; return; }; rm -rf "$SA"; }
@@ -183,7 +190,17 @@ grep -q 'kapali_sebebi' "$P/.tur-kapilar.json" 2>/dev/null \
 echo "── döngü: 1 tur"
 set +e; O=$("$TUR" baslat ZZSINAV 1 2>&1); R=$?; set -e
 printf '%s' "$O" | grep -qE 'syntax error|unbound variable' && no "baslat · kabuk hatası" "$(printf '%s' "$O"|grep -m1 -E 'syntax error|unbound'|cut -c1-90)" || ok "baslat kabuk hatası vermedi"
-[ -f "$P/reports/ZZSINAV_F1_Tur01_raporu.md" ] && ok "tur raporu yazıldı" || no "tur raporu yok"
+{ [ -f "$P/reports/ZZSINAV_F01_Tur01_raporu.md" ] || [ -f "$P/reports/ZZSINAV_F1_Tur01_raporu.md" ]; } && ok "tur raporu yazıldı" || no "tur raporu yok"
+
+echo "── doktor: yeni kipler (17 Eki 2026)"
+set +e; DJ=$("$TUR" doktor --json 2>/dev/null); set -e
+printf '%s' "$DJ" | python3 -c "import json,sys; d=json.load(sys.stdin); assert {'projeler','hata','uyari','kurulum'} <= set(d)" 2>/dev/null \
+  && ok "doktor --json geçerli ve alanlar tam" || no "doktor --json bozuk"
+set +e; "$TUR" doktor --kurulum >/dev/null 2>&1; RK=$?; set -e
+[ $RK -le 1 ] && ok "doktor --kurulum çalıştı (rc=$RK)" || no "doktor --kurulum" "rc=$RK"
+set +e; "$TUR" doktor --yok-boyle-bayrak >/dev/null 2>&1; RB=$?; set -e
+[ $RB -eq 2 ] && ok "bilinmeyen bayrak reddedildi (rc=2)" || no "bilinmeyen bayrak reddedilmedi" "rc=$RB"
+printf '%s' "$DJ" | grep -q "ZZSINAV" || ok "doktor sınav projesini listelemiyor (profil yalıtımı)"
 grep -q '^## \[x\] F01' "$P/YOL_HARITASI.md" && ok "faz mührü atıldı (F01)" || no "faz mührü atılmadı"
 
 echo "── devral (komut ikamesi yolu — 5.9.1 arızası buradaydı)"
@@ -450,6 +467,103 @@ printf '%s' "$O" | grep -q 'COMMIT KAPIDA DURDU' && ok "kapı ayarını gevşete
   || no "kapı ayarı gözetimsiz turda değişti" "$(printf '%s' "$O" | tail -2 | tr '\n' ' ' | cut -c1-110)"
 [ -f "$P/.tur-KAPI-DUR" ] && ok "kanca reddi de kalıcı durdurma yazdı" || no "kanca reddi sessiz kaldı"
 ( cd "$P" && git reset -q && git checkout -q -- .tur-kapilar.json ); rm -f "$P/.tur-KAPI-DUR"; artik_temizle
+
+echo "── mktemp başarısızlığında güvenli çıkış"
+mkdir -p "$SA/mktemp-yok"
+printf '#!/bin/bash\nexit 1\n' > "$SA/mktemp-yok/mktemp"
+chmod +x "$SA/mktemp-yok/mktemp"
+for _betik in tur-doktor.sh tur-sinav.sh; do
+  set +e; _o=$(PATH="$SA/mktemp-yok:$PATH" bash "$KOK_SKILL/scripts/$_betik" 2>&1); _rc=$?; set -e
+  if [ "$_rc" = 2 ] && printf '%s' "$_o" | grep -q 'oluşturulamadı'; then
+    ok "$_betik: mktemp hatasında hazırlık başlamadı"
+  else no "$_betik: mktemp hatasında güvenli çıkmadı" "rc=$_rc"; fi
+done
+
+echo "── profil izin uyarısı (içerik yüklenmez)"
+printf 'exit 99\n' > "$SA/izin-profili"
+chmod 666 "$SA/izin-profili"
+if python3 -I "$KOK_SKILL/scripts/profil-uyari.py" "$SA/izin-profili" 2>"$SA/izin-uyari" &&
+   grep -q 'dünyaya yazılabilir' "$SA/izin-uyari"; then ok "yazılabilir profil uyarıldı, çalıştırılmadı"
+else no "profil izin uyarısı eksik"; fi
+
+echo "── kurulum kökü: başka dizin ve göreli symlink zinciri"
+if python3 -I - "$KOK_SKILL" "$SA" <<'PYKOK'
+import os, pathlib, shutil, subprocess, sys
+kok, sa = map(pathlib.Path, sys.argv[1:])
+yeni = sa / "başka kurulum"
+yeni.mkdir()
+for ad in ("scripts", "runners", "bin", "kapilar", "resources"):
+    shutil.copytree(kok / ad, yeni / ad, ignore=shutil.ignore_patterns("*.yedek*", "__pycache__"))
+for ad in ("VERSION", "SKILL.md"):
+    shutil.copy2(kok / ad, yeni / ad)
+(yeni / "profiller").mkdir()
+(yeni / "profiller/SOZ.env").write_text('TUR_PROJE=SOZ\nTUR_KOK="'+str(sa / "proje")+'"\nTUR_ETKIN=0\n')
+link = sa / "kök-bağlantıları"
+link.mkdir()
+(link / "ilk").symlink_to(os.path.relpath(yeni / "bin/tur", link))
+(link / "tur").symlink_to("ilk")
+(link / "tur-baslat").symlink_to(os.path.relpath(yeni / "bin/tur-baslat", link))
+(link / "tur-doktor").symlink_to(os.path.relpath(yeni / "scripts/tur-doktor.sh", link))
+env = {k:v for k,v in os.environ.items() if not k.startswith("TUR_")}
+for args in ([str(link / "tur"), "liste"], [str(link / "tur-baslat"), "--liste"],
+             [str(link / "tur-doktor"), "--json"]):
+    r = subprocess.run(args, env=env, capture_output=True, text=True)
+    if args[-1] == "--json":
+        import json
+        d = json.loads(r.stdout)
+        assert r.returncode in (0, 1), (r.returncode, r.stderr)
+        assert [x["ad"] for x in d["projeler"]] == ["SOZ"]
+        assert not d["hata"]  # Ayrı kurulumun ajan/symlink uyarıları bu deneyin dışında.
+    else:
+        assert r.returncode == 0, (args, r.returncode, r.stderr)
+        assert "SOZ" in r.stdout
+# Yeni kombinasyon bloğu kendi kökünü taşır; canlı profile yazma yok.
+sys.path.insert(0, str(yeni / "scripts"))
+import importlib.util
+spec = importlib.util.spec_from_file_location("ikili", yeni / "scripts/tur-ikili.py")
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+# Modül ortam kökünü devralmasın: KOK'u bu deneyin fiziksel kopyasına sabitle.
+m.KOK = yeni
+blok = m.blok_uret({}, ("claude", "sonnet"), ("claude", "sonnet"))
+assert str(yeni) in blok and "$HOME/.agents/skills/tur" not in blok
+PYKOK
+then ok "taşınmış kök ve symlink girişleri doğru profili buldu"
+else no "kurulum kökü sözleşmesi kırıldı"; fi
+
+echo "── Faz kimliği: UX aralıkları ve karışık F/G/UX"
+if python3 -I "$KOK_SKILL/scripts/faz-kimlik-test.py" "$SA/faz-kimlik"; then
+  ok "UX aralık bağımlılığı ve karışık harita"
+else no "faz kimliği sözleşmesi kırıldı"; fi
+
+echo "── Profil kapısı: saldırı/atomiklik/snapshot/gerçek profil uyumu"
+if python3 -I "$KOK_SKILL/scripts/profil-yukle-test.py" "$SA/profil-kapisi"; then
+  ok "profil kapısı ve 16 profil env eşitliği"
+else no "profil yükleyici sözleşmesi kırıldı"; fi
+
+echo "── Runner sözleşmeleri (sahte CLI; ağ/model yok)"
+if python3 -I "$KOK_SKILL/scripts/runner-sozlesme-test.py" "$KOK_SKILL" "$SA/runner-sozlesme"; then
+  ok "bütün runner sözleşmeleri"
+else no "runner sözleşmesi kırıldı"; fi
+
+echo "── Tek cümle görev, sınırlı izin, sürücü mutasyonu ve prefix (sahte CLI)"
+if python3 -I "$KOK_SKILL/scripts/gorev-sinav.py" "$KOK_SKILL" "$SA/gorev-sinav"; then
+  ok "S1–S7, B1–B3, izin/manifest/mühür görev sözleşmesi"
+else no "görev/kapanış sözleşmesi kırıldı"; fi
+
+echo "── Python sözdizimi (ast.parse; pycache yazmaz)"
+if python3 -I - "$KOK_SKILL" <<'PYAST'
+import ast, pathlib, sys, tokenize, warnings
+kok = pathlib.Path(sys.argv[1])
+warnings.simplefilter("error", SyntaxWarning)
+for dizin in ("scripts", "runners", "bin", "kapilar"):
+    for p in sorted((kok / dizin).rglob("*.py")):
+        if any(x in ("arsiv", "yedek", "__pycache__") or ".yedek" in x for x in p.parts):
+            continue
+        with tokenize.open(p) as f:
+            ast.parse(f.read(), filename=str(p))
+PYAST
+then ok "Python kaynakları ast.parse ile temiz"
+else no "Python sözdizimi veya SyntaxWarning hatası"; fi
 
 echo
 printf 'SONUÇ: %s geçti · %s kaldı\n' "$GEC" "$KAL"

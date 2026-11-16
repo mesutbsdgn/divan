@@ -6,3 +6,6 @@ __pycache__/
 *.yedek-*
 *.BUTCEKAPILI-*
 *.ORIJINAL-*
+
+# geçici rapor ve kanıt klasörü (yerel)
+.rapor-gecici/

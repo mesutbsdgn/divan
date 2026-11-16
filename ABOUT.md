@@ -1,6 +1,6 @@
 # tur — Künye
 
-**Sürüm 5.32.0** · 17 Eylül 2026
+**Sürüm 5.43.2** · 18 Ekim 2026
 
 > Bu dosya **künyedir, talimat değildir.** `SKILL.md` ondan söz etmez; hiçbir ajan bunu
 > otomatik okumaz ve bağlama girmez. Amacı tek bir soruya cevap vermek: *bu skill kim
@@ -57,6 +57,64 @@ Skill bu alışkanlıklara göre biçimlendi; yeni kural eklerken bunlarla çeli
 ---
 
 ## Sürüm geçmişi
+
+### 5.43.2 — 18 Eki 2026 · SKILL çekirdeği ve ayrıntı kaynakları
+
+Çağrı/kurulum, rol/adaptör, köprü, defter, araştırma, sağlık, kart, model, yükleme,
+profil, inceleme ve kalıcı kural ayrıntıları `resources/` altına özgün baytlarıyla taşındı.
+Çekirdekte yönlendirme, hızlı komutlar, kural başlıkları ve sekiz kritik kural var.
+§5, Blok A ve `resources/prompt_template.md` aynen korundu. Harita:
+`resources/skill_bolme_haritasi.md`; tekrar doğrulama:
+`python3 -I scripts/skill-bolme-dogrula.py`. Çalışma zamanı denetimleri değiştirilmedi.
+
+### 5.43.1 — 18 Eki 2026 · Sürücü mührü gerçek depoda ölçülür
+
+Dördüncü gerçek koşuda sürücü mührü hiç ölçülmedi: `urun_kirli`, sürücünün kök dizinde
+izlenmeyen bıraktığı kendi `.tur-*` çalışma dosyalarını (`.tur-inceleyici.md`, `.tur-kullanim*`,
+`.tur-ozet.md`, `.tur-faz-sonuc*`) ürün kirliliği sayıyordu; hermetik fikstürlerin
+`.gitignore`'u bu dosyaları gizlediği için testler yakalayamamıştı. Kök dizindeki izlenmeyen
+`.tur-*` dosyaları artık köprü kaydıdır; izlenen dosya değişiklikleri hâlâ kirlidir.
+Regresyon testi S8 (`.gitignore` bu dosyaları gizlemeyen depo) eski kodda düşer, yeni kodda geçer.
+Beşinci gerçek koşu: karmaşık görev 2 turda, sürücü mutasyon ölçümüyle mühürlendi (29/29).
+
+### 5.43.0 — 18 Eki 2026 · Sınırlı Claude izni ve sürücü mutasyon ölçümü
+
+`tur gorev` varsayılanı `sinirli` (`dontAsk` + sabit `--allowedTools`) oldu.
+Genel Bash/python/pytest/cp öneki verilmez; uygulayıcı sabit kabul çağrısını kullanır,
+mutasyon manifestini dosya araçlarıyla yazar. Eski izin kipleri açık seçenek olarak
+kalır; bypass bütün komutları açar. Bu bir OS sandbox'ı değildir.
+Sürücü inceleyiciden önce temiz HEAD kabulünü ve en az iki mutantı ayrı worktree'lerde
+ölçer; komut/rc/hash/diff/ham logları kalıcı yazar. İnceleyici aynı turda kanıtı görür.
+Nihai mühür HEAD, ürün temizliği, sözleşme ve kanıt hash'lerini denetler; canlı mutant,
+eksik/geçersiz manifest ve ölçüm sonrası uyuşmazlık `devam` olur. Uygulayıcı raporu
+commit durumu beyan etmez; kayıt sürücünündür. Blok A, ayraç, gerçek profil değerleri
+ve katı profil dilbilgisi korunur. Doğrulama sahte CLI/hermetik testlerdir;
+gerçek model/CLI ile denenmedi. Ayrıntı: `.rapor-gecici/10-sol-izin-ve-mutasyon.md`.
+
+### 5.42.0 — 18 Eki 2026 · İnceleyici rapor ayrımı ve görev promptu
+
+İnceleme raporları `INCELEME_TurNN.md` ad alanına ayrıldı. Sürücü, devral, doktor
+ve ikiz onarımı, inceleme başlığı veya inceleyici sırasında kaydedilmiş içerik
+imzasıyla uygulayıcı raporunu ayırır. Yanlış adlandırılmış dosya taşınmaz/silinmez;
+tur sayımından çıkarılır ve sürücü günlüğüne yazılır. Gerçek bayat pointer kapısı kalır.
+Görev Blok B'si mutasyon kanıtını açık atomik iş olarak ister. Proje ve değişmez
+yer tutucuları yalnız görev kipinde, donmuş dosya yazılmadan önce doldurulur.
+Çekirdek şablon ve Blok B ayracı değişmez. README'ye görev profili temizleme komutu
+eklendi. Doğrulama: sahte CLI; bu sürüm gerçek model ile denenmedi.
+
+### 5.41.0 — 18 Eki 2026 · Tek cümle görev ve eksiksiz kapanış
+
+`tur gorev`, kullanıcı görevini ayrı profil kökü, `.tur-gorev/YOL_HARITASI.md`,
+donmuş Blok A ve mevcut başlatıcı üzerinden çalıştırır. Ana defteri ve gerçek
+profilleri değiştirmez; kuru koşu dosya/model yan etkisi üretmez. Kabul komutu
+verilir veya yerel test tanımından tespit edilir; belirsizlikte başlamaz.
+
+Görev mührü, kabulü HEAD'in başlangıçta temiz ayrı worktree'sinde yeniden ölçer;
+başarısız `bitti` kararı `devam` olur. Ham çıktı ve ölçülen commit kayda girer.
+`DONGU_BITTI` çıkışında da Blok A geri yerleştirilir. Son günlük satırları dahil
+kapanış kayıtları yerel commit'e alınır. İlk model girdisi de donmuş metne
+hizalanır; sağlık uyarısı ölçülmemiş önbellek kaybını kesin sonuç diye yazmaz.
+README ve sahte CLI görev/kapanış sınavı eklendi. Gerçek model ile denenmedi.
 
 ### 5.32.0 — 17 Eyl 2026 gece · Karar dosyası artık tek slot değil
 

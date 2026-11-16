@@ -2,8 +2,15 @@
 # tur-kayit — ortak tur skill'inin bütün ajan uygulamalarında aynı kaynağa bağlı
 # olduğunu salt-okunur biçimde doğrular.
 set -uo pipefail
+_TUR_KAYNAK="${BASH_SOURCE[0]}"
+while [ -L "$_TUR_KAYNAK" ]; do
+  _TUR_BAG=$(readlink "$_TUR_KAYNAK") || exit 2
+  case "$_TUR_BAG" in /*) _TUR_KAYNAK="$_TUR_BAG";;
+    *) _TUR_KAYNAK="$(dirname "$_TUR_KAYNAK")/$_TUR_BAG";; esac
+done
+export TUR_BECERI_KOK="${TUR_BECERI_KOK:-$(cd "$(dirname "$_TUR_KAYNAK")/.." && pwd -P)}"
 
-KANONIK="${TUR_SKILL:-$HOME/.agents/skills/tur}"
+KANONIK="${TUR_SKILL:-$TUR_BECERI_KOK}"
 [ -d "$KANONIK" ] || { echo "kanonik skill dizini yok: $KANONIK" >&2; exit 1; }
 KANONIK_GERCEK=$(cd "$KANONIK" && pwd -P)
 

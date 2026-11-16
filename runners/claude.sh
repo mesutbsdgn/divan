@@ -13,8 +13,29 @@ if [ -n "${TUR_UYGULAYICI_EFFORT:-}" ] && "$CLAUDE_BIN" --help 2>/dev/null | gre
   EFOR_ARG=(--effort "$TUR_UYGULAYICI_EFFORT"); ORTAM=(env -u CLAUDE_EFFORT)
 fi
 IZIN="${TUR_IZIN:-acceptEdits}"
+ARAC_ARG=()
+if [ -n "${TUR_CLAUDE_IZINLI_ARACLAR+x}" ]; then
+  # JSON dizisi yalnız argv olur; eval, kabuk bölme/glob veya görevden kural üretimi yok.
+  ARAC_METNI=$(python3 -I - <<'PY'
+import json, os, re, sys
+try:
+    raw = os.environ['TUR_CLAUDE_IZINLI_ARACLAR']
+    if len(raw) > 4096: raise ValueError()
+    tools = json.loads(raw)
+    if not isinstance(tools, list) or not 1 <= len(tools) <= 32: raise ValueError()
+    if any(not isinstance(t, str) or not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]*(?:\([A-Za-z0-9_ ./*?:=\-]+\))?', t) for t in tools):
+        raise ValueError()
+    print('\n'.join(tools))
+except (ValueError, TypeError):
+    print('Claude araç listesi geçersiz; JSON araç adları bekleniyor (değer basılmadı).', file=sys.stderr)
+    sys.exit(3)
+PY
+  ) || exit 3
+  ARAC_ARG=(--allowedTools)
+  while IFS= read -r _arac; do ARAC_ARG+=("$_arac"); done <<< "$ARAC_METNI"
+fi
 TMP=$(mktemp); BASLANGIC=$(date +%s)
-"${ORTAM[@]}" "$CLAUDE_BIN" -p --output-format json --model "$MODEL" --permission-mode "$IZIN" ${EFOR_ARG[@]+"${EFOR_ARG[@]}"} < "$GIRDI" > "$TMP" 2>"$TMP.err"
+"${ORTAM[@]}" "$CLAUDE_BIN" -p --output-format json --model "$MODEL" --permission-mode "$IZIN" ${EFOR_ARG[@]+"${EFOR_ARG[@]}"} ${ARAC_ARG[@]+"${ARAC_ARG[@]}"} < "$GIRDI" > "$TMP" 2>"$TMP.err"
 BASLANGIC="$BASLANGIC" python3 - "$TMP" "$CIKTI" <<'PY'
 import json,sys,pathlib
 try: d=json.load(open(sys.argv[1]))

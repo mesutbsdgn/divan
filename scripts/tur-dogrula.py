@@ -20,7 +20,12 @@ Hiçbir şey YAZMAZ; defteri değiştirmez. Çıkış: 0 hepsi geçti · 1 düş
 """
 import argparse, os, pathlib, random, re, shlex, subprocess, sys
 
-BASLIK = re.compile(r"^## \[(.)\]\s+(F\d+)\s*·\s*(.+?)\s*$", re.M)
+# -I altında da yalnız fiziksel beceri kökünden içe aktar.
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from faz_kimlik import FAZ_KIMLIK_RE
+
+BASLIK = re.compile(rf"^## \[(.)\]\s+({FAZ_KIMLIK_RE})\s*·\s*(.+?)\s*$", re.M)
 KOMUT  = re.compile(r"`([^`]+)`")
 
 
@@ -28,9 +33,13 @@ def profil_koku(ad, profiller):
     p = pathlib.Path(profiller) / f"{ad}.env"
     if not p.is_file():
         sys.exit(f"profil yok: {p}")
-    out = subprocess.run(["bash", "-c",
-        f'set -a; . "{p}" >/dev/null 2>&1; set +a; printf "%s\\t%s" "$TUR_KOK" "${{TUR_YOL_HARITASI:-$TUR_KOK/YOL_HARITASI.md}}"'],
-        capture_output=True, text=True).stdout.split("\t")
+    r = subprocess.run(["bash", "-c",
+        '. "$1"; tur_profil_yukle "$2" || exit 2; printf "%s\\t%s" "$TUR_KOK" "${TUR_YOL_HARITASI:-$TUR_KOK/YOL_HARITASI.md}"',
+        "profil", str(pathlib.Path(__file__).resolve().with_name("profil-yukle.sh")), str(p)],
+        capture_output=True, text=True)
+    if r.stderr: print(r.stderr, end="", file=sys.stderr)
+    if r.returncode: raise SystemExit(2)
+    out = r.stdout.split("\t")
     ev = os.path.expanduser("~")
     return [x.replace("$HOME", ev) for x in out]
 

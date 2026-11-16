@@ -35,7 +35,12 @@ commit) göstermelidir. Yoksa faz değil "Karar önerisi"dir.
 """
 import argparse, datetime, hashlib, json, os, pathlib, random, re, subprocess, sys, shutil, unicodedata
 
-BASLIK = re.compile(r"^(#{2,3}) \[([ x~!\-])\] ([FG]\d+)\s*·\s*(.*)$")
+# -I altında da yalnız fiziksel beceri kökünden içe aktar.
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from faz_kimlik import FAZ_KIMLIK_RE, parcalar
+
+BASLIK = re.compile(rf"^(#{{2,3}}) \[([ x~!\-])\] ({FAZ_KIMLIK_RE})\s*·\s*(.*)$")
 META = re.compile(r"^-\s*([A-Za-zçğıöşüÇĞİÖŞÜ_]+)\s*:\s*(.*)$")
 CIT = re.compile(r"^\s*```+\s*[A-Za-z]*\s*$")
 
@@ -355,23 +360,31 @@ def main():
     yfaz, ysat = fazlar(yeni)
     if not yfaz:
         sorun.append("yeni blokta hiç faz yok (başlık biçimi '## [ ] F48 veya G19 · konu' olmalı)")
-    if not re.fullmatch(r"[FGfg][0-9]+", a.sonraki):
-        print(f"REDDEDİLDİ — sonraki kimlik F/G biçiminde olmalı: {a.sonraki}")
+    if not re.fullmatch(FAZ_KIMLIK_RE, a.sonraki.upper()):
+        print(f"REDDEDİLDİ — sonraki kimlik faz dilbilgisine uymalı: {a.sonraki}")
         return 3
-    beklenen_aile = a.sonraki[0].upper()
-    beklenen = int(a.sonraki[1:])
+    beklenen_aile, beklenen_sayi = parcalar(a.sonraki.upper())
+    beklenen = int(beklenen_sayi)
     efaz, esat = fazlar(ozgun)
-    aileler = {f[0][0] for f in efaz}
-    if len(aileler) > 1:
-        sorun.append("canlı yol haritasında F/G faz aileleri karışık; otomatik birleştirme güvenli değil")
-    elif aileler and beklenen_aile not in aileler:
-        sorun.append(f"faz ailesi uyuşmuyor: defter {next(iter(aileler))}, yeni kimlik {beklenen_aile}")
+    # UX-UI, UX-AI, F ve G fazları aynı yaşayan haritada bulunabilir. Aile karışımı
+    # tek başına güvensizlik değildir: yeni kimlik, seçilen ailenin canlı + arşiv
+    # geçmişindeki en büyük numaranın ardılı olmalı; çakışma ve başlık tekrarları da
+    # aşağıda bütün aileler için ayrıca reddedilir.
+    ars_kimlik, ars_baslik = arsiv_kimlikleri(harita)
+    aile_numaralari = [int(parcalar(fid)[1]) for fid in
+                       [f[0] for f in efaz] + list(ars_kimlik)
+                       if parcalar(fid)[0] == beklenen_aile]
+    beklenen_sonraki = max(aile_numaralari, default=0) + 1
+    if beklenen != beklenen_sonraki:
+        sorun.append(f"kimlik sırası bozuk: {a.sonraki} bekleniyordu {beklenen_aile}{beklenen_sonraki:02d} "
+                     "(canlı + arşivdeki bu ailenin en büyük kimliğinden sonra)")
     seviye = "###" if any(BASLIK.match(s) and BASLIK.match(s).group(1) == "###" for s in esat) else "##"
     yeni = re.sub(r"^#{2,3}(?= \[)", seviye, yeni, flags=re.M)
     yfaz, ysat = fazlar(yeni)
     for sira, (fid, bas, son, im, fbas) in enumerate(yfaz):
-        n = int(fid[1:])
-        if fid[0] != beklenen_aile:
+        aile, sayi = parcalar(fid)
+        n = int(sayi)
+        if aile != beklenen_aile:
             sorun.append(f"faz ailesi uyuşmuyor: {fid}, beklenen {beklenen_aile}")
         if n != beklenen + sira:
             sorun.append(f"kimlik sırası bozuk: {fid} bekleniyordu {beklenen_aile}{beklenen + sira:02d}")
@@ -490,7 +503,6 @@ def main():
     # --- 2. çakışma: kimlik VE başlık, canlı VE arşiv ------------------------
     eski_kimlik = {f[0] for f in efaz}
     eski_baslik = {sadelestir(f[4]): f[0] for f in efaz}
-    ars_kimlik, ars_baslik = arsiv_kimlikleri(harita)
     for fid, _, _, _, fbas in yfaz:
         if fid in eski_kimlik:
             sorun.append(f"{fid} defterde zaten tanımlı")

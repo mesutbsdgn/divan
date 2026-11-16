@@ -23,7 +23,14 @@
 #
 #   tur sinav --inceleyici   → ağsız öz sınama (ayrıştırıcı + yol kısıtı)
 set -uo pipefail
-KOKDIZ="${TUR_SKILL:-$HOME/.agents/skills/tur}"
+_TUR_KAYNAK="${BASH_SOURCE[0]}"
+while [ -L "$_TUR_KAYNAK" ]; do
+  _TUR_BAG=$(readlink "$_TUR_KAYNAK") || exit 2
+  case "$_TUR_BAG" in /*) _TUR_KAYNAK="$_TUR_BAG";;
+    *) _TUR_KAYNAK="$(dirname "$_TUR_KAYNAK")/$_TUR_BAG";; esac
+done
+export TUR_BECERI_KOK="${TUR_BECERI_KOK:-$(cd "$(dirname "$_TUR_KAYNAK")/.." && pwd -P)}"
+KOKDIZ="${TUR_SKILL:-$TUR_BECERI_KOK}"
 
 ayristir_ve_yaz(){   # $1=model metni  $2=hedef kök  $3=özet çıktısı
   KOK="$2" OZET="$3" python3 - "$1" <<'PY'
@@ -188,9 +195,11 @@ pathlib.Path(sys.argv[2]).write_text(t, encoding="utf-8")
 PY
 }
 
+SON_RC=3   # son modelin başarısızlık kodu; kota (2) döngü sonunda KORUNUR (eskiden hep 3'e düşüyordu)
 for M in "$MODEL" "$YEDEK"; do
   kos "$M"; RC=$?
   if [ "$RC" != 0 ]; then
+    SON_RC=$RC
     echo "inceleyici modeli başarısız ($M · rc=$RC)" >&2
     [ "$RC" = 5 ] && exit 5
     continue
@@ -213,7 +222,13 @@ for M in "$MODEL" "$YEDEK"; do
   # devral). Eskiden burada düşüyorduk; artık YEDEK modele bir şans verilir (yeni $ISARET
   # ile), yoksa yine düşer.
   echo "inceleyici $M artefakt üretmedi (blok yok, yeni dosya yok) — yedek denenecek" >&2
+  SON_RC=3
   : > "$ISARET"
 done
+# Son denenen model kotadaysa çağıran 2 görmeli (kota davranışı: bekle/yedek rota); diğer her şey 3.
+if [ "$SON_RC" = 2 ]; then
+  echo "inceleyici: her iki model de kota/limit nedeniyle başarısız — rc=2" >&2
+  exit 2
+fi
 echo "inceleyici ne blok ne dosya üretti — tur düştü" >&2
 exit 3

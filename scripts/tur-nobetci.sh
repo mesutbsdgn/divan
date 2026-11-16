@@ -14,6 +14,7 @@
 set -uo pipefail
 
 KOK_SKILL="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$KOK_SKILL/scripts/profil-yukle.sh" || exit 2
 TUR="$KOK_SKILL/bin/tur"
 PROJE=""; HEDEF=5; BEKLE_PID=""; MAX_DENEME=3; KIP="tur"; TABAN_VER=""
 while [ $# -gt 0 ]; do
@@ -29,7 +30,7 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$PROJE" ] || { echo "kullanım: tur-nobetci.sh PROJE --tur N" >&2; exit 1; }
 
-set -a; . "$KOK_SKILL/profiller/$PROJE.env" >/dev/null 2>&1; set +a
+tur_profil_yukle "$KOK_SKILL/profiller/$PROJE.env" || exit 2
 KOK="${TUR_KOK/#\$HOME/$HOME}"
 [ -d "$KOK" ] || { echo "dizin yok: $KOK" >&2; exit 2; }
 GUNLUK="$KOK/reports/nobetci-$(date +%Y%m%d-%H%M%S).log"
@@ -115,10 +116,15 @@ while :; do
   else "$TUR" baslat "$PROJE" "$KALAN" >>"$GUNLUK" 2>&1; fi
   SEBEP=$(grep -oE 'DUR dosyası|KOTA doldu|POINTER KIRIK|rapor boş üretildi|kısır döngü riski|hata verdi \(rc=[0-9]+\)|tavan|süre' \
           "$KOK/reports/DONGU_GUNLUGU.md" 2>/dev/null | tail -1)
+  # Onarım tavanı / kapı kiti durdurması KALICI dosyayla işaretlidir; günlükteki "son sözcük"
+  # taramasına güvenilmez (5 Eki 2026: ONARIM TAVANI satırından sonra yol haritası tablosu
+  # basılıyor ve "veri süresi" yüzünden SEBEP "süre" sanıldı, kurtarılabilir diye yeniden denendi).
+  [ -f "$KOK/.tur-ONARIM-DUR" ] && SEBEP="ONARIM TAVANI"
+  [ -f "$KOK/.tur-KAPI-DUR" ] && SEBEP="KAPI KİTİ DURDURMASI"
   not "koşu bitti · son sebep: ${SEBEP:-(tavan/hedef)}"
 
   case "$SEBEP" in
-    "DUR dosyası"|"KOTA doldu"|POINTER*|"rapor boş üretildi")
+    "DUR dosyası"|"KOTA doldu"|POINTER*|"rapor boş üretildi"|"ONARIM TAVANI"|"KAPI KİTİ DURDURMASI")
       not "EL GEREKİYOR — '$SEBEP' kurtarılabilir değil, çekiliyorum"; exit 4;;
     *"hata verdi"*)
       # Adaptor hatasi GECICI olabilir: saglayici "Unexpected server error" doner,

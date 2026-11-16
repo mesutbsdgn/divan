@@ -1,0 +1,32 @@
+{
+  "dogrula": [
+    1,
+    "<HARITA>: 4 sorun\n  ✗ F01 'amac:' satırı eksik\n  ✗ F01 bitti işaretli ama 'bitti:' kanıt satırı yok\n  ✗ G03 'amac:' satırı eksik\n  ✗ F04 'amac:' satırı eksik\n",
+    "",
+    "<!-- tur-promptu:yol-haritasi v1 -->\n## [x] F01 · bir\n- kabul: true ≥1\n## [ ] G03 · iki\n- kabul: true ≥1\n- bagimli: F01\n## [ ] F04 · üç\n- kabul: true ≥1\n- bagimli: G03\n"
+  ],
+  "durum": [
+    0,
+    "<HARITA>  ·  3 faz\n\n  [x] F01  bitti     bir                                            \n  [ ] G03  bekliyor  iki                                            \n  [ ] F04  bekliyor  üç                                             \n\n  bitti: 1 · devam: 0 · bekliyor: 2 · engelli: 0 · iptal: 0\n  sıradaki: G03 · iki\n",
+    "",
+    "<!-- tur-promptu:yol-haritasi v1 -->\n## [x] F01 · bir\n- kabul: true ≥1\n## [ ] G03 · iki\n- kabul: true ≥1\n- bagimli: F01\n## [ ] F04 · üç\n- kabul: true ≥1\n- bagimli: G03\n"
+  ],
+  "sonraki -n 4 --liste": [
+    0,
+    "G03 · iki\n",
+    "",
+    "<!-- tur-promptu:yol-haritasi v1 -->\n## [x] F01 · bir\n- kabul: true ≥1\n## [ ] G03 · iki\n- kabul: true ≥1\n- bagimli: F01\n## [ ] F04 · üç\n- kabul: true ≥1\n- bagimli: G03\n"
+  ],
+  "talimat": [
+    0,
+    "· talimat sabitlendi: ACIK_SORUNLAR.md tepesine 1 faz yazıldı\n    G03 · iki\n",
+    "",
+    "<!-- tur-promptu:yol-haritasi v1 -->\n## [x] F01 · bir\n- kabul: true ≥1\n## [ ] G03 · iki\n- kabul: true ≥1\n- bagimli: F01\n## [ ] F04 · üç\n- kabul: true ≥1\n- bagimli: G03\n"
+  ],
+  "isaretle G03 --kanit ölçüldü": [
+    0,
+    "✓ G03 bitti — iki   (kalan uygun faz: 1)\n",
+    "",
+    "<!-- tur-promptu:yol-haritasi v1 -->\n## [x] F01 · bir\n- kabul: true ≥1\n## [x] G03 · iki\n- bitti: <BUGUN> · ölçüldü\n- kabul: true ≥1\n- bagimli: F01\n## [ ] F04 · üç\n- kabul: true ≥1\n- bagimli: G03\n"
+  ]
+}

@@ -21,6 +21,7 @@ UYG / INC yazımı  motor:model
   claude:sonnet · claude:opus · codex:gpt-5.6-luna · codex:gpt-6-luna
   openclaw:qwen-token-plan/deepseek-v4.1-flash  (uygulayıcıda TUR_OPENCLAW_AJAN şart)
   opencode:ollama/glm-5.3:cloud · opencode:bailian-cli/qwen3.8-max
+  opencode:qwen-token-plan/qwen4-max-preview (önizleme, 25 Kas 2026'ya dek) · openclaw:qwen-token-plan/qwen4-max-preview
   ollama:<model>  = opencode:ollama/<model>  (Ollama üzerinden herhangi bir model)
 Kısayollar: sonnet · opus · fable · haiku → claude:<ad>
 
@@ -128,8 +129,11 @@ def model_var_mi(env, motor, model):
 def profil_oku(ad):
     """Profili alt kabukta source et; son değerleri döndür."""
     f = PROF / f"{ad}.env"
-    kod = f'set -a; . "{f}" >/dev/null 2>&1; set +a; env -0'
-    out = subprocess.run(["bash", "-c", kod], capture_output=True, env={"HOME": str(HOME), "PATH": os.environ.get("PATH", "")}).stdout
+    kod = '. "$1"; tur_profil_yukle "$2" || exit 2; env -0'
+    r = subprocess.run(["bash", "-c", kod, "profil", str(KOK / "scripts/profil-yukle.sh"), str(f)], capture_output=True, env={"HOME": str(HOME), "PATH": os.environ.get("PATH", ""), "TUR_BECERI_KOK": str(KOK), "TUR_PROFIL_KATI": os.environ.get("TUR_PROFIL_KATI", "zorla")})
+    if r.stderr: print(r.stderr.decode(errors="replace"), end="", file=sys.stderr)
+    if r.returncode: raise SystemExit(2)
+    out = r.stdout
     v = {}
     for kv in out.split(b"\0"):
         if b"=" in kv:
@@ -223,15 +227,15 @@ def blok_uret(v, u, i):
                  "(sonraki promptu üretemez). Ucuz inceleyici için ollama:<model> kullan.")
     ts = time.strftime("%Y-%m-%d %H:%M")
     s = [BAS, f"# {ts} · uygulayıcı {um}:{umodel} · inceleyici {im}:{imodel}"]
-    s.append(f'TUR_UYGULAYICI_RUNNER="$HOME/.agents/skills/tur/runners/{UYG[um][0]}"')
+    s.append(f'TUR_UYGULAYICI_RUNNER="${{TUR_BECERI_KOK:-{KOK}}}/runners/{UYG[um][0]}"')
     s.append(f'{UYG[um][1]}="{umodel}"')
     if um == "openclaw" and not v.get("TUR_OPENCLAW_AJAN"):
         s.append('# ⚠ TUR_OPENCLAW_AJAN tanımlı değil: `openclaw agents add <ad> --workspace <depo> --model <model> --non-interactive` ile aç, sonra buraya yaz')
     sarmal = Path(v.get("TUR_INCELEYICI_RUNNER", "")).name == "muhur-kapili-inceleyici.sh"
     if sarmal:
-        s.append(f'TUR_INCELEYICI_ASIL_RUNNER="$HOME/.agents/skills/tur/runners/{INC[im][0]}"   # mühür kapısı korunur')
+        s.append(f'TUR_INCELEYICI_ASIL_RUNNER="${{TUR_BECERI_KOK:-{KOK}}}/runners/{INC[im][0]}"   # mühür kapısı korunur')
     else:
-        s.append(f'TUR_INCELEYICI_RUNNER="$HOME/.agents/skills/tur/runners/{INC[im][0]}"')
+        s.append(f'TUR_INCELEYICI_RUNNER="${{TUR_BECERI_KOK:-{KOK}}}/runners/{INC[im][0]}"')
     s.append(f'{INC[im][1]}="{imodel}"')
     if not v.get("TUR_IZIN"):
         s.append('TUR_IZIN="bypassPermissions"   # gözetimsiz koşuda onay bekleyen araç döngüyü askıya alır')

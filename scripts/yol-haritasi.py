@@ -43,6 +43,11 @@ import pathlib
 import re
 import sys
 
+# -I altında da yalnız fiziksel beceri kökünden içe aktar.
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from faz_kimlik import FAZ_KIMLIK_RE, bagimliliklar
+
 BICIM = "<!-- tur-promptu:yol-haritasi v1 -->"
 
 # Durum imi → (ad, döngü için uygun mu)
@@ -55,10 +60,10 @@ DURUMLAR = {
 }
 IM = {ad: im for im, (ad, _) in DURUMLAR.items()}
 
-BASLIK = re.compile(r"^#{2,3}\s+\[(.)\]\s+([FG]\d+)\s*·\s*(.+?)\s*$")
-BASLIK_IMSIZ = re.compile(r"^#{2,3}\s+([FG]\d+)\s*·\s*(.+?)\s*$")
+BASLIK = re.compile(rf"^#{{2,3}}\s+\[(.)\]\s+({FAZ_KIMLIK_RE})\s*·\s*(.+?)\s*$")
+BASLIK_IMSIZ = re.compile(rf"^#{{2,3}}\s+({FAZ_KIMLIK_RE})\s*·\s*(.+?)\s*$")
 META = re.compile(r"^-\s*\*{0,2}(amac|dosyalar|kabul|bagimli|sure|bitti|engel|not):\*{0,2}\s*(.*)$", re.I)
-KARAR = re.compile(r"^\s*([FG]\d+)\s+(bitti|engelli|devam)\b\s*[·:-]?\s*(.*)$", re.I)
+KARAR = re.compile(rf"^\s*({FAZ_KIMLIK_RE})\s+(bitti|engelli|devam)\b\s*[·:-]?\s*(.*)$", re.I)
 
 
 def bugun():
@@ -74,6 +79,7 @@ class Faz:
         self.son = son          # bloğun son satırından SONRAKİ indeks
         self.heading_level = heading_level
         self.meta = {}
+        self.tanimli = set()
 
     @property
     def durum(self):
@@ -86,7 +92,10 @@ class Faz:
     @property
     def bagimli(self):
         ham = self.meta.get("bagimli", "")
-        return re.findall(r"[FG]\d+", ham)
+        try:
+            return bagimliliklar(ham, self.tanimli)
+        except ValueError as e:
+            hata(f"{self.fid} bagimli: {e}")
 
 
 class Harita:
@@ -100,6 +109,9 @@ class Harita:
         self._ayristir()
         self.arsiv_bitmis = self._arsiv_bitmisleri()
         self.arsiv_kirik = self._arsiv_imleri({"!", "-"})
+        tanimli = {f.fid for f in self.fazlar} | self._arsiv_imleri(set(DURUMLAR))
+        for f in self.fazlar:
+            f.tanimli = tanimli
 
     def _arsiv_imleri(self, imler):
         """Arsive tasinmis fazlarin kimlikleri — verilen imlerle sinirli.

@@ -24,6 +24,7 @@
 #          TUR_MUHUR_OLCUM_KOMUTU="bash tools/test_uzak.sh"        (varsayılan)
 #          TUR_YOL_HARITASI=<defter yolu>                          (zorunlu)
 set -uo pipefail
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)/scripts/faz-kimlik.sh" || exit 2
 ASIL="${TUR_INCELEYICI_ASIL_RUNNER:-}"
 OLCUM="${TUR_MUHUR_OLCUM_KOMUTU:-bash tools/test_uzak.sh}"
 DEFTER="${TUR_YOL_HARITASI:-}"
@@ -33,8 +34,18 @@ GUNLUK="reports/muhur-kapisi.log"
 [ -n "$ASIL" ] && [ -x "$ASIL" ] || { echo "TUR_INCELEYICI_ASIL_RUNNER yok ya da çalıştırılamaz: '$ASIL'" >&2; exit 3; }
 [ -n "$DEFTER" ] && [ -f "$DEFTER" ] || { echo "TUR_YOL_HARITASI yok: '$DEFTER'" >&2; exit 3; }
 
+# Görev kanıtı ilk incelemeye yetişir; model ölçüm yapmak zorunda kalmaz.
+if [ -n "${TUR_GOREV_SOZLESME:-}" ]; then
+  python3 -I "$(cd "$(dirname "$0")/.." && pwd -P)/scripts/gorev-muhur.py" --olc || exit 3
+fi
 "$ASIL" "$@"; rc=$?
 [ "$rc" -eq 0 ] || exit "$rc"
+
+# Görev sözleşmesi genel bir kabul komutudur; pytest çıktısına bağımlı değildir.
+# Eski faz yolu ve ölçüm sözleşmesi olduğu gibi kalır.
+if [ -n "${TUR_GOREV_SOZLESME:-}" ]; then
+  exec python3 -I "$(cd "$(dirname "$0")/.." && pwd -P)/scripts/gorev-muhur.py" "$2"
+fi
 
 # 19 Eyl 2026 — HER TUR TAM PAKET (isteğe bağlı, TUR_MUHUR_HER_TUR_TAM_PAKET=1). Tam paket yalnız
 # "bitti" kararında ölçülüyordu. Ölçüldü (PROJEC F06, Tur290/291): "devam" turları beyansız iki
@@ -67,7 +78,7 @@ fi
 [ -s "$KARAR" ] || exit 0                       # karar yok → kapılanacak mühür yok
 
 SATIR="$(head -1 "$KARAR")"
-FID="$(printf '%s' "$SATIR" | grep -oE '^F[0-9]+' || true)"
+FID="$(printf '%s' "$SATIR" | grep -oE "^${FAZ_KIMLIK_ERE}" || true)"
 HUKUM="$(printf '%s' "$SATIR" | awk '{print $2}')"
 [ -n "$FID" ] && [ "$HUKUM" = "bitti" ] || exit 0   # yalnız "bitti" kapılanır
 

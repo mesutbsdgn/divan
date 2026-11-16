@@ -30,7 +30,10 @@ if "incomplete_turn" in meta or "timeoutPhase" in meta:
     print("inceleyici zaman aşımı — TUR_INCELEYICI_TIMEOUT artır", file=sys.stderr); sys.exit(6)
 if d.get("status") not in ("ok", "completed"):
     hata = d.get("error", {})
-    print(f"inceleyici status={d.get('status')!r} error={hata}", file=sys.stderr); sys.exit(3)
+    dusuk = json.dumps(hata).lower()
+    kod = 2 if any(k in dusuk for k in ("quota", "rate limit", "insufficient", "balance", "kota")) else (
+          5 if any(k in dusuk for k in ("auth", "unauthorized", "credential", "forbidden")) else 3)
+    print(f"inceleyici status={d.get('status')!r} error={hata}", file=sys.stderr); sys.exit(kod)
 t = "\n".join(p.get("text", "") for p in d.get("result", {}).get("payloads", []) if p.get("text"))
 if not t.strip():
     print("inceleyici boş metin döndürdü", file=sys.stderr); sys.exit(3)
@@ -39,7 +42,7 @@ PY
 }
 
 kos "$MODEL"; rc=$?
-if [ "$rc" -ne 0 ] && [ "$YEDEK" != "$MODEL" ]; then
+if [ "$rc" -ne 0 ] && [ "$rc" -ne 5 ] && [ "$YEDEK" != "$MODEL" ]; then
   echo "birincil model başarısız (rc=$rc) — yedeğe geçiliyor: $YEDEK" >&2
   kos "$YEDEK"; rc=$?
 fi

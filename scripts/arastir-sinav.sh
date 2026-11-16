@@ -144,7 +144,7 @@ sed -E 's/^## \[([ x~!\-])\] F([0-9]+)/### [\1] G\2/' "$P/YOL_HARITASI_ARSIV.md"
 sed -E 's/^## \[([ x~!\-])\] F([0-9]+)/### [\1] G\2/' "$SA/iyi-fazlar.md" \
   | sed -e 's/F03/G03/g' -e 's/F..)/G..)/g' > "$SA/g03.md"
 mkdir -p "$SA/gkanit"
-TUR_PROJE=ZZARASTIR TUR_KOK="$P" TUR_YOL_HARITASI="$GP/YOL_HARITASI.md" \
+TUR_PROJE=ZZARASTIR TUR_KOK="$P" TUR_YOL_HARITASI="$GP/YOL_HARITASI.md" TUR_ARASTIRMA_FAZ_AILE=G \
   "$KOK_SKILL/scripts/arastirma-kanit.sh" "$SA/gkanit" >/dev/null 2>&1
 [ "$(cat "$SA/gkanit/.sonraki-kimlik" 2>/dev/null)" = G03 ] \
   && ok "G defterinden sıradaki kimlik G03 hesaplandı" \
@@ -160,9 +160,7 @@ mkdir -p "$TUR_ARASTIRMA_DIZIN/ZZARASTIR"; echo $$ > "$TUR_ARASTIRMA_DIZIN/ZZARA
 "$ARASTIR" ZZARASTIR --kuru >/dev/null 2>&1 \
   && no "kilit varken koşu reddedilmeli" || ok "kilit varken koşu reddedildi"
 rm -f "$TUR_ARASTIRMA_DIZIN/ZZARASTIR/.kilit"
-mkdir -p "$SA/scripts"; printf '#!/bin/bash\nsleep 30\n' > "$SA/scripts/tur-dongu.sh"
-chmod +x "$SA/scripts/tur-dongu.sh"
-( cd "$P" && exec bash "$SA/scripts/tur-dongu.sh" ) & DPID=$!
+( cd "$P" && exec python3 -c 'import time; time.sleep(30)' "$SA/scripts/tur-dongu.sh" ) & DPID=$!
 sleep 1
 "$ARASTIR" ZZARASTIR --kuru >/dev/null 2>&1 \
   && no "döngü koşarken reddedilmeli" || ok "döngü koşarken reddedildi"
@@ -253,36 +251,37 @@ sed -e 's/F05/F06/g' -e 's/beşinci iş/altıncı iş/' "$SA/bagsiz.md" > "$SA/b
 [ $? -eq 3 ] && ok "5.29.0: profil hiçbir şey demezse kapı AÇIK (bağsız faz reddedildi)" \
   || no "varsayılan kapalı kaldı — bağsız faz deftere girdi"
 TUR_BAGLANTI_ZORUNLU=0 "$KAPI" --harita "$SA/kapali/YOL_HARITASI.md" --yeni "$SA/bagsiz6.md" --yedek "$SA/y.md" --sonraki F06 >/dev/null 2>&1
-[ $? -le 1 ] && ok "yalnız açıkça =0 kapatır (eski davranış)" || no "=0 iken bağsız faz reddedildi"
+[ $? -le 1 ] && ok "yalnız açıkça =0 kapatır (eski davranış)" || no "=0 iken bağsız faz reddedildi" "$(TUR_BAGLANTI_ZORUNLU=0 "$KAPI" --harita "$SA/kapali/YOL_HARITASI.md" --yeni "$SA/bagsiz6.md" --yedek "$SA/y.md" --sonraki F06 2>&1 | head -2)"
 
 echo "── kaynak niteliği kapısı (5.31.0)"
 # Ölçüldü 17 Eyl 2026: kapı yalnız "kaynak satırı var mı" diye bakıyordu; tek öğretici
 # bağlantısı yeterliydi. Katman (K1/K2), bağlantı ve yayın tarihi artık denetleniyor.
 SONRA_MD5=$(md5 -q "$P/YOL_HARITASI.md" 2>/dev/null || md5sum "$P/YOL_HARITASI.md" | cut -d' ' -f1)
 kaynak_faz(){ # $1=çıktı  $2=kaynak satırı
-  sed -e 's/F03/F07/g' -e 's/üçüncü iş/yedinci iş/' -e "s|^- kaynak: .*|- kaynak: $2|" \
+  sed -e 's/F03/F06/g' -e 's/üçüncü iş/altıncı iş/' -e "s|^- kaynak: .*|- kaynak: $2|" \
       "$SA/iyi-fazlar.md" > "$1"; }
 kaynak_faz "$SA/kaynak_zayif.md"    'K1 · https://www.w3schools.com/sql/ · yayın 2026-01 · dayanak'
 kaynak_faz "$SA/kaynak_baglantisiz.md" 'kitapta okudum, iyi fikir'
 kaynak_faz "$SA/kaynak_tarihsiz.md"  'K1 · https://www.rfc-editor.org/rfc/rfc9457 · problem details'
 kaynak_faz "$SA/kaynak_doi.md"       'K1 · doi:10.1145/3372297.3417231 · yayın 2020 · erişim 2026-09-17'
 export TUR_KOK="$P"
-kapi_red "zayıf kaynak (öğretici çiftliği) reddedildi — beyan K1 yazsa da" "$SA/kaynak_zayif.md" F07
-kapi_red "bağlantısız kaynak satırı reddedildi"                            "$SA/kaynak_baglantisiz.md" F07
-_kt=$("$KAPI" --harita "$P/YOL_HARITASI.md" --yeni "$SA/kaynak_tarihsiz.md" --yedek "$SA/y.md" --sonraki F07 2>&1)
+kapi_red "zayıf kaynak (öğretici çiftliği) reddedildi — beyan K1 yazsa da" "$SA/kaynak_zayif.md" F06
+kapi_red "bağlantısız kaynak satırı reddedildi"                            "$SA/kaynak_baglantisiz.md" F06
+_kt=$("$KAPI" --harita "$P/YOL_HARITASI.md" --yeni "$SA/kaynak_tarihsiz.md" --yedek "$SA/y.md" --sonraki F06 2>&1)
 if [ $? -le 1 ] && printf '%s' "$_kt" | grep -q 'yayın tarihi yok'; then ok "birincil kaynak kabul, tarihsizlik UYARI"
 else no "tarihsiz birincil kaynak yanlış hükümlendi" "$(printf '%s' "$_kt" | sed -n 2p)"; fi
-sed -e 's/F07/F08/g' -e 's/yedinci iş/sekizinci iş/' "$SA/kaynak_doi.md" > "$SA/kaynak_doi8.md"
-"$KAPI" --harita "$P/YOL_HARITASI.md" --yeni "$SA/kaynak_doi8.md" --yedek "$SA/y.md" --sonraki F08 >/dev/null 2>&1
-[ $? -le 1 ] && grep -qE '^## \[ \] F08 ' "$P/YOL_HARITASI.md" && ok "DOI kaynağı kabul edildi" || no "DOI kaynağı reddedildi"
-TUR_KAYNAK_NITELIGI=0 "$KAPI" --harita "$SA/kapali/YOL_HARITASI.md" --yeni "$SA/kaynak_zayif.md" --yedek "$SA/y.md" --sonraki F07 >/dev/null 2>&1
-[ $? -le 1 ] && ok "TUR_KAYNAK_NITELIGI=0 ile eski davranış (zayıf kaynak kabul)" || no "=0 iken zayıf kaynak reddedildi"
+sed -e 's/F06/F07/g' -e 's/altıncı iş/yedinci iş/' "$SA/kaynak_doi.md" > "$SA/kaynak_doi8.md"
+"$KAPI" --harita "$P/YOL_HARITASI.md" --yeni "$SA/kaynak_doi8.md" --yedek "$SA/y.md" --sonraki F07 >/dev/null 2>&1
+[ $? -le 1 ] && grep -qE '^## \[ \] F07 ' "$P/YOL_HARITASI.md" && ok "DOI kaynağı kabul edildi" || no "DOI kaynağı reddedildi"
+sed -e 's/F06/F08/g' -e 's/altıncı iş/sekizinci iş/' "$SA/kaynak_zayif.md" > "$SA/kaynak_zayif8.md"
+TUR_KAYNAK_NITELIGI=0 "$KAPI" --harita "$P/YOL_HARITASI.md" --yeni "$SA/kaynak_zayif8.md" --yedek "$SA/y.md" --sonraki F08 >/dev/null 2>&1
+[ $? -le 1 ] && ok "TUR_KAYNAK_NITELIGI=0 ile eski davranış (zayıf kaynak kabul)" || no "=0 iken zayıf kaynak reddedildi" "$(TUR_KAYNAK_NITELIGI=0 "$KAPI" --harita "$P/YOL_HARITASI.md" --yeni "$SA/kaynak_zayif8.md" --yedek "$SA/y.md" --sonraki F08 2>&1 | head -2)"
 unset TUR_KOK
 
 echo "── karar gerektiren fazlar: silme ve kapı ayarı (5.29.0)"
 cp "$P/YOL_HARITASI.md" "$SA/kapali/YOL_HARITASI.md"
 SONRA_MD5=$(md5 -q "$P/YOL_HARITASI.md" 2>/dev/null || md5sum "$P/YOL_HARITASI.md" | cut -d' ' -f1)
-bag_faz6(){ bag_faz "$1.tmp" "$2" "$3"; sed -e 's/F05/F06/g' -e 's/beşinci iş/altıncı iş/' "$1.tmp" > "$1"
+bag_faz6(){ bag_faz "$1.tmp" "$2" "$3"; sed -e 's/F05/F09/g' -e 's/beşinci iş/dokuzuncu iş/' "$1.tmp" > "$1"
   [ -n "${4:-}" ] && printf '%s\n' "$4" > "$1.karar" && python3 - "$1" "$4" <<'PY'
 import sys; p=sys.argv[1]; s=open(p).read(); open(p,"w").write(s.replace("- bagimli:", sys.argv[2] + "\n- bagimli:", 1))
 PY
@@ -293,11 +292,11 @@ bag_faz6 "$SA/gevsek.md"   '.tur-kapilar.json (değiştirilir), mevcut.py (deği
 bag_faz6 "$SA/gevsek2.md"  'tools/bagsiz_modul_olc.py (değiştirilir), mevcut.py (değiştirilir)' '`echo ok` → ≥1 satır'
 bag_faz6 "$SA/silici3.md"  'eski.py (silinir), mevcut.py (değiştirilir)' '`echo ok` → ≥1 satır' '- karar: K7 · 2026-09-17 kullanıcı kararı'
 export TUR_KOK="$P"
-kapi_red "dayanaksız silme fazı reddedildi"                    "$SA/silici.md"  F06
-kapi_red "'kod temizliği' dayanak sayılmadı"                     "$SA/silici2.md" F06
-kapi_red "kapı ayarına dokunan kararsız faz reddedildi"          "$SA/gevsek.md"  F06
-kapi_red "bağsız nöbetçisine dokunan kararsız faz reddedildi"    "$SA/gevsek2.md" F06
-"$KAPI" --harita "$SA/kapali/YOL_HARITASI.md" --yeni "$SA/silici3.md" --yedek "$SA/y.md" --sonraki F06 >/dev/null 2>&1
+kapi_red "dayanaksız silme fazı reddedildi"                    "$SA/silici.md"  F09
+kapi_red "'kod temizliği' dayanak sayılmadı"                     "$SA/silici2.md" F09
+kapi_red "kapı ayarına dokunan kararsız faz reddedildi"          "$SA/gevsek.md"  F09
+kapi_red "bağsız nöbetçisine dokunan kararsız faz reddedildi"    "$SA/gevsek2.md" F09
+"$KAPI" --harita "$SA/kapali/YOL_HARITASI.md" --yeni "$SA/silici3.md" --yedek "$SA/y.md" --sonraki F09 >/dev/null 2>&1
 [ $? -le 1 ] && ok "insan kararına dayanan silme fazı kabul edildi" || no "dayanaklı silme fazı reddedildi"
 unset TUR_KOK
 export TUR_KOK="$P"
@@ -305,6 +304,104 @@ _not=$(ls "$TUR_ARASTIRMA_DIZIN/ZZARASTIR"/*/prompt-planci.md 2>/dev/null | head
 [ -n "$_not" ] && ! grep -q '%%PROJE_NOTU%%' "$_not" \
   && ok "plancı promptunda proje notu yer tutucusu dolduruldu" || no "yer tutucu promptta kaldı" "$_not"
 unset TUR_KOK
+
+echo "── karışık UX/F/G aileleri (aile içi sıra ve koruma kapıları)"
+MP="$SA/karisik"; mkdir -p "$MP/tests"
+( cd "$MP" && git init -q . && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m x )
+echo 'x = 1' > "$MP/mevcut.py"
+cat > "$MP/YOL_HARITASI.md" <<'EOF'
+# ZZARASTIR — Karışık aile haritası
+<!-- tur-promptu:yol-haritasi v1 -->
+## Değişmez Kilitler
+- Yalnız bu kök yazılabilir.
+## [x] F01 · eski genel faz
+- bitti: 2026-01-01 · Tur01 · ölçüldü
+- amac: a
+- dosyalar: mevcut.py (değiştirilir)
+- kabul: `echo ok` → 1 satır
+- bagimli: —
+- sure: 20dk
+- kaynak: K1 · https://www.rfc-editor.org/rfc/rfc9457 · yayın 2024
+### [x] UX-AI3 · AI arayüz işi
+- bitti: 2026-01-01 · Tur01 · ölçüldü
+- amac: b
+- dosyalar: mevcut.py (değiştirilir)
+- kabul: `echo ok` → 1 satır
+- bagimli: —
+- sure: 20dk
+- kaynak: K1 · https://www.rfc-editor.org/rfc/rfc9457 · yayın 2024
+### [!] UX-UI4 · engelli UX işi
+- amac: c
+- dosyalar: mevcut.py (değiştirilir)
+- kabul: `echo ok` → 1 satır
+- bagimli: —
+- sure: 20dk
+- kaynak: K1 · https://www.rfc-editor.org/rfc/rfc9457 · yayın 2024
+## Kullanıcı Kararı Bekleyenler
+- yok.
+EOF
+cat > "$MP/YOL_HARITASI_ARSIV.md" <<'EOF'
+# arşiv
+### [x] UX-AI2 · kapanmış AI işi
+- bitti: 2025-12-01 · Tur00 · ölçüldü
+- amac: z
+- dosyalar: mevcut.py (değiştirilir)
+- kabul: `echo ok` → 1 satır
+- bagimli: —
+- sure: 20dk
+- kaynak: K1 · https://www.rfc-editor.org/rfc/rfc9457 · yayın 2024
+EOF
+cat > "$SA/ux-ai4.md" <<'EOF'
+## [ ] UX-AI4 · yeni AI entegrasyon işi
+- amac: mixed-family roadmap'e faz ekle
+- dosyalar: ux_yeni.py (yeni), mevcut.py (değiştirilir)
+- kabul: `echo ok` → ≥1 satır
+- bagimli: —
+- sure: 20dk
+- kaynak: K1 · https://www.rfc-editor.org/rfc/rfc9457 · yayın 2024 · kanıt §1
+EOF
+mkdir -p "$SA/uxkanit"
+TUR_PROJE=ZZARASTIR TUR_KOK="$MP" TUR_YOL_HARITASI="$MP/YOL_HARITASI.md" TUR_ARASTIRMA_FAZ_AILE=UX-AI \
+  "$KOK_SKILL/scripts/arastirma-kanit.sh" "$SA/uxkanit" >/dev/null 2>&1
+[ "$(cat "$SA/uxkanit/.sonraki-kimlik" 2>/dev/null)" = UX-AI4 ] \
+  && ok "karışık haritadan UX-AI4 hesaplandı (arşiv UX-AI2, canlı UX-AI3)" \
+  || no "UX-AI sırası karışık haritada yanlış" "$(cat "$SA/uxkanit/.sonraki-kimlik" 2>/dev/null)"
+grep -q 'UX-UI4' "$SA/uxkanit/kanit.md" && grep -q 'F01' "$SA/uxkanit/kanit.md" \
+  && ok "kanıt envanteri diğer aileleri ve engelli UX fazını gösterdi" \
+  || no "kanıt envanteri aile/engelli fazları sakladı"
+TUR_BAGLANTI_ZORUNLU=1 "$KAPI" --harita "$MP/YOL_HARITASI.md" --yeni "$SA/ux-ai4.md" \
+  --yedek "$SA/ux-yedek.md" --sonraki UX-AI4 --kok "$MP" --kaynak-ornek 0 >"$SA/ux-merge.log" 2>&1
+_ux_rc=$?
+[ "$_ux_rc" -le 1 ] && grep -qE '^#{2,3} \[ \] UX-AI4 ' "$MP/YOL_HARITASI.md" \
+  && ok "UX-AI4 karışık F/UX haritasına eklendi" \
+  || no "UX-AI4 birleşim kapısından geçmedi" "rc=$_ux_rc · $(head -2 "$SA/ux-merge.log") · $(grep -E 'UX-AI4' "$MP/YOL_HARITASI.md" | tail -1)"
+_mixed_md5=$(md5 -q "$MP/YOL_HARITASI.md" 2>/dev/null || md5sum "$MP/YOL_HARITASI.md" | cut -d' ' -f1)
+sed 's/UX-AI4/UX-AI6/g' "$SA/ux-ai4.md" > "$SA/ux-ai6.md"
+"$KAPI" --harita "$MP/YOL_HARITASI.md" --yeni "$SA/ux-ai6.md" --yedek "$SA/ux-yedek.md" \
+  --sonraki UX-AI6 --kok "$MP" --kaynak-ornek 0 >/dev/null 2>&1
+_mixed_rc=$?
+_mixed_after=$(md5 -q "$MP/YOL_HARITASI.md" 2>/dev/null || md5sum "$MP/YOL_HARITASI.md" | cut -d' ' -f1)
+[ "$_mixed_rc" -eq 3 ] && [ "$_mixed_md5" = "$_mixed_after" ] \
+  && ok "karışık haritada aile içi kimlik boşluğu reddedildi, defter değişmedi" \
+  || no "karışık haritada sıra koruması uygulanmadı" "rc=$_mixed_rc"
+# CLI dry-run da seçilen UX-AI ailesinde karışık defteri kabul etmeli.
+cat > "$ZP" <<EOF
+TUR_PROJE="ZZARASTIR"
+TUR_KOK="$MP"
+TUR_YOL_HARITASI="$MP/YOL_HARITASI.md"
+EOF
+if "$ARASTIR" ZZARASTIR --aile UX-AI --kuru >"$SA/mixed-kuru.log" 2>&1; then
+  grep -q 'UX-AI5' "$TUR_ARASTIRMA_DIZIN/ZZARASTIR"/*/.sonraki-kimlik 2>/dev/null \
+    && ok "tur-arastir --aile UX-AI --kuru karışık haritayı kabul etti (UX-AI5)" \
+    || no "CLI kuru koşusu UX-AI5 üretmedi" "$(tail -5 "$SA/mixed-kuru.log") · files=$(find "$TUR_ARASTIRMA_DIZIN/ZZARASTIR" -maxdepth 3 -name .sonraki-kimlik -exec cat {} \;)"
+else
+  no "CLI kuru koşusu karışık haritayı reddetti" "$(tail -2 "$SA/mixed-kuru.log")"
+fi
+cat > "$ZP" <<EOF
+TUR_PROJE="ZZARASTIR"
+TUR_KOK="$P"
+TUR_YOL_HARITASI="$P/YOL_HARITASI.md"
+EOF
 
 echo "── adaptör sözleşmesi (ağsız)"
 # Her adaptor bos promptu CLI'yi hic cagirmadan reddetmeli; yoksa bos bir tur

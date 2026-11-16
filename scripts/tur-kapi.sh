@@ -14,6 +14,7 @@
 # TUR_KAPI_KOK ile verin (örn. sunucuda ya da Mac aynasında).
 set -uo pipefail
 SKILL="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$SKILL/scripts/profil-yukle.sh" || exit 2
 KIT="$SKILL/kapilar/tur_kapilari.py"
 PROFILLER="${TUR_PROFILLER:-$SKILL/profiller}"
 PY="${TUR_PYTHON:-python3}"
@@ -21,7 +22,7 @@ PY="${TUR_PYTHON:-python3}"
 kok_bul(){
   local p="$PROFILLER/$1.env"
   [ -f "$p" ] || { echo "Profil yok: $1" >&2; exit 1; }
-  ( set -a; . "$p" >/dev/null 2>&1; set +a
+  ( tur_profil_yukle "$p" || exit 2
     k="${TUR_KAPI_KOK:-${TUR_KOK:-}}"; printf '%s\t%s\n' "${k/#\$HOME/$HOME}" "${TUR_MOD:-kod}" )
 }
 
@@ -38,7 +39,8 @@ case "$ALT" in
   sina|sınav) exec "$PY" "$KIT" sina ;;
   devam)
     [ -n "${1:-}" ] || { echo "kullanım: tur kapi devam PROJE" >&2; exit 1; }
-    IFS=$'\t' read -r K MOD < <(kok_bul "$1")
+    _kok_satir=$(kok_bul "$1") || exit 2
+    IFS=$'\t' read -r K MOD <<< "$_kok_satir"
     D="$K/.tur-KAPI-DUR"
     [ -f "$D" ] || { echo "$1: kapı durdurması yok (dosya: $D)"; exit 0; }
     echo "── $D"; cat "$D" | head -40
@@ -51,7 +53,8 @@ case "$ALT" in
   kur|olc|guncelle|beyanlar|bagsiz)
     [ -n "${1:-}" ] || { echo "kullanım: tur kapi $ALT PROJE" >&2; exit 1; }
     PROJE="$1"; shift
-    IFS=$'\t' read -r K MOD < <(kok_bul "$PROJE")
+    _kok_satir=$(kok_bul "$PROJE") || exit 2
+    IFS=$'\t' read -r K MOD <<< "$_kok_satir"
     [ -d "$K" ] || { echo "proje dizini yok: $K" >&2; exit 1; }
     if [ "$MOD" = kopru ] && [ -z "${TUR_KAPI_KOK:-}" ]; then
       echo "$PROJE köprü modunda — kod başka depoda. Kod deposunu TUR_KAPI_KOK=/yol ile verin." >&2; exit 1
@@ -66,7 +69,7 @@ Sonraki adımlar ($PROJE):
      kaynak_kokleri, kilitli, cekirdek, hizli_test / tam_test doldurun;
      dil desteklenmiyorsa bagsiz.kapali_sebebi yazın.
   2. tur kapi olc $PROJE           (taban bağsız ölçümü süreli borç olur)
-  3. git add .tur-kapilar.json tools/tur_kapilari.py .githooks
+  3. git add .tur-kapilar.json tools/tur_kapilari.py tools/faz_kimlik.py .githooks
      git commit -m "chore(kapi): tur kapı kiti" -m "Kapi-Degisikligi: kit kuruldu — kullanıcı kararı $(date +%F)"
   4. Varsa CI'a ekleyin:  python3 tools/tur_kapilari.py ezilme --aralik "\$ONCEKI..HEAD" ;
      python3 tools/tur_kapilari.py bagsiz ; python3 tools/tur_kapilari.py beyanlar --aralik "\$ONCEKI..HEAD"
@@ -76,6 +79,7 @@ MSG
       guncelle) [ -f tools/tur_kapilari.py ] || { echo "kit kurulu değil: tur kapi kur $PROJE" >&2; exit 1; }
                 eski=$("$PY" tools/tur_kapilari.py surum); yeni=$("$PY" "$KIT" surum)
                 cp "$KIT" tools/tur_kapilari.py
+                cp "$SKILL/scripts/faz_kimlik.py" tools/faz_kimlik.py
                 echo "kit $eski → $yeni (tools/tur_kapilari.py). Commit gövdesi:"
                 echo "  Kapi-Degisikligi: tur kapı kiti $eski → $yeni — beceri güncellemesi $(date +%F)" ;;
       beyanlar) exec "$PY" tools/tur_kapilari.py beyanlar "$@" ;;
@@ -85,7 +89,8 @@ MSG
     # (bash 3.2: $(...) içinde case deseninin ")" işareti ikameyi erken kapatır — işlev kullan)
     [ $# -gt 0 ] || set -- $(profil_adlari)
     for PROJE in "$@"; do
-      IFS=$'\t' read -r K MOD < <(kok_bul "$PROJE")
+      _kok_satir=$(kok_bul "$PROJE") || exit 2
+      IFS=$'\t' read -r K MOD <<< "$_kok_satir"
       if [ "$MOD" = kopru ] && [ -z "${TUR_KAPI_KOK:-}" ]; then printf '%-12s köprü modu — kapılar kod deposunda\n' "$PROJE"; continue; fi
       if [ ! -d "$K" ]; then printf '%-12s kurulmamış\n' "$PROJE"; continue; fi
       if [ ! -f "$K/tools/tur_kapilari.py" ]; then printf '%-12s 🔴 kit YOK → tur kapi kur %s\n' "$PROJE" "$PROJE"; continue; fi

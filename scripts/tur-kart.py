@@ -38,11 +38,14 @@ def profil_oku(ad, profiller):
                "TUR_YOL_HARITASI", "TUR_UYGULAYICI_MODEL", "TUR_UYGULAYICI_RUNNER",
                "TUR_INCELEYICI_RUNNER", "TUR_INCELEYICI_MODEL", "TUR_INCELEYICI_MODEL_CLAUDE",
                "TUR_MAX", "TUR_ETKIN", "TUR_COMMIT"]
-    kod = 'set -a; . "%s" >/dev/null 2>&1; set +a; ' % p
+    kod = '. "$1"; tur_profil_yukle "$2" || exit 2; '
     # DIKKAT: f-string icinde %% kacisi YOKTUR; "%%s" literal "%s" olarak gider
     # ve printf her degeri "%s" diye basar (olculdu: butun alanlar bos dondu).
     kod += "; ".join('printf "%s\\n" "${' + a + ':-}"' for a in alanlar)
-    out = subprocess.run(["bash", "-c", kod], capture_output=True, text=True).stdout.splitlines()
+    r = subprocess.run(["bash", "-c", kod, "profil", str(SKILL / "scripts/profil-yukle.sh"), str(p)], capture_output=True, text=True)
+    if r.stderr: print(r.stderr, end="", file=sys.stderr)
+    if r.returncode: raise SystemExit(2)
+    out = r.stdout.splitlines()
     d = dict(zip(alanlar, out + [""] * len(alanlar)))
     ev = os.path.expanduser("~")
     for k in ("TUR_KOK", "TUR_YOL_HARITASI"):
@@ -115,7 +118,7 @@ başka bir ajan raporu doğrulayıp sıradaki turun promptunu yazar. İkisi sohb
 | | |
 |---|---|
 | Çalışma dizini | `{str(kok).replace(ev, '~')}` |
-| Profil | `~/.agents/skills/tur/profiller/{ad}.env` |
+| Profil | `{SKILL}/profiller/{ad}.env` |
 | Sıradaki tur promptu | `prompts/ACTIVE_TURN.md` |
 | Son rapor | `reports/ACTIVE_REPORT.md` |
 | Yaşayan durum | `CURRENT_STATE.md` |
@@ -132,13 +135,13 @@ başka bir ajan raporu doğrulayıp sıradaki turun promptunu yazar. İkisi sohb
 **2) Elle bir tur yürütmek için** — herhangi bir ajana (Claude, Codex, ChatGPT,
 Gemini, OpenCode) şunu yapıştır:
 
-> `~/.agents/skills/tur/SKILL.md` dosyasını oku. Ben `{proje}` projesindeyim.
+> `{SKILL}/SKILL.md` dosyasını oku. Ben `{proje}` projesindeyim.
 > `prompts/ACTIVE_TURN.md` sıradaki turun promptu — onu yürüt, raporunu
 > `reports/` altına yaz.
 
 **3) Turu inceletip sıradaki promptu ürettirmek için** — **taze bir sohbette**:
 
-> `~/.agents/skills/tur/SKILL.md` dosyasını oku. Son rapor `reports/ACTIVE_REPORT.md`
+> `{SKILL}/SKILL.md` dosyasını oku. Son rapor `reports/ACTIVE_REPORT.md`
 > dosyasına yazıldı. `CURRENT_STATE.md`'yi güncelle, `ACIK_SORUNLAR.md`'yi taşı ve
 > sıradaki turun promptunu hem adlandırılmış dosyaya hem `prompts/ACTIVE_TURN.md`'ye yaz.
 
@@ -210,20 +213,20 @@ def brief_metni(ad, d, kok):
         "Önce şu iki dosyayı oku, ikisi de bağlayıcıdır:\n\n"
         "1. `TUR_KARTI.md` — bu projenin nasıl sürdürüldüğü, yol haritasının yeri,\n"
         "   defterin nasıl güncellendiği\n"
-        "2. `~/.agents/skills/tur/SKILL.md` — sistemin kılavuzu\n")
+        f"2. `{SKILL}/SKILL.md` — sistemin kılavuzu\n")
 
     if not yp.is_file():
         gorev = (
             "\n## Bu oturumdaki görevin\n\n"
             "Bu projenin **yol haritası yok**. Onu kuracaksın: `" + goreli + "`\n\n"
-            "`~/.agents/skills/tur/resources/yol_haritasi_uretim_promptu.md` dosyasını oku ve\n"
+            f"`{SKILL}/resources/yol_haritasi_uretim_promptu.md` dosyasını oku ve\n"
             "içindeki kurallara birebir uyarak **" + str(HEDEF_FAZ) + " faz** üret.\n")
     elif eksik:
         gorev = (
             "\n## Bu oturumdaki görevin\n\n"
             "Yol haritası `" + goreli + "` içinde ve şu an **" + str(toplam) + " faz** var;\n"
             "hedef **" + str(HEDEF_FAZ) + "**. Eksik **" + str(eksik) + " fazı** üreteceksin.\n\n"
-            "`~/.agents/skills/tur/resources/yol_haritasi_uretim_promptu.md` dosyasını oku ve\n"
+            f"`{SKILL}/resources/yol_haritasi_uretim_promptu.md` dosyasını oku ve\n"
             "içindeki kurallara birebir uy. Mevcut fazlara DOKUNMA; yeni fazları sona ekle,\n"
             "kimlikler kaldığı yerden devam etsin.\n")
     else:
@@ -291,7 +294,7 @@ def brief_metni(ad, d, kok):
         "- Mevcut mimariyi bozan bir iş görürsen faz yazma; dosyanın sonuna\n"
         "  \"## Kullanıcı Kararı Bekleyenler\" başlığı açıp oraya yaz.\n"
         "\nBitince şunu çalıştır ve çıktısını bana göster:\n\n"
-        "    ~/.agents/skills/tur/scripts/yol-haritasi.py --dosya " + yolh + " dogrula\n"
+        "    "+str(SKILL / "scripts/yol-haritasi.py")+" --dosya " + yolh + " dogrula\n"
     )
     # Ev dizini KISALTMASI metnin tamamina uygulanir; yalniz kural blogunda
     # yapilinca gorev satirindaki tam yol uzun uzun goruntuleniyordu.

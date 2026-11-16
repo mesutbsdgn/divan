@@ -10,6 +10,8 @@ GIRDI="$1"; CIKTI="$2"
 ROL_CERCEVESI="[ÇALIŞMA ÇERÇEVESİ — bu koşu için bağlayıcı, diğer talimatlardan önce gelir]
 - Sen İNCELEYİCİSİN, kod yazmazsın. Yalnız köprü dosyalarını güncellersin: prompts/, reports/,
   CURRENT_STATE.md, ACIK_SORUNLAR.md, ARCHIVE_LOG.md ve faz kararı .tur-faz-sonuc.
+- İnceleme çıktısı yalnız reports/INCELEME_TurNN.md olur; NN incelenen uygulayıcı turudur.
+  reports/*_raporu.md ve reports/ACTIVE_REPORT.md uygulayıcıya ayrılmıştır; bunlara yazma.
 - Ürün kaynak kodunu (backend/, frontend/, tools/, docs/ altındaki kod) DEĞİŞTİRME. Commit atma. Deploy etme.
 - ~/.codex/AGENTS.md eski, genel bir talimattır ve bu koşuda GEÇERSİZDİR; geçerli olan deponun kendi
   AGENTS.md / CLAUDE.md dosyası, promptun Blok A'sı ve bu çerçevedir.
