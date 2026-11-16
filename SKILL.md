@@ -4,6 +4,11 @@ description: >-
   (Eski ad: dagit; komut hâlâ dagit.sh.) Görevleri uygun metin, araştırma, kod ve medya
   modellerine yönlendir. Kullanıcı işi devretmeyi, dağıtmayı, ucuz bir çalışan seçmeyi veya dagit
   hedeflerini/eforlarını düzenlemeyi istediğinde kullan.
+  Use when work should be handed to a cheaper or better-suited model.
+version: "1.0.0"
+metadata:
+  author: mesutbsdgn
+  tags: [routing, delegation, llm, cost]
 ---
 
 # yonlendir (eski ad: dagit) — ajanlar için görev yönlendirme
@@ -25,7 +30,7 @@ Yedek aynı yeteneği ve yetki sınırını korusun: kaynaklı web araştırmas�
 | Hızlı web taraması, kısa kaynak notu | Claude Haiku 5.5 API: `dagit.sh haiku` | Qwen 3.8 Flash + `web_search` | `haiku` yalnız WebSearch/WebFetch kullanır, yerel dosya ve komut yok. |
 | Araştırmaya bağımsız ikinci görüş | GPT-6 Luna: `DAGIT_CODEX_ARAMA=1 dagit.sh codex-oku` | Qwen ile aynı araştırma hattı | Canlı aramayı yalnız araştırmada aç; URL ve tarih iste. |
 
-Yerel `quoteproof` ayarında `dsk` = DeepSeek v4.1 Flash varsayılan, `dsk17` = DeepSeek V4.1 Flash 1017, `qwen` = Qwen 3.8 Flash'tır. Model ayarını kullanmadan önce `quoteproof/scripts/ayar.py` ile durumunu kontrol et. Araştırma iş akışının ayrıntısı kendi [SKILL.md](../quoteproof/SKILL.md) dosyasındadır.
+Yerel `quoteproof` ayarında `dsk` = DeepSeek v4.1 Flash varsayılan, `dsk17` = DeepSeek V4.1 Flash 1017, `qwen` = Qwen 3.8 Flash, `qmax` = Qwen 3.8 Max, `q4` = Qwen4 Max Preview'dır (q4 önizleme: 25 Kas 2026'da kapanır). Model ayarını kullanmadan önce `quoteproof/scripts/ayar.py` ile durumunu kontrol et. Araştırma iş akışının ayrıntısı kendi [SKILL.md](../quoteproof/SKILL.md) dosyasındadır.
 
 ## 2. Kod, inceleme ve özel ajanlar
 
@@ -33,6 +38,7 @@ Yerel `quoteproof` ayarında `dsk` = DeepSeek v4.1 Flash varsayılan, `dsk17` = 
 |---|---|---|
 | Rutin/orta kod, betik, mekanik düzenleme | DeepSeek v4.1 Flash: `dagit.sh kod` | Hız/maliyet duyarlı ya da ikinci deneme: V4.1 Flash 1017 `dagit.sh kod17` (yedeği V4.1 Flash). Kapsam veya doğrulama zorlaşırsa Luna `codex`; yazma yalnız `-d` projesinde. |
 | Ucuz salt okunur inceleme, denetim, ikinci görüş | DeepSeek V4.1 Flash 1017: `dagit.sh kod17-oku` | `dagit.sh kod-oku` (V4.1 Flash) ya da Luna `codex-oku`; bulguyu çağıran ajan kodda doğrular. |
+| Qwen amiral modeliyle kod/inceleme, görsel girdili iş, DeepSeek'e ikinci görüş | Qwen4 Max Preview: `dagit.sh q4` / `q4-oku` (ya da `-m q4`) | Önizleme 25 Kas 2026 24:00 (UTC+8) bitince q4 kendiliğinden Qwen3.8 Max'e döner; kalıcı seçim `dagit.sh qmax` / `qmax-oku`. Varsayılan değildir; 12 Kas 2026 sınandı (metin, görsel, araç çağrısı). |
 | Zor kod / depo incelemesi | GPT-6 Luna: `codex` / `codex-oku` | Xhigh yetmez veya kritik son inceleme gerekirse Sol; `-oku` salt okunur. |
 | En zor kod / kritik son inceleme | GPT-6.1 Sol: `sol` / `sol-oku` | Saatlik kota sınırlı; erişim yoksa Luna ile yeniden planla. |
 | Ön yüz, React, çok dosyalı arayüz düzenleme | Claude Sonnet 5.5 API: `dagit.sh sonnet` / `sonnet-oku` | Uygun değilse Luna; `-oku` salt okunur. |

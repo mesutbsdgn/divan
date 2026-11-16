@@ -3,7 +3,7 @@
 # 25 Eyl 2026 (v2: bekçi, devre kesici + otomatik yedek, çıktı doğrulama, proje haritası, düşünme gücü, sağlık).
 #
 # Kullanım:
-#   (-m 1017 kısaltması = qwen-token-plan/deepseek-v4.1-flash-1017)
+#   (-m 1017 kısaltması = qwen-token-plan/deepseek-v4.1-flash-1017; -m q4 = qwen4-max-preview, -m qmax = qwen3.8-max)
 #   dagit.sh HEDEF [-d DİZİN] [-e dusuk|orta|yuksek|xhigh|max] [-t SANİYE] [-m MODEL] [-o ÇIKTI] [-H] (PROMPT_DOSYASI | - | "metin")
 #   dagit.sh harita [-d DİZİN] [--yenile]      proje haritası çıkar/yenile (codex-oku, bir kez)
 #   dagit.sh saglik [--derin]                   arka uçları yokla (varsayılan token harcamaz)
@@ -17,6 +17,8 @@
 #   kod17      kod ile aynı, model DeepSeek V4.1 Flash 1017 (daha hızlı, daha kısa çıktı). Yedeği V4.1 Flash, sonra Luna.
 #   kod-oku    OpenCode + DeepSeek v4.1 Flash, SALT OKUNUR — ucuz inceleme/denetim, ikinci görüş.
 #   kod17-oku  kod-oku ile aynı, model V4.1 Flash 1017. Yedeği V4.1 Flash.
+#   q4 / q4-oku     kod / kod-oku, model Qwen4 Max Preview (görsel+araç; ÖNİZLEME, 25 Kas 2026 sonrası qwen3.8-max). Yedeği qwen3.8-max.
+#   qmax / qmax-oku kod / kod-oku, model Qwen3.8 Max (Alibaba amiral). Yedeği Luna.
 #   codex      Codex GPT-6 Luna — zor kod. Yazma yalnız -d içinde, ağ yok.
 #   codex-oku  Codex, SALT OKUNUR — depo analizi, ikinci görüş.
 #   sol        Codex GPT-6.1 Sol — en zor kod (mimari, çok dosyalı mantık). Saatlik kota dar:
@@ -53,6 +55,13 @@ VARSAYILAN_DSK="qwen-token-plan/deepseek-v4.1-flash"
 # çıktı ve daha kısa koşu süresi (üretici bildirimi). Kendi ölçümümüz gelene kadar varsayılan değil,
 # kod17 / kod17-oku hedefleri ya da -m 1017 ile seçilir; altyapı hatasında V4.1 Flash'a düşer.
 DSK_1017="qwen-token-plan/deepseek-v4.1-flash-1017"
+# 12 Kas 2026: Alibaba Token Plan'a iki Qwen amiral modeli. Sınandı (HTTP 200, OpenCode + OpenClaw):
+# metin + görsel + araç çağrısı. qwen4-max-preview yalnız Token Plan'da ve ÖNİZLEME: 25 Kas 2026 24:00
+# (UTC+8) sonra emekliye ayrılır (alibabacloud.com/help/en/model-studio/qwen4-max-preview); o tarihten
+# sonra q4 kendiliğinden qwen3.8-max'e döner. Varsayılan değiller: q4 / qmax hedefleri ya da -m q4|qmax.
+QWEN_MAX="qwen-token-plan/qwen3.8-max"
+QWEN4_ON="qwen-token-plan/qwen4-max-preview"
+if [ "$(TZ=Asia/Shanghai date +%Y%m%d)" -gt 20261125 ]; then QWEN4="$QWEN_MAX"; else QWEN4="$QWEN4_ON"; fi
 # tr_TR yerel ayarında GNU grep/sed'in [a-z] aralığı 'i'yi kapsamaz; sıralamayı C'ye al (UTF-8 kalır).
 [ -z "${LC_ALL:-}" ] && export LC_COLLATE=C.UTF-8
 
@@ -98,7 +107,7 @@ opencode_argv(){
   return 0
 }
 
-kullanim(){ sed -n '4,30p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 64; }
+kullanim(){ sed -n '4,32p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 64; }
 
 case "${1:-}" in
 rapor)
@@ -153,8 +162,15 @@ case "$HEDEF" in
   k3)   HEDEF=kod; MODEL="${MODEL:-ollama/kimi-k3:cloud}";;
   kod17)     HEDEF=kod;     MODEL="${MODEL:-$DSK_1017}";;
   kod17-oku) HEDEF=kod-oku; MODEL="${MODEL:-$DSK_1017}";;
+  q4)        HEDEF=kod;     MODEL="${MODEL:-$QWEN4}";;
+  q4-oku)    HEDEF=kod-oku; MODEL="${MODEL:-$QWEN4}";;
+  qmax)      HEDEF=kod;     MODEL="${MODEL:-$QWEN_MAX}";;
+  qmax-oku)  HEDEF=kod-oku; MODEL="${MODEL:-$QWEN_MAX}";;
 esac
 [ "$MODEL" = 1017 ] && MODEL="$DSK_1017"
+[ "$MODEL" = q4 ] && MODEL="$QWEN4"
+[ "$MODEL" = qmax ] && MODEL="$QWEN_MAX"
+[ "$MODEL" = "$QWEN4_ON" ] && [ "$QWEN4" != "$QWEN4_ON" ] && { echo "dagit: qwen4-max-preview önizlemesi bitti (25 Kas 2026) → qwen3.8-max" >&2; MODEL="$QWEN_MAX"; }
 case "$EFOR" in ""|dusuk|orta|yuksek|xhigh|max) ;; *) echo "dagit: -e dusuk|orta|yuksek|xhigh|max olmalı" >&2; exit 64;; esac
 case "$EFOR" in
   xhigh|max)
@@ -496,9 +512,11 @@ case "$HEDEF" in
              [ -z "$MODEL" ] && ZINCIR+=("openclaw|qwen-ek-saglayici/deepseek-v4.1-flash" "openclaw|qwen-token-plan/qwen3.8-flash");;
   kod)       ZINCIR=("opencode|${MODEL:-$VARSAYILAN_DSK}")
              [ "${MODEL:-}" = "$DSK_1017" ] && ZINCIR+=("opencode|$VARSAYILAN_DSK")
+             [ "${MODEL:-}" = "$QWEN4_ON" ] && ZINCIR+=("opencode|$QWEN_MAX")
              ZINCIR+=("codex|gpt-6-luna");;
   kod-oku)   ZINCIR=("opencode-oku|${MODEL:-$VARSAYILAN_DSK}")
              [ "${MODEL:-}" = "$DSK_1017" ] && ZINCIR+=("opencode-oku|$VARSAYILAN_DSK")
+             [ "${MODEL:-}" = "$QWEN4_ON" ] && ZINCIR+=("opencode-oku|$QWEN_MAX")
              ZINCIR+=("codex-oku|gpt-6-luna");;
   codex)     if [ "$SOL" = 1 ]; then ZINCIR=("codex|${MODEL:-gpt-6.1-sol}" "codex|gpt-6-luna" "opencode|$VARSAYILAN_DSK")
              else ZINCIR=("codex|${MODEL:-gpt-6-luna}" "opencode|$VARSAYILAN_DSK"); fi;;

@@ -38,7 +38,8 @@ def _is(v, kimlik):
 # ---------------------------------------------------------------- gerçek dosya
 def test_dagit_hedef_listesi_gercek(adlar):
     beklenen = {"ara", "kod", "kod17", "kod-oku", "kod17-oku", "codex", "codex-oku", "sol", "sol-oku",
-                "sonnet", "sonnet-oku", "haiku", "opus", "opus-oku", "glm", "kimi", "k3", "oto", "oto-kod"}
+                "sonnet", "sonnet-oku", "haiku", "opus", "opus-oku", "glm", "kimi", "k3", "oto", "oto-kod",
+                "q4", "q4-oku", "qmax", "qmax-oku"}
     assert adlar == beklenen
 
 

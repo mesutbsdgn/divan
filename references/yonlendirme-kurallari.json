@@ -1,6 +1,6 @@
 {
   "sema_surumu": "1.0",
-  "guncelleme": "2026-11-08",
+  "guncelleme": "2026-11-12",
   "kaynaklar": [
     "SKILL.md (yonlendir, 27 Eki 2026)",
     "references/targets.md",
@@ -65,6 +65,62 @@
       "kota_maliyet": "Alibaba token planı.",
       "dagit_yedek_zinciri": ["opencode-oku|qwen-token-plan/deepseek-v4.1-flash-1017", "opencode-oku|qwen-token-plan/deepseek-v4.1-flash", "codex-oku|gpt-6-luna"],
       "yasakli_is_turleri": []
+    },
+    "q4": {
+      "tur": "dagit",
+      "dagit_hedefi": "q4",
+      "model": "qwen-token-plan/qwen4-max-preview",
+      "yol": "cli",
+      "komut": "dagit.sh q4 -d PROJE",
+      "salt_okunur": false,
+      "yazma_kapsami": "-d proje kökü",
+      "faturalama": "alibaba-token-plan",
+      "kota_maliyet": "Alibaba token planı (kredi). Önizleme faturası standardın %20'si (üretici belgesi).",
+      "dagit_yedek_zinciri": ["opencode|qwen-token-plan/qwen4-max-preview", "opencode|qwen-token-plan/qwen3.8-max", "codex|gpt-6-luna"],
+      "yasakli_is_turleri": [],
+      "uyari": "Qwen4 Max Preview ÖNİZLEME: yalnız Token Plan, 25 Kas 2026 24:00 (UTC+8) sonra emekli; dagit o tarihten sonra qwen3.8-max'e döner. Varsayılan değildir."
+    },
+    "q4-oku": {
+      "tur": "dagit",
+      "dagit_hedefi": "q4-oku",
+      "model": "qwen-token-plan/qwen4-max-preview",
+      "yol": "cli",
+      "komut": "dagit.sh q4-oku -d PROJE",
+      "salt_okunur": true,
+      "yazma_kapsami": "yok",
+      "faturalama": "alibaba-token-plan",
+      "kota_maliyet": "Alibaba token planı (kredi). Önizleme faturası standardın %20'si (üretici belgesi).",
+      "dagit_yedek_zinciri": ["opencode-oku|qwen-token-plan/qwen4-max-preview", "opencode-oku|qwen-token-plan/qwen3.8-max", "codex-oku|gpt-6-luna"],
+      "yasakli_is_turleri": [],
+      "uyari": "Qwen4 Max Preview ÖNİZLEME: yalnız Token Plan, 25 Kas 2026 24:00 (UTC+8) sonra emekli; dagit o tarihten sonra qwen3.8-max'e döner. Varsayılan değildir. Salt okunurluk OpenCode plan ajanına dayanır."
+    },
+    "qmax": {
+      "tur": "dagit",
+      "dagit_hedefi": "qmax",
+      "model": "qwen-token-plan/qwen3.8-max",
+      "yol": "cli",
+      "komut": "dagit.sh qmax -d PROJE",
+      "salt_okunur": false,
+      "yazma_kapsami": "-d proje kökü",
+      "faturalama": "alibaba-token-plan",
+      "kota_maliyet": "Alibaba token planı (kredi). Planın en pahalı Qwen modeli.",
+      "dagit_yedek_zinciri": ["opencode|qwen-token-plan/qwen3.8-max", "codex|gpt-6-luna"],
+      "yasakli_is_turleri": [],
+      "uyari": "Qwen3.8 Max: Alibaba amiral modeli, Token Plan. Varsayılan değildir."
+    },
+    "qmax-oku": {
+      "tur": "dagit",
+      "dagit_hedefi": "qmax-oku",
+      "model": "qwen-token-plan/qwen3.8-max",
+      "yol": "cli",
+      "komut": "dagit.sh qmax-oku -d PROJE",
+      "salt_okunur": true,
+      "yazma_kapsami": "yok",
+      "faturalama": "alibaba-token-plan",
+      "kota_maliyet": "Alibaba token planı (kredi). Planın en pahalı Qwen modeli.",
+      "dagit_yedek_zinciri": ["opencode-oku|qwen-token-plan/qwen3.8-max", "codex-oku|gpt-6-luna"],
+      "yasakli_is_turleri": [],
+      "uyari": "Qwen3.8 Max: Alibaba amiral modeli, Token Plan. Varsayılan değildir. Salt okunurluk OpenCode plan ajanına dayanır."
     },
     "codex": {
       "tur": "dagit", "dagit_hedefi": "codex", "model": "gpt-6-luna", "yol": "cli",
