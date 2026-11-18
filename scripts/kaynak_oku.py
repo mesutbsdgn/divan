@@ -257,7 +257,48 @@ def _read_response(url, response, kind, path, note=""):
             "not": "; ".join(x for x in (note, base["not"]) if x) or None}
 
 
+_YEREL_IZIN = False  # yalnız _self_test açar; model ya da çağıran URL ile değiştiremez
+
+
+def _adres_denetle(url):
+    """SSRF koruması: yalnız http/https ve yalnız genel (public) IP'ye çözülen adresler okunur.
+    Uygun değilse ValueError. Bağlantı IP'ye sabitlenmediği için DNS yeniden bağlama (rebinding)
+    tam kapanmaz; tam koruma quoteproof/scripts/oku.py içindeki sabitlemeli okuyucudadır."""
+    if _YEREL_IZIN:
+        return
+    import ipaddress
+    from urllib.parse import urlparse
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise ValueError("yalnız http/https desteklenir")
+    host = parsed.hostname
+    if not host:
+        raise ValueError("geçersiz URL")
+    try:
+        infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80),
+                                   proto=socket.IPPROTO_TCP)
+    except (socket.gaierror, UnicodeError) as exc:
+        raise ValueError(f"DNS çözülemedi: {host}") from exc
+    if not infos:
+        raise ValueError(f"adres bulunamadı: {host}")
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0].split("%")[0])
+        if getattr(ip, "ipv4_mapped", None):
+            ip = ip.ipv4_mapped
+        if not ip.is_global:
+            raise ValueError(f"yerel/özel ağ adresi engellendi ({host})")
+
+
 def _fetch(url, timeout, dynamic=False, bekle=0):
+    _adres_denetle(url)
+    response = _fetch_ham(url, timeout, dynamic, bekle)
+    son = getattr(response, "url", None)
+    if son and son != url:
+        _adres_denetle(son)  # yönlendirme yerel adrese gittiyse içerik atılır
+    return response
+
+
+def _fetch_ham(url, timeout, dynamic=False, bekle=0):
     if dynamic:
         from scrapling.fetchers import DynamicFetcher
         return DynamicFetcher.fetch(url, headless=True, network_idle=True, google_search=False,
@@ -423,6 +464,8 @@ def _quote_self_test():
 
 
 def _self_test():
+    global _YEREL_IZIN
+    _YEREL_IZIN = True  # sınama sunucusu 127.0.0.1'de
     pages = {
         "/article": (200, '<html><head><title>Article</title><meta property="article:published_time" content="2025-03-04"></head><body><article><h1>Makale</h1><p>' + ("Makale metni ve yayın tarihi. " * 15) + "</p></article></body></html>", "text/html"),
         "/pdf": (200, _minimal_pdf(), "application/pdf"),
