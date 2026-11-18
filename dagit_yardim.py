@@ -696,6 +696,11 @@ def istem_kontrol(a):
     if buyuk: print(pre + "uyarı → " + buyuk, file=out)
     if eksik: print(pre + "eksik olabilir → " + "; ".join(eksik), file=out)
     for u in uyari: print(pre + "uyarı → " + u, file=out)
+    # 18 Kas 2026: sır/kişisel veri içeren istem dış modele GİTMEZ; bilinçli atlama DAGIT_SIR_IZIN=1.
+    if sir_bulundu and os.environ.get("DAGIT_SIR_IZIN") != "1":
+        print("dagit/istem-kontrol: DURDURULDU → istemde gizli/kişisel veri var; değeri çıkar "
+              "ya da bilerek göndermek için DAGIT_SIR_IZIN=1 kullan.", file=sys.stderr)
+        sys.exit(65)
 
 def sablon(a):
     """sablon ANAHTAR... [--dev] [-n N] | sablon --tam NO — yerel prompts.csv araması (0 token; çıktı sert sınırlı, otomatik çağrılmaz)."""

@@ -648,18 +648,26 @@ def test_cerceve_sonnet_stdinde(ortam):
 SIR = "sk-" + "ant-api03-" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
 
-def test_sir_istem_uyari_engellemez(ortam):
+def test_sir_istem_durdurur(ortam):
+    # 18 Kas 2026 (güvenlik denetimi): sır içeren istem artık dış modele gitmez (eski davranış: yalnız uyarı).
     r = ortam.dagit("kod", "-d", str(ortam.proje), f"şu anahtarı kullan: {SIR}")
-    assert r.returncode == 0, "sır uyarısı engellememeli (kaynak: yalnız uyarı)"
+    assert r.returncode == 65, "sır içeren istem durdurulmalı"
+    assert "DURDURULDU" in r.stderr
+    assert not ortam.model_cagrilari(), "sır içeren istemle model çağrılmamalı"
+
+
+def test_sir_istem_bilincli_izinle_gider(ortam):
+    r = ortam.dagit("kod", "-d", str(ortam.proje), f"şu anahtarı kullan: {SIR}", env={"DAGIT_SIR_IZIN": "1"})
+    assert r.returncode == 0, "DAGIT_SIR_IZIN=1 ile istem gönderilebilmeli"
     assert "gizli" in r.stderr or "uyarı" in r.stderr
-    assert ortam.model_cagrilari(), "uyarıya rağmen model çağrılmalı"
+    assert ortam.model_cagrilari(), "bilinçli izinle model çağrılmalı"
 
 
 def test_istem_kontrol_alt_komut_sir(ortam):
     p = ortam.tmp / "p.md"
     p.write_text(f"token={SIR}")
     r = ortam.dagit("istem-kontrol", str(p), "kod")
-    assert r.returncode == 0
+    assert r.returncode == 65
     assert "gizli" in r.stdout or "uyarı" in r.stdout
 
 

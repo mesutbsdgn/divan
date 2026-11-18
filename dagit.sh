@@ -290,7 +290,9 @@ if [ -z "$EFOR" ] && [ -z "$HARITA_MODU" ] && [ "${DAGIT_OTO_EFOR:-1}" != 0 ]; t
   EFOR=$($Y efor "$TMP/prompt.md" "$HEDEF") && EFOR_OTO="(oto)"
 fi
 
-[ "${DAGIT_ISTEM_KONTROL:-1}" != 0 ] && [ -z "$HARITA_MODU" ] && $Y istem-kontrol "$TMP/prompt.md" "$HEDEF" --sessiz || true
+if [ "${DAGIT_ISTEM_KONTROL:-1}" != 0 ] && [ -z "$HARITA_MODU" ]; then
+  $Y istem-kontrol "$TMP/prompt.md" "$HEDEF" --sessiz || { krc=$?; [ "$krc" = 65 ] && exit 65; true; }
+fi
 
 CERCEVE="[DEVİR ÇERÇEVESİ — bağlayıcı, aşağıdaki görevden önce gelir]
 Bu görevi merkez ajan (Claude) sana devretti. Sonucu o doğrulayacak; iddia değil kanıt yaz.

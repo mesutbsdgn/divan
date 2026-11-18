@@ -1106,13 +1106,17 @@ def test_istem_kontrol_yer_tutucu(tmp_path, capsys):
 def test_istem_kontrol_sir_fallback(tmp_path, capsys, monkeypatch):
     monkeypatch.setitem(sys.modules, "sir_tara", None)   # sir_tara yokmuş gibi: yedek dal
     p = _istem(tmp_path, IYI_ISTEM + " password: hunter2xyz")
-    m.istem_kontrol([str(p), "kod"])
+    with pytest.raises(SystemExit) as cikis:  # 18 Kas 2026: sır içeren istem durdurulur
+        m.istem_kontrol([str(p), "kod"])
+    assert cikis.value.code == 65
     assert "anahtar/parola" in capsys.readouterr().out
 
 
 def test_istem_kontrol_sir_tara_varken_ayrintili_uyari(tmp_path, capsys):
     p = _istem(tmp_path, IYI_ISTEM + " password: hunter2xyz")
-    m.istem_kontrol([str(p), "kod"])
+    with pytest.raises(SystemExit) as cikis:  # 18 Kas 2026: sır içeren istem durdurulur
+        m.istem_kontrol([str(p), "kod"])
+    assert cikis.value.code == 65
     assert "gizli/kişisel veri" in capsys.readouterr().out
 
 
@@ -1120,7 +1124,9 @@ def test_istem_kontrol_sessiz_sir_fallback_bastirilir(tmp_path, capsys, monkeypa
     # Kaynak hatası (düzeltildi 18 Eki 2026): yedek dalda sir_bulundu atanmadığı için --sessiz uyarıyı yutuyordu.
     monkeypatch.setitem(sys.modules, "sir_tara", None)
     p = _istem(tmp_path, IYI_ISTEM + " password: hunter2xyz")
-    m.istem_kontrol([str(p), "kod", "--sessiz"])
+    with pytest.raises(SystemExit) as cikis:  # 18 Kas 2026: sır içeren istem durdurulur
+        m.istem_kontrol([str(p), "kod", "--sessiz"])
+    assert cikis.value.code == 65
     assert "anahtar/parola" in capsys.readouterr().err
 
 
