@@ -71,7 +71,8 @@ if [ "$(TZ=Asia/Shanghai date +%Y%m%d)" -gt 20261125 ]; then QWEN4="$QWEN_MAX"; 
 alibaba_anahtari(){
   [ -n "${QWEN_TOKEN_PLAN_API_KEY:-}" ] && return 0
   local f; for f in "$HOME/.config/ai-anahtarlar.env" "$HOME/.config/ai-keys.env"; do
-    [ -f "$f" ] && { set -a; . "$f"; set +a; }
+    # Yalnız Qwen anahtarı alınır; dosyadaki öbür anahtarlar (Cloudflare, OpenRouter) çalışan ortamına taşınmaz.
+    [ -f "$f" ] && QWEN_TOKEN_PLAN_API_KEY="$( . "$f" >/dev/null 2>&1; printf '%s' "${QWEN_TOKEN_PLAN_API_KEY:-}")" && export QWEN_TOKEN_PLAN_API_KEY
     [ -n "${QWEN_TOKEN_PLAN_API_KEY:-}" ] && return 0
   done
   QWEN_TOKEN_PLAN_API_KEY="$(python3 -c 'import json,pathlib
@@ -367,7 +368,7 @@ PY
     opencode_argv --dir "$DIZIN" --auto --format json --print-logs --log-level INFO "${ajan[@]+"${ajan[@]}"}" \
         "${var[@]+"${var[@]}"}" --model "$mdl" "$(cat "$TMP/girdi.md")"
     ( cd "$DIZIN" && $Y bekci --toplam "$sure" --ilk "${DAGIT_ILK_SN:-120}" --bos "${DAGIT_BOS_SN:-420}" --cikti "$TMP/olay.jsonl" --hata "$TMP/err" --neden "$TMP/neden" -- \
-        "${OC_ARGV[@]}" )
+        env -u CLOUDFLARE_API_TOKEN -u ANTHROPIC_API_KEY -u CLAUDE_CODE_MESSAGING_TOKEN -u CLAUDE_CODE_OAUTH_TOKEN -u GH_TOKEN -u GITHUB_TOKEN "${OC_ARGV[@]}" )
     local orc=$?
     if [ $orc -ge 124 ] && [ $orc -le 126 ]; then
       RC=6; [ $orc = 125 ] && RC_BEKCI=125; [ $orc = 126 ] && RC_BEKCI=126
