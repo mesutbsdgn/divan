@@ -2,8 +2,8 @@
 # gemini-paket.sh — Gemini'yi elle-tur uygulayicisi yapan dongulerini KURAR ve
 # ona yapistirilacak promptu URETIR.
 #
-#   tur gemini baslat <faz> [--kuru] [--zorla]  dort dongunu guvenle (yeniden) kur, promptu uret
-#   tur gemini devam                            yalniz promptu uret (donguler zaten kosuyorsa)
+#   divan dongu gemini baslat <faz> [--kuru] [--zorla]  dort dongunu guvenle (yeniden) kur, promptu uret
+#   divan dongu gemini devam                            yalniz promptu uret (donguler zaten kosuyorsa)
 #
 # Neden ikiye ayrildi: eski paketler Gemini'ye dongulerini KENDISININ baslatmasini
 # soyluyordu. Olculdu 12-13 Eyl 2026: Gemini bir donguyu kesip elle hesapladigi
@@ -26,8 +26,8 @@ PROJELER="${TUR_GEMINI_PROJELER:-PROJEA PROJEF PROJED PROJEC}"
 HEDEF="$CIKTI_DIZIN/GEMINI-UYGULAYICI.md"
 
 kullanim(){
-  echo "kullanım: tur gemini baslat <faz sayısı> [--kuru] [--zorla]" >&2
-  echo "          tur gemini devam" >&2
+  echo "kullanım: divan dongu gemini baslat <faz sayısı> [--kuru] [--zorla]" >&2
+  echo "          divan dongu gemini devam" >&2
   echo "  baslat : döngüleri Gemini uygulayıcı + PROFİLDEKİ inceleyiciyle kurar, promptu üretir" >&2
   echo "  devam  : döngüler koşarken yalnız promptu yeniden üretir" >&2
   exit 1; }
@@ -95,7 +95,7 @@ onay beklemeden, uzun süre çalışacaksın. Baştan sona oku, sonra başla.
 
 Döngüleri kullanıcı kurdu. Her birinin faz hedefi, tur tavanı ve bekleyen kutusu
 kendi logunda yazar; bu belgede tur numarası YOKTUR, hep logdan oku.
-**Hiçbir başlatma komutu çalıştırma** (`tur faz`, `tur baslat`, `tur gemini`).
+**Hiçbir başlatma komutu çalıştırma** (`divan dongu faz`, `divan dongu baslat`, `divan dongu gemini`).
 Ayakta olduklarını görmek için: `pgrep -fl scripts/tur-dongu`
 
 # ÇALIŞMA DÖNGÜN — bunu tekrarla, durma
@@ -168,7 +168,7 @@ yeni oturuma aynen yapıştırır; kaldığın yeri loglardan bulursun.
 
 # DÖRDÜ DE BİTİNCE — önce ölç, sonra tek mesaj yaz
 
-1. Her proje için `tur yol <PROJE>`: kapandı diyeceğin fazın başında `[x]` gör.
+1. Her proje için `divan dongu yol <PROJE>`: kapandı diyeceğin fazın başında `[x]` gör.
    Tik yoksa "mühürsüz" de.
 2. Her logda ara, çıkan her satırı yaz:
    `grep -E 'SAĞLIK UYARISI|karar yazılmadı|DURUŞ|işlenemedi|ROL İHLALİ|İZİN DIŞI|RAPOR ADI YANLIŞ|KAPI' /tmp/tur-<PROJE>.log`

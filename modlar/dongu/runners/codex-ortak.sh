@@ -10,7 +10,10 @@
 #
 # Kullanım (kaynak olarak): codex_kos ROL GIRDI  → $CODEX_TMP/son.txt · olay.jsonl · err.txt
 # Çıkış: 0 · 2 kota · 5 oturum/komut yok · 6 zaman aşımı · 3 diğer
-CODEX="${TUR_CODEX_BIN:-/Users/USER/.local/bin/codex-app}"
+# Codex ikilisi: önce codex-app (Mac'te PATH'teki `codex` Antigravity kısayolu olabilir), sonra codex.
+if [ -n "${TUR_CODEX_BIN:-}" ]; then CODEX="$TUR_CODEX_BIN"
+elif [ -x "$HOME/.local/bin/codex-app" ]; then CODEX="$HOME/.local/bin/codex-app"
+else CODEX="$(command -v codex || echo codex)"; fi
 
 codex_kos(){
   local rol="$1" girdi="$2" model efor sure rc

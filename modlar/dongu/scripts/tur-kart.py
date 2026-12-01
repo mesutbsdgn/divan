@@ -82,9 +82,9 @@ def kart_metni(ad, d, kok):
         )
         komut_blok = (
             f"```bash\n"
-            f"tur yol {ad}          # defteri oku, nerede kaldığını gör\n"
-            f"tur faz {ad} 4        # sıradaki 4 fazı kapat, sonra dur\n"
-            f"tur tani {ad}         # sağlık denetimi\n"
+            f"divan dongu yol {ad}          # defteri oku, nerede kaldığını gör\n"
+            f"divan dongu faz {ad} 4        # sıradaki 4 fazı kapat, sonra dur\n"
+            f"divan dongu tani {ad}         # sağlık denetimi\n"
             f"```\n"
         )
     else:
@@ -96,8 +96,8 @@ def kart_metni(ad, d, kok):
         )
         komut_blok = (
             f"```bash\n"
-            f"tur baslat {ad} 3     # 3 tur koştur\n"
-            f"tur tani {ad}         # sağlık denetimi\n"
+            f"divan dongu baslat {ad} 3     # 3 tur koştur\n"
+            f"divan dongu tani {ad}         # sağlık denetimi\n"
             f"```\n"
         )
 
@@ -106,7 +106,7 @@ def kart_metni(ad, d, kok):
 
     return f"""# {proje} — Tur Kartı
 
-> Bu dosya **üretilmiştir**, elle düzenleme. Güncellemek için: `tur kart {ad} --uygula`
+> Bu dosya **üretilmiştir**, elle düzenleme. Güncellemek için: `divan dongu kart {ad} --uygula`
 > Üretildi: {datetime.date.today().isoformat()} · tur {(SKILL / 'VERSION').read_text().strip()}
 
 Bu proje **tur döngüsü** ile sürdürülüyor. İş turlara bölünür; bir ajan işi yapar,
@@ -154,9 +154,9 @@ Defter iki yazarlıdır; ikisi de aynı dosyaya yazar, bu yüzden süreç kesilm
 | Kim | Ne zaman | Nasıl |
 |---|---|---|
 | Döngü | her turun sonunda | inceleyici `.tur-faz-sonuc` dosyasına tek satır karar yazar (`F03 bitti · kanıt`), tiki **betik** atar |
-| Sen | bir fazı kendin bitirdiğinde | `tur harita {ad} isaretle F03 --kanit "128 passed"` |
-| Sen | yarım bıraktığında | `tur harita {ad} not F03 "fixture hazır, ayrıştırıcı kaldı"` |
-| Sen | faz eklemek/çıkarmak | dosyayı elle düzenle, sonra `tur harita {ad} dogrula` |
+| Sen | bir fazı kendin bitirdiğinde | `divan dongu harita {ad} isaretle F03 --kanit "128 passed"` |
+| Sen | yarım bıraktığında | `divan dongu harita {ad} not F03 "fixture hazır, ayrıştırıcı kaldı"` |
+| Sen | faz eklemek/çıkarmak | dosyayı elle düzenle, sonra `divan dongu harita {ad} dogrula` |
 
 ⚠️ Ajan bu dosyayı **elle düzenlemez**. İmleri ve kanıt satırlarını betik yazar;
 elle yazılan tik kanıtsız kalır ve defterin güvenilirliğini bitirir.
@@ -170,14 +170,14 @@ elle yazılan tik kanıtsız kalır ve defterin güvenilirliğini bitirir.
   koşuda geçersizdir, döngüyü durdurur). Kapı (ezilme · bağsız · kilit) commit'i durdurursa
   kapıyı değil kodu düzelt; `--no-verify` yok; bağsız borç listesine satır ekleme.
 - Yeni modül, onu çağıran uç/iş/menü ile AYNI commit'te gelir.
-- Durdurmak için: `tur dur {ad}` (koşan tur biter, yenisi başlamaz).
-- Kapı döngüyü durdurduysa (`.tur-KAPI-DUR`): `tur kapi beyanlar {ad}` · kararı insan verir.
+- Durdurmak için: `divan dongu dur {ad}` (koşan tur biter, yenisi başlamaz).
+- Kapı döngüyü durdurduysa (`.tur-KAPI-DUR`): `divan dongu kapi beyanlar {ad}` · kararı insan verir.
 
 ## Bir şey ters giderse
 
 ```bash
-tur tani {ad}          # neyin bozuk olduğunu ve düzeltme komutunu yazar
-tur devral {ad}        # işaretçi hizasızsa hizalar ve durur
+divan dongu tani {ad}          # neyin bozuk olduğunu ve düzeltme komutunu yazar
+divan dongu devral {ad}        # işaretçi hizasızsa hizalar ve durur
 ```
 """
 
@@ -300,9 +300,9 @@ def brief_metni(ad, d, kok):
     # yapilinca gorev satirindaki tam yol uzun uzun goruntuleniyordu.
     sonra = (
         "\n## Bu oturum bittikten sonra (bunlar bende, sen yapma)\n\n"
-        "1. `tur tani " + ad + "` — denetim temiz mi\n"
-        "2. `tur faz " + ad + " 1` — TEK faz deneme koşusu, çıktıyı oku\n"
-        "3. Temizse `tur faz " + ad + " 4` gibi gerçek koşu\n\n"
+        "1. `divan dongu tani " + ad + "` — denetim temiz mi\n"
+        "2. `divan dongu faz " + ad + " 1` — TEK faz deneme koşusu, çıktıyı oku\n"
+        "3. Temizse `divan dongu faz " + ad + " 4` gibi gerçek koşu\n\n"
         "Döngü fazları kapatır; `main`'e birleştirme, `origin`'e push ve deploy\n"
         "döngünün DIŞINDADIR ve insan kararıdır. Sen bunları önerme, yapma.\n")
     return (bas + kusur + gorev + kural + benim + sonra).replace(ev, "~")
@@ -313,7 +313,7 @@ def isaret_blogu(ad, kok):
             f"> **Bu proje tur döngüsü ile sürdürülüyor.** Nasıl devam edileceği, yol\n"
             f"> haritasının yeri ve güncelleme usulü `TUR_KARTI.md` dosyasında yazılıdır.\n"
             f"> Bir tur yürütmeden ya da yol haritasına dokunmadan önce onu oku.\n"
-            f"> Kart üretilmiştir; güncellemek için `tur kart {ad} --uygula`.\n"
+            f"> Kart üretilmiştir; güncellemek için `divan dongu kart {ad} --uygula`.\n"
             f"{SON}\n\n")
 
 
@@ -366,7 +366,7 @@ def main():
     g = a.add_mutually_exclusive_group(required=True)
     g.add_argument("--proje")
     g.add_argument("--hepsi", action="store_true", help="kurulu bütün projeler")
-    a.add_argument("--profiller", default=str(SKILL / "profiller"))
+    a.add_argument("--profiller", default=os.environ.get("TUR_PROFILLER") or str(SKILL / "profiller"))
     a.add_argument("--uygula", action="store_true", help="gerçekten yaz (varsayılan: kuru çalışma)")
     a.add_argument("--brief", action="store_true",
                    help="yeni sohbete yapistirilacak acilis metnini yaz")

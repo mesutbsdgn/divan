@@ -7,11 +7,11 @@
 # düzeltme komutunu yazar.
 #
 #   tur-doktor                bütün profiller
-#   tur-doktor PROJEA PROJEF   yalnız bunlar
-#   tur-doktor --ozet         yalnız özet tablo + HATA listesi (kısa)
-#   tur-doktor --json         makine okunur çıktı (araç/CI için)
-#   tur-doktor --hata         yalnız HATA satırları
-#   tur-doktor --kurulum      yalnız kurulum denetimi (PATH, ajan bağlantıları)
+#   divan dongu doktor PROJEA PROJEF   yalnız bunlar
+#   divan dongu doktor --ozet         yalnız özet tablo + HATA listesi (kısa)
+#   divan dongu doktor --json         makine okunur çıktı (araç/CI için)
+#   divan dongu doktor --hata         yalnız HATA satırları
+#   divan dongu doktor --kurulum      yalnız kurulum denetimi (PATH, ajan bağlantıları)
 #
 # Çıkış kodu: 0 temiz (uyarı olabilir) · 1 en az bir HATA var
 set -uo pipefail
@@ -141,7 +141,7 @@ for pr in projeler:
         # kalkarsan engeldir. Kullanmadigin 7 profil "hata" diye listelenirse
         # denetim raporu gurultuye doner ve okunmaz olur.
         KURULMAMIS.append((ad, kok))
-        print(f"\n▸ {ad}\n    · kurulmamış (worktree yok) → tur-baslat --kur {ad}")
+        print(f"\n▸ {ad}\n    · kurulmamış (worktree yok) → divan dongu baslat --kur {ad}")
         continue
 
     # --- git
@@ -235,8 +235,8 @@ for pr in projeler:
         elif pno <= son:
             hata(ad, f"işaretçi hizasız: ACTIVE_TURN Tur{pno:02d}, son rapor Tur{son:02d} — "
                      f"sonraki tur promptu üretilmemiş, döngü başlamaz",
-                 f"tur baslat bunu kendiliğinden onarır (faz da aynı yolu kullanır). Yalnız hizalayıp durmak için: "
-                 f"tur devral {ad}")
+                 f"divan dongu baslat bunu kendiliğinden onarır (faz da aynı yolu kullanır). Yalnız hizalayıp durmak için: "
+                 f"divan dongu devral {ad}")
             satirlar.append(f"✗ işaretçi: Tur{pno:02d} hizasız (son rapor Tur{son:02d})")
         else:
             satirlar.append(f"· işaretçi: Tur{pno:02d} taze (son rapor Tur{son:02d})")
@@ -277,7 +277,7 @@ for pr in projeler:
             n, kucuk, buyuk, _ = max(bozuk, key=lambda x: x[3])
             uyari(ad, f"{len(bozuk)} turda onarılmamış ikiz rapor (en büyük fark Tur{n}: "
                       f"{kucuk} B / {buyuk} B) — inceleyici kısa olanı doğrulamış olabilir",
-                  f"tur onar {ad}   (önce kuru çalışma, sonra --uygula)")
+                  f"divan dongu onar {ad}   (önce kuru çalışma, sonra --uygula)")
             satirlar.append(f"⚠ onarılmamış ikiz: {len(bozuk)} tur")
 
         # PREFIX FREEZE — Blok A turlar arasinda bayt bayt ayni kalmali (SKILL §5).
@@ -411,8 +411,8 @@ for pr in projeler:
                  f"bu iş ÖLÇÜLDÜ ve kabul edildi ama defterde mühürlenmedi "
                  f"(karar: {_karar}…)",
                  "engeli aç, sonra kararı yeniden işle:\n"
-                 f"      tur harita {ad} isaretle <engelleyen faz> bitti --kanit '…'\n"
-                 f"      tur harita {ad} uygula .tur-faz-sonuc.islenemedi --tur Tur<NN>\n"
+                 f"      divan dongu harita {ad} isaretle <engelleyen faz> bitti --kanit '…'\n"
+                 f"      divan dongu harita {ad} uygula .tur-faz-sonuc.islenemedi --tur Tur<NN>\n"
                  "      işlendikten sonra dosyayı sil; durursa döngü yine 0 faz kapatır")
     except Exception:
         pass
@@ -527,7 +527,7 @@ for pr in projeler:
         # 5.35.0: uyarıdan HATAya. Dosya yazamayan inceleyiciyle döngü ya ilk turda
         # işaretçi hizasız kalıp durur ya da boşa kota yakar; başlamamalı.
         hata(ad, "inceleyici openclaw.sh — DOSYA YAZAMAZ: sonraki promptu üretemez, "
-                 "faz mührü atamaz", f"tur ikili {ad} <uygulayıcı> claude:sonnet --uygula")
+                 "faz mührü atamaz", f"divan dongu ikili {ad} <uygulayıcı> claude:sonnet --uygula")
         satirlar.append(f"✗ inceleyici: {inc_ad} (dosya yazamaz)")
     else:
         satirlar.append(f"· inceleyici: {inc_ad}")
@@ -540,7 +540,7 @@ for pr in projeler:
                             capture_output=True, text=True)
         for _s in _r.stdout.splitlines():
             _m = _s.split(": ", 1)[-1]
-            hata(ad, f"kombinasyon: {_m}", f"tur ikili {ad}   (mevcut modeller: tur ikili --envanter)")
+            hata(ad, f"kombinasyon: {_m}", f"divan dongu ikili {ad}   (mevcut modeller: divan dongu ikili --envanter)")
             satirlar.append(f"✗ kombinasyon: {_m}")
 
     # Gozetimsiz kosuda hicbir izin "sor"da kalamaz (SKILL §6.D D3).
@@ -574,7 +574,7 @@ for pr in projeler:
     if not kart.is_file():
         uyari(ad, "TUR_KARTI.md yok — yeni bir sohbet açan ajan yol haritasını, "
                   "güncelleme usulünü ve komutları göremez",
-              f"tur kart {ad} --uygula")
+              f"divan dongu kart {ad} --uygula")
         satirlar.append("⚠ proje kartı yok")
     else:
         icerik = kart.read_text(encoding="utf-8", errors="replace")
@@ -582,7 +582,7 @@ for pr in projeler:
         if (d / yh_ad).is_file() or pathlib.Path(pr["yolharitasi"] or "").is_file():
             if "Yol haritası:** yok" in icerik:
                 uyari(ad, "TUR_KARTI.md bayat — yol haritası var ama kart 'yok' diyor",
-                      f"tur kart {ad} --uygula")
+                      f"divan dongu kart {ad} --uygula")
                 satirlar.append("⚠ proje kartı bayat")
             else:
                 satirlar.append("· proje kartı: güncel")
@@ -657,7 +657,7 @@ for pr in projeler:
             satirlar.append("⚠ kapı kiti: muaf")
         else:
             hata(ad, "kapı kiti kurulu değil — gözetimsiz döngü başlamaz (5.29.0)",
-                 f"tur kapi kur {ad}")
+                 f"divan dongu kapi kur {ad}")
             satirlar.append("✗ kapı kiti yok")
     else:
         _, out, _ = kos(sys.executable, str(kit_proje), "durum", "--json", cwd=kok)
@@ -668,23 +668,23 @@ for pr in projeler:
         _, kanon, _ = kos(sys.executable, str(kit_kanon), "surum")
         if kanon and dj.get("kit_surumu") != kanon:
             uyari(ad, f"kapı kiti eski: proje {dj.get('kit_surumu')} · beceri {kanon}",
-                  f"tur kapi guncelle {ad}")
+                  f"divan dongu kapi guncelle {ad}")
         for sorun in dj.get("sorunlar", []):
             (uyari if sorun.startswith("bağsız modül kapısı kapalı") else hata)(
-                ad, f"kapı kiti: {sorun}", f"tur kapi durum {ad}")
+                ad, f"kapı kiti: {sorun}", f"divan dongu kapi durum {ad}")
         if dj.get("belirsiz_fazli_borc"):
             uyari(ad, f"{dj['belirsiz_fazli_borc']} bağsız borç satırının fazı BELIRSIZ — "
-                      "her borç bir bağlama ya da silme fazına bağlanmalı", f"tur kapi bagsiz {ad} --liste")
+                      "her borç bir bağlama ya da silme fazına bağlanmalı", f"divan dongu kapi bagsiz {ad} --liste")
         _, bout, _ = kos(sys.executable, str(kit_proje), "beyanlar", "--son", "30", cwd=kok)
         m = re.search(r"TOPLAM: (\d+) beyan · (\d+) şüpheli", bout)
         if m and int(m.group(1)):
             uyari(ad, f"son 30 commit'te {m.group(1)} beyan ⚑ ({m.group(2)} şüpheli) — beyan muafiyet "
-                      "değil KIRMIZI BAYRAKTIR, insan incelemeli", f"tur kapi beyanlar {ad}")
+                      "değil KIRMIZI BAYRAKTIR, insan incelemeli", f"divan dongu kapi beyanlar {ad}")
         satirlar.append(f"✓ kapı kiti {dj.get('kit_surumu')} · borç {dj.get('borc', 0)}"
                         f" (süresi geçen {dj.get('suresi_gecen_borc', 0)})")
     if (d / ".tur-KAPI-DUR").is_file():
         hata(ad, "kapı kiti önceki turda döngüyü DURDURDU (.tur-KAPI-DUR) — insan kararı bekliyor",
-             f"incele: tur kapi beyanlar {ad} · karar sonrası: rm {kok}/.tur-KAPI-DUR")
+             f"incele: divan dongu kapi beyanlar {ad} · karar sonrası: rm {kok}/.tur-KAPI-DUR")
 
     print(f"\n▸ {ad}   [{pr['proje']} / {pr['faz']}]")
     print(f"    {kok.replace(os.path.expanduser('~'), '~')}")
@@ -831,7 +831,7 @@ def _proje_say(ad):
     u = sum(1 for a, *_ in UYARI if ad in a.split(" & ") or a.startswith(ad + " ⊃") or (" ⊃ " in a and ad in a.split(" ⊃ ")))
     return h, u
 
-# `tur baslat` işaretçi hizasızlığını KENDİLİĞİNDEN onarır (OTO_DEVRAL): bu yüzden toplu
+# `divan dongu baslat` işaretçi hizasızlığını KENDİLİĞİNDEN onarır (OTO_DEVRAL): bu yüzden toplu
 # görünümlerde (--ozet/--hata/--json) gerçek HATA sayılmaz, "onarılabilir" ayrı gösterilir.
 # Tam rapor ve tur-baslat'ın ayrıştırdığı HATA satırları DEĞİŞMEZ.
 def _onarilabilir(m):
@@ -873,7 +873,7 @@ def kurulum_yaz(sadece_sorun=False):
 
 def hata_yaz():
     if ONAR:
-        print(f"ONARILABİLİR ({len(ONAR)}) — işaretçi hizasız; `tur baslat` kendiliğinden onarır:")
+        print(f"ONARILABİLİR ({len(ONAR)}) — işaretçi hizasız; `divan dongu baslat` kendiliğinden onarır:")
         for ad, m, c in ONAR:
             print(f"  ↻ {ad}: {m.split(' — ')[0]}")
         print()
@@ -922,7 +922,7 @@ if MOD == "ozet":
     tablo()
     print()
     hata_yaz()
-    print(f"\nUYARI sayısı: {len(UYARI)} (ayrıntı için: tur doktor)  ·  kurulmamış profil: {len(KURULMAMIS)}")
+    print(f"\nUYARI sayısı: {len(UYARI)} (ayrıntı için: divan dongu doktor)  ·  kurulmamış profil: {len(KURULMAMIS)}")
     print("═" * 74)
     sys.exit(1 if (GERCEK or KUR_HATA) else 0)
 
@@ -930,7 +930,7 @@ if KURULMAMIS:
     print(f"KURULMAMIŞ ({len(KURULMAMIS)}) — profil var, worktree yok. "
           f"Kullanmayacaksan sorun değil:")
     for ad, kok in KURULMAMIS:
-        print(f"  · {ad}   → tur-baslat --kur {ad}")
+        print(f"  · {ad}   → divan dongu baslat --kur {ad}")
     print()
 
 if HATA:

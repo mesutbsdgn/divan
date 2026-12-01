@@ -11,10 +11,10 @@ fazdan SONRAKİ bir fazdı. Defter "bitti" diyordu, gerçek "bozuk"tu.
 Kapı satırındaki `backtick` komutlarını çıkarır ve proje kökünde koşturur.
 Komut içermeyen kapılar "ölçülemez" diye ayrı raporlanır — sessizce geçilmez.
 
-    tur dogrula PROJE                 tüm kapanmış fazlar
-    tur dogrula PROJE --ornek 5       rastgele 5 faz (ucuz yoklama)
-    tur dogrula PROJE --faz F21,F27   yalnız bunlar
-    tur dogrula PROJE --sure 120      komut başına saniye tavanı (öntanımlı 300)
+    divan dongu dogrula PROJE                 tüm kapanmış fazlar
+    divan dongu dogrula PROJE --ornek 5       rastgele 5 faz (ucuz yoklama)
+    divan dongu dogrula PROJE --faz F21,F27   yalnız bunlar
+    divan dongu dogrula PROJE --sure 120      komut başına saniye tavanı (öntanımlı 300)
 
 Hiçbir şey YAZMAZ; defteri değiştirmez. Çıkış: 0 hepsi geçti · 1 düşen var.
 """
@@ -130,7 +130,7 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("proje")
     a.add_argument("--profiller",
-        default=str(pathlib.Path(__file__).resolve().parent.parent / "profiller"))
+        default=os.environ.get("TUR_PROFILLER") or str(pathlib.Path(__file__).resolve().parent.parent / "profiller"))
     a.add_argument("--ornek", type=int, default=0)
     a.add_argument("--faz", default="")
     a.add_argument("--sure", type=int, default=300)

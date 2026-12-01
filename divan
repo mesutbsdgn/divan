@@ -1,66 +1,127 @@
 #!/usr/bin/env bash
-# divan (EN: diwan) — tek giriş noktası. Üç mod:
-#   divan dagit  …   (EN: route)  görevi uygun modele yönlendir/devret   → modlar/dagit/dagit.sh
-#   divan dongu  …   (EN: loop)   çok ajanlı geliştirme döngüsü (eski tur) → modlar/dongu/bin/tur
-#   divan koru   …   (EN: guard)  skill/eklenti güvenlik taraması         → modlar/koru/
-#   divan doktor                  üç modun sağlığını denetler
-#   divan surum | yardim
+# divan (EN: diwan) — tek giriş noktası. macOS · Linux · Windows (Git Bash/WSL).
+#
+#   divan dagit  …   (route)  görevi uygun modele yönlendir/devret
+#   divan dongu  …   (loop)   çok ajanlı geliştirme döngüsü
+#   divan koru   …   (guard)  skill/eklenti güvenlik taraması
+#   divan doktor | isler | izle | bekle | karar | hakem | guncelle | kur | surum | yardim
+#
 # Eski adlar (dagit, tur, tur-baslat, skill-koru) KALDIRILDI; tek giriş budur.
-set -euo pipefail
+set -uo pipefail
 
-# Sembolik bağlantı üzerinden de çağrılabilsin (~/.local/bin/divan, diwan).
+# --- kök: sembolik bağlar ve CDPATH'e dayanıklı ------------------------------------------------------
 SRC="${BASH_SOURCE[0]}"
 while [ -L "$SRC" ]; do
-  DIR="$(cd "$(dirname "$SRC")" && pwd)"; SRC="$(readlink "$SRC")"; [[ "$SRC" != /* ]] && SRC="$DIR/$SRC"
+  DIR="$(CDPATH= cd -P "$(dirname "$SRC")" >/dev/null && pwd)"; SRC="$(readlink "$SRC")"; [[ "$SRC" != /* ]] && SRC="$DIR/$SRC"
 done
-ROOT="$(cd "$(dirname "$SRC")" && pwd)"
+ROOT="$(CDPATH= cd -P "$(dirname "$SRC")" >/dev/null && pwd)"
 export DIVAN_ROOT="$ROOT"
 VERSION="$(cat "$ROOT/VERSION" 2>/dev/null || echo "?")"
+
+# --- python ----------------------------------------------------------------------------------------------
+PY="${DIVAN_PYTHON:-}"
+if [ -z "$PY" ]; then for c in python3 python; do command -v "$c" >/dev/null 2>&1 && PY="$c" && break; done; fi
+[ -n "$PY" ] || { echo "divan: Python 3 bulunamadı (Python 3.9+ gerekir)" >&2; exit 127; }
+LIB="$ROOT/lib/divan.py"
+
+# --- durum ve yapılandırma klasörleri (KOD klasörüne yazılmaz) ----------------------------------------
+case "$(uname -s 2>/dev/null)" in
+  MINGW*|MSYS*|CYGWIN*)
+    : "${DIVAN_DURUM:=${LOCALAPPDATA:-$HOME/AppData/Local}/divan}"
+    : "${DIVAN_YAPILANDIRMA:=${APPDATA:-$HOME/AppData/Roaming}/divan}";;
+  *)
+    : "${DIVAN_DURUM:=${XDG_STATE_HOME:-$HOME/.local/state}/divan}"
+    : "${DIVAN_YAPILANDIRMA:=${XDG_CONFIG_HOME:-$HOME/.config}/divan}";;
+esac
+export DIVAN_DURUM DIVAN_YAPILANDIRMA
+mkdir -p "$DIVAN_DURUM" "$DIVAN_YAPILANDIRMA" 2>/dev/null || true
+# Kişisel proje profilleri yapılandırma klasöründe durur; yoksa kod içindeki şablonlar kullanılır.
+if [ -z "${TUR_PROFILLER:-}" ] && [ -d "$DIVAN_YAPILANDIRMA/profiller" ]; then export TUR_PROFILLER="$DIVAN_YAPILANDIRMA/profiller"; fi
+export DAGIT_KAYIT_KOK="${DAGIT_KAYIT_KOK:-$DIVAN_DURUM/dagit/ds-kayit}"
+export TUR_PAKET_ARSIV="${TUR_PAKET_ARSIV:-$DIVAN_DURUM/dongu/paket}"
 
 usage() {
   cat <<TXT
 Divan $VERSION (EN: Diwan) — görev yönlendirme + geliştirme döngüsü + skill güvenliği
 
-  divan dagit  <hedef> [seçenekler] "görev"   (route)  ör. divan dagit kod "…" · divan dagit codex-oku -d DİZİN "…"
-  divan dongu  <alt-komut> [PROJE …]          (loop)   ör. divan dongu liste · divan dongu baslat PROJE
-  divan koru   tara [HEDEF…] | tek YOL | oz-test | kur   (guard)
-  divan doktor                                 üç modun sağlık denetimi
-  divan surum                                  sürüm
+MODLAR (EN karşılığı)
+  divan dagit  <hedef> [-d DİZİN] [-e efor] [-m model] [-o dosya] "görev"   (route)  görevi modele devret
+  divan dongu  <alt-komut> [PROJE …]                                         (loop)   geliştirme döngüsü
+  divan koru   tara [HEDEF…] | tek YOL | oz-test | kur                       (guard)  skill güvenlik taraması
 
-Her moda -h/--help verilebilir. diwan = divan (İngilizce ad).
+YÖNETİM
+  divan doktor [--hizli|--derin] [--json]   sağlık denetimi (neden + çözüm gösterir)
+  divan isler [--tum]                       devredilen işler; ⚠ dustu = süreç öldü, bitiş kaydı yok
+  divan izle ID | divan bekle ID [--sure N] işi izle / bitmesini bekle (rc = işin rc'si; 124 süre, 125 düştü)
+  divan karar liste|ara TERİM|ekle …        modeller arası çelişkilerin KALICI kararları
+  divan hakem DOSYA… [--model opus-oku]     model çıktıları arasındaki çelişkileri çalışma kâğıdına döker
+  divan guncelle [--kontrol]                GitHub'daki son sürüme güncelle
+  divan kur [--kuru] [--eski-sil]           ajan uygulamalarına ve PATH'e bağla
+  divan yollar | surum | yardim
+
+Her moda -h/--help verilebilir (ör. divan dagit --help). diwan = divan; mod adları İngilizce de olur:
+  diwan route … · diwan loop list|start|stop|task|doctor|test … · diwan guard scan|one|selftest|install
+GÜVENLİK: askeri/mevzuat içerik yalnız Claude, GPT ya da Gemini ile işlenir; sır içeren istem modele gitmez.
 TXT
 }
+
+# --- EN alt komut takma adları -------------------------------------------------------------------------
+dongu_ceviri() { case "$1" in list) echo liste;; start) echo baslat;; stop) echo dur;; task) echo gorev;; doctor) echo doktor;;
+  test) echo sinav;; status) echo yol;; map) echo harita;; resume) echo devral;; research) echo arastir;; *) echo "$1";; esac; }
+dagit_ceviri() { case "$1" in health) echo saglik;; status) echo durum;; report) echo rapor;; map) echo harita;; *) echo "$1";; esac; }
+koru_ceviri() { case "$1" in scan) echo tara;; one) echo tek;; selftest) echo oz-test;; install) echo kur;; *) echo "$1";; esac; }
 
 [ $# -ge 1 ] || { usage; exit 0; }
 mode="$1"; shift
 
+# güncelleme bildirimi (çevrimdışı güvenli, ağı arka planda yoklar; gecikme yok)
+case "$mode" in surum|version|--version|yollar|paths|-h|--help|yardim|help) ;; *) "$PY" "$LIB" bildirim 2>&2 || true;; esac
+
 case "$mode" in
   dagit|route)
-    exec "$ROOT/modlar/dagit/dagit.sh" "$@" ;;
-  dongu|loop)
     sub="${1:-}"
     case "$sub" in
+      ""|-h|--help|yardim|help)
+        "$ROOT/modlar/dagit/dagit.sh" --help; exit 0 ;;    # yardım: stdout + rc=0 (aşağıdaki not)
+      rapor|saglik|durum|sablon|harita|health|status|report|map|kayit-gocu|api-bakiye|sir-tara|istem-kontrol|efor)
+        sub="$(dagit_ceviri "$sub")"; shift
+        exec "$ROOT/modlar/dagit/dagit.sh" "$sub" "$@" ;;
+      *) exec "$PY" "$LIB" calistir dagit -- "$@" ;;       # model hedefi: iş kaydı tutulur
+    esac ;;
+  dongu|loop)
+    sub="${1:-}"
+    [ $# -gt 0 ] && { sub="$(dongu_ceviri "$sub")"; shift; set -- "$sub" "$@"; }
+    case "${1:-}" in
       inceleyici-sec) shift; exec "$ROOT/modlar/dongu/scripts/tur-inceleyici-sec.sh" "$@" ;;
-      doktor)         shift; exec "$ROOT/modlar/dongu/scripts/tur-doktor.sh" "$@" ;;
-      baslat-eski)    shift; exec "$ROOT/modlar/dongu/bin/tur-baslat" "$@" ;;
-      *)              exec "$ROOT/modlar/dongu/bin/tur" "$@" ;;
+      ""|-h|--help|yardim) exec "$ROOT/modlar/dongu/bin/tur" yardim ;;
+      *) exec "$ROOT/modlar/dongu/bin/tur" "$@" ;;
     esac ;;
   koru|guard)
-    sub="${1:-}"; [ $# -gt 0 ] && shift
+    sub="${1:-}"; [ $# -gt 0 ] && shift; sub="$(koru_ceviri "$sub")"
     case "$sub" in
-      tara|scan)    exec "$ROOT/modlar/koru/scan.sh" "$@" ;;
-      tek|one)      exec "$ROOT/modlar/koru/scan-one.sh" "$@" ;;
-      oz-test|selftest) exec "$ROOT/modlar/koru/selftest.sh" "$@" ;;
-      kur|install)  exec "$ROOT/modlar/koru/install.sh" "$@" ;;
-      ""|-h|--help|yardim) echo "divan koru tara [HEDEF…] | tek YOL | oz-test | kur"; exit 0 ;;
-      *) echo "divan koru: bilinmeyen alt komut '$sub' (tara|tek|oz-test|kur)" >&2; exit 2 ;;
+      tara)    exec "$ROOT/modlar/koru/scan.sh" "$@" ;;
+      tek)     [ $# -ge 1 ] || { echo "kullanım: divan koru tek YOL" >&2; exit 64; }
+               exec "$ROOT/modlar/koru/scan.sh" "$1" ;;
+      oz-test) exec "$ROOT/modlar/koru/selftest.sh" "$@" ;;
+      kur)     exec "$ROOT/modlar/koru/install.sh" "$@" ;;
+      ""|-h|--help|yardim) echo "divan koru tara [HEDEF… | --each DİZİN | --llm] · tek YOL · oz-test · kur"
+                           echo "EN: diwan guard scan | one | selftest | install   (göreli yollar bulunduğun klasöre göre çözülür)"; exit 0 ;;
+      *) echo "divan koru: bilinmeyen alt komut '$sub' (tara|tek|oz-test|kur)" >&2; exit 64 ;;
     esac ;;
-  doktor|doctor)
-    exec bash "$ROOT/tests/doktor.sh" ;;
+  doktor|doctor)    exec "$PY" "$LIB" doktor "$@" ;;
+  isler|jobs)       exec "$PY" "$LIB" isler "$@" ;;
+  izle|watch)       exec "$PY" "$LIB" izle "$@" ;;
+  bekle|wait)       exec "$PY" "$LIB" bekle "$@" ;;
+  karar|decision)   exec "$PY" "$LIB" karar "$@" ;;
+  hakem|arbiter)    exec "$PY" "$LIB" hakem "$@" ;;
+  guncelle|update)  exec "$PY" "$LIB" guncelle "$@" ;;
+  kur|install)      exec "$PY" "$LIB" kur "$@" ;;
+  yollar|paths)     exec "$PY" "$LIB" yollar "$@" ;;
   surum|version|--version) echo "divan $VERSION" ;;
   yardim|help|-h|--help) usage ;;
-  dagit.sh|tur|tur-baslat|skill-koru|yonlendir)
-    echo "divan: '$mode' eski bir addır ve kaldırıldı. Kullan: divan dagit | dongu | koru" >&2; exit 2 ;;
+  dagit.sh|tur|tur-baslat|tur-doktor|skill-koru|yonlendir)
+    echo "divan: '$mode' eski bir addır ve kaldırıldı. Kullan: divan dagit | dongu | koru (bkz. divan yardim)" >&2; exit 2 ;;
   *)
-    echo "divan: bilinmeyen mod '$mode'. Modlar: dagit (route) | dongu (loop) | koru (guard)" >&2; usage >&2; exit 2 ;;
+    echo "divan: bilinmeyen mod '$mode'. Modlar: dagit (route) | dongu (loop) | koru (guard); yönetim: doktor isler izle bekle karar hakem guncelle kur" >&2
+    usage >&2; exit 2 ;;
 esac

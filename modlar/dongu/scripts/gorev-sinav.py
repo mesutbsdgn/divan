@@ -302,7 +302,7 @@ def dirty_head():
 
 check("S1/S2/S5: DONGU_BITTI Blok A eşit; ilk girdi sabit; son günlük dahil commit; ağaç temiz", terminal)
 check("S4: kuru koşu yazmaz; npm/pytest/make tespiti; kabul yoksa durur; enjeksiyon etkisiz", dry)
-check("S3/S4: tur gorev gerçek başlatıcı + kapı kiti + temiz HEAD kabulü + ana defter korunması", task_loop)
+check("S3/S4: divan dongu gorev gerçek başlatıcı + kapı kiti + temiz HEAD kabulü + ana defter korunması", task_loop)
 check("S8: .gitignore .tur-* dosyalarını gizlemeyen GERÇEK depoda sürücü mührü ölçülür ve bitti verir (regresyon)", lambda: task_loop(ignore=False))
 check("S3: sahte bitti + rc=7 → devam; DONGU_BITTI kabul edilmez", lambda: task_loop(True))
 check("S3: kirli ana ağaç yeşil olsa da kırmızı HEAD mührü reddedilir", dirty_head)
@@ -534,6 +534,6 @@ for after in ['head','urun','kanit','sozlesme']:
     check('M: ölçüm sonrası uyuşmazlık reddedilir — ' + after, lambda a=after: muhur_case('sonra-'+a,'gecerli','devam',after=a))
 
 
-check("S7: tur gorev profili Claude uygulayıcıya komut izni verir (TUR_IZIN), --izin ile değişir, banner uyarır", izin_kipi)
-check("S6: tur gorev --temizle: önizleme silmez; yalnız bitmiş/kökü yok+eski silinir; ad kalıbı ve proje kaydı korunur", temizlik)
+check("S7: divan dongu gorev profili Claude uygulayıcıya komut izni verir (TUR_IZIN), --izin ile değişir, banner uyarır", izin_kipi)
+check("S6: divan dongu gorev --temizle: önizleme silmez; yalnız bitmiş/kökü yok+eski silinir; ad kalıbı ve proje kaydı korunur", temizlik)
 print("GÖREV SONUÇ: 35 geçti · 0 kaldı (sahte CLI; ağ/model yok)")

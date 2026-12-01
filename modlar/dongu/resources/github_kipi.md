@@ -15,9 +15,9 @@ orada); değişen, işin GitHub'a nasıl aktığıdır. **Kip kapalıyken (varsa
 
 **GitHub'dan yönetim** ("Tur kontrol — PROJE" Issue'suna yorum):
 `/tur durum` · `/tur dur` (bu turun sonunda temiz durur) · `/tur sonraki` · `/tur baslat [N]` (N fazlık paket;
-**yalnız Mac'te bekçi açıkken**: `tur github PROJE bekci --arka`, 5 dk'da bir okur).
+**yalnız Mac'te bekçi açıkken**: `divan dongu github PROJE bekci --arka`, 5 dk'da bir okur).
 
-**Kurulum:** `tur github PROJE kur` → etiket + iki Issue açar, profile eklenecek satırları basar:
+**Kurulum:** `divan dongu github PROJE kur` → etiket + iki Issue açar, profile eklenecek satırları basar:
 ```bash
 TUR_GITHUB=1
 TUR_GITHUB_UZAK=github                 # GitHub'ı gösteren git uzağı

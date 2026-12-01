@@ -4,7 +4,7 @@
 Kullanım:
   python3 -I yonlendirme_denetle.py [KURAL_JSON] [--dagit DAGIT_SH] [--json]
 Çıkış: 0 geçerli · 1 şema ihlali · 2 dosya okunamadı.
-Hedef adları dagit.sh içindeki gerçek `case "$HEDEF" in` etiketleriyle karşılaştırılır.
+Hedef adları divan dagit içindeki gerçek `case "$HEDEF" in` etiketleriyle karşılaştırılır.
 """
 from __future__ import annotations
 
@@ -97,7 +97,7 @@ def denetle(veri, dagit_adlari: set[str] | None) -> tuple[list[str], list[str]]:
     if dagit_adlari is not None:
         kapsanan = {h.get("dagit_hedefi") for h in hedefler.values() if isinstance(h, dict)}
         for eksik in sorted(dagit_adlari - kapsanan - {"oto"}):   # oto = oto-kod'un eski adı
-            uyari.append(f"dagit.sh hedefi kurallarda yok: {eksik}")
+            uyari.append(f"divan dagit hedefi kurallarda yok: {eksik}")
 
     # ---- iş türleri
     for i, it in enumerate(isler):
@@ -180,7 +180,7 @@ def main(argv=None) -> int:
     try:
         adlar = dagit_hedefleri(pathlib.Path(a.dagit))
     except OSError as e:
-        print(f"yonlendirme_denetle: dagit.sh okunamadı: {e}", file=sys.stderr); return 2
+        print(f"yonlendirme_denetle: divan dagit okunamadı: {e}", file=sys.stderr); return 2
     hata, uyari = denetle(veri, adlar)
     if a.json:
         print(json.dumps({"gecerli": not hata, "hatalar": hata, "uyarilar": uyari}, ensure_ascii=False, indent=1))

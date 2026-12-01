@@ -1,15 +1,15 @@
-## 1b+. Yol Haritasını Araştırmayla Genişletme — `tur arastir`
+## 1b+. Yol Haritasını Araştırmayla Genişletme — `divan dongu arastir`
 
 Defter tükenir. Açık fazlar bittiğinde ya da kalanların hepsi engellendiğinde döngü
-koşacak iş bulamaz. `tur arastir` bu boşluğu **tek komutla** kapatır: projeyi okur,
+koşacak iş bulamaz. `divan dongu arastir` bu boşluğu **tek komutla** kapatır: projeyi okur,
 dışarıda araştırır, adayları eler ve yeni fazları deftere ekler.
 
 ```bash
-tur arastir PROJEC                    # profildeki deftere +40 faza kadar
-tur arastir PROJEA --hedef 25            # bu koşuda en çok 25 faz
-tur arastir PROJED --eksen guvenlik,islemsel
-tur arastir PROJEF --kuru          # ajan çağırmadan ne yapacağını göster
-tur arastir PROJEC --sur 20260912-0839   # araştırmayı yeniden yakmadan süzgeci tekrarla
+divan dongu arastir PROJEC                    # profildeki deftere +40 faza kadar
+divan dongu arastir PROJEA --hedef 25            # bu koşuda en çok 25 faz
+divan dongu arastir PROJED --eksen guvenlik,islemsel
+divan dongu arastir PROJEF --kuru          # ajan çağırmadan ne yapacağını göster
+divan dongu arastir PROJEC --sur 20260912-0839   # araştırmayı yeniden yakmadan süzgeci tekrarla
 ```
 
 ### Dört aşama
@@ -46,7 +46,7 @@ koşu reddedilir.
 
 Koşu başlamadan iki kapı denetlenir ve ikisi de aşılmazsa komut hiç çalışmaz:
 
-- **Kilit:** aynı proje için başka bir `tur arastir` koşuyorsa reddedilir.
+- **Kilit:** aynı proje için başka bir `divan dongu arastir` koşuyorsa reddedilir.
 - **Döngü:** o proje için `tur-dongu.sh` koşuyorsa reddedilir. Sürücü proje adını
   argüman değil ortamdan aldığı için ad'a bakılmaz; her sürücü sürecinin **çalışma
   dizini** okunur ve projenin köküyle karşılaştırılır (sembolik bağ çözülerek).
@@ -83,8 +83,8 @@ hem otomatik tek komutu hem de elle tek tur yapmayı tarif eder.
 
 Beş uygulama yolu aynı fiziksel `~/.agents/skills/divan/modlar/dongu` dizinine bağlıdır. Claude
 üzerinden bir dosyanın içini güncellemek diğer uygulamalara anında yansır; ayrıca
-"şunu da güncelle" demek gerekmez. `tur kayit` bağlantıları salt-okunur denetler.
-Otomatik `tur arastir` için varsayılan araştırmacı Claude Code'dur; diğer adaptörler
+"şunu da güncelle" demek gerekmez. `divan dongu kayit` bağlantıları salt-okunur denetler.
+Otomatik `divan dongu arastir` için varsayılan araştırmacı Claude Code'dur; diğer adaptörler
 yalnız `TUR_ARASTIRMA_RUNNER` açıkça değiştirilirse kullanılır.
 
 Adaptör sözleşmesi `ARASTIRMA.md`'de yazılıdır: `$1` okunacak prompt, `$2` yazılacak
@@ -97,8 +97,8 @@ süzgeç rolünde kullan, o rol web istemez.
 
 ### Sınav
 
-`tur sinav` dört takımı birden koşar: döngü (53 denetim), araştırma (41), bekleme adaptörü (7)
-ve kapı kiti (46, §1g). Yalnız birini koşmak için `tur sinav --dongu|--arastir|--bekle|--kapi`. Araştırma
+`divan dongu sinav` dört takımı birden koşar: döngü (53 denetim), araştırma (41), bekleme adaptörü (7)
+ve kapı kiti (46, §1g). Yalnız birini koşmak için `divan dongu sinav --dongu|--arastir|--bekle|--kapi`. Araştırma
 sınavı sahte bir projede sahte adaptörle çalışır: ağ yok, model yok, ücret yok.
 Kapının yedi red yolunu, iki eşzamanlılık kapısını ve kod çiti toleransını ölçer.
 

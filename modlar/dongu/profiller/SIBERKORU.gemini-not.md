@@ -1,1 +1,0 @@
-- Python: `.venv/bin/python`

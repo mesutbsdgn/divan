@@ -63,7 +63,7 @@ export TUR_ARASTIRMA_FAZ_AILE
 
 # ── ARAŞTIRMA MOTORU BANNERI (19 Eyl 2026) ─────────────────────────────────
 # Ölçüldü: bir orkestratör (Gemini/Antigravity/Claude Code/OpenClaw) düz
-# `tur arastir` koşunca araştırma SESSİZCE profil varsayılanı Sonnet ile koştu ve
+# `divan dongu arastir` koşunca araştırma SESSİZCE profil varsayılanı Sonnet ile koştu ve
 # ~$35 Claude kotası harcadı — kullanıcı "$0/Gemini ile yaptım" sandı. Orkestratör
 # ajan araştırma LLM'i DEĞİLDİR; hangi model koşuyorsa BURADA açıkça yazılır,
 # Claude modeliyse kota uyarısı basılır. "Tüm uygulamalar doğru olanı görsün."
@@ -153,7 +153,7 @@ for _pid in $_DONGU_PIDS; do
   case "${_cwd:-}" in
     "$KOK"|"$KOK"/*|"$KOK_GERCEK"|"$KOK_GERCEK"/*)
       echo "$PROJE için tur döngüsü koşuyor (pid $_pid, $_cwd)." >&2
-      echo "  Defteri iki yazıcı birden değiştiremez. Önce durdur:  tur dur $PROJE" >&2
+      echo "  Defteri iki yazıcı birden değiştiremez. Önce durdur:  divan dongu dur $PROJE" >&2
       exit 1 ;;
   esac
 done

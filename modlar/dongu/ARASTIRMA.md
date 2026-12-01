@@ -8,7 +8,7 @@
 Kanonik ve fiziksel kopya: `~/.agents/skills/divan/modlar/dongu/ARASTIRMA.md`.
 Claude Code, Codex/GPT, Antigravity/Gemini, OpenCode ve OpenClaw dizinleri bu tek
 kaynağa sembolik bağlıdır. Bir uygulama üzerinden dosyanın içini güncellediğinde
-diğerlerine ayrıca kopyalama yapılmaz. Bağları `tur kayit` ile doğrula.
+diğerlerine ayrıca kopyalama yapılmaz. Bağları `divan dongu kayit` ile doğrula.
 
 ---
 
@@ -29,12 +29,12 @@ adayları eler ve yeni fazları deftere ekler. Kod YAZMAZ.
 Kabuk erişimi olan her yerden çalışır:
 
 ```bash
-tur arastir PROJEC                  # profildeki deftere +40 faza kadar
-tur arastir PROJEA --hedef 25
-tur arastir PROJED --eksen guvenlik,islemsel
-tur arastir PROJEF --kuru        # ajan çağırmadan ne yapacağını göster
-tur arastir PROJEC --sur 20260912-0839   # araştırmayı yakmadan süzgeci tekrarla
-tur arastir --liste                  # tanımlı projeler
+divan dongu arastir PROJEC                  # profildeki deftere +40 faza kadar
+divan dongu arastir PROJEA --hedef 25
+divan dongu arastir PROJED --eksen guvenlik,islemsel
+divan dongu arastir PROJEF --kuru        # ajan çağırmadan ne yapacağını göster
+divan dongu arastir PROJEC --sur 20260912-0839   # araştırmayı yakmadan süzgeci tekrarla
+divan dongu arastir --liste                  # tanımlı projeler
 ```
 
 > ⚠️ Bunu bir ajanın **sohbetine yazmak** ile **kabuğunda çalıştırmak** farklıdır.
@@ -220,7 +220,7 @@ Kabulü "bilinen bağsız listesine ekle" ya da "borç süresini uzat" olan aday
 
 Koşu başlamadan iki kapı denetlenir:
 
-- aynı proje için başka bir `tur arastir` koşuyorsa reddedilir (kilit dosyası)
+- aynı proje için başka bir `divan dongu arastir` koşuyorsa reddedilir (kilit dosyası)
 - o proje için geliştirme döngüsü koşuyorsa reddedilir (sürücü süreçlerinin
   çalışma dizini okunur, sembolik bağlar çözülerek)
 
@@ -253,7 +253,7 @@ Kullanımı:
 
 ```bash
 TUR_ARASTIRMA_RUNNER=~/.agents/skills/divan/modlar/dongu/runners/opencode-arastirmaci.sh \
-TUR_ARASTIRMA_MODEL=<saglayici/model> tur arastir PROJEC --eksen guvenlik
+TUR_ARASTIRMA_MODEL=<saglayici/model> divan dongu arastir PROJEC --eksen guvenlik
 ```
 
 Araştırmacı rolünün **web erişimi** olması gerekir; olmayan bir ajanı araştırmacı
@@ -264,8 +264,8 @@ yapma, süzgeç rolünde kullan (o rol web istemez).
 ## Sınav
 
 ```bash
-tur sinav --arastir     # 22 denetim, sahte proje, ağ yok, model yok, ücret yok
-tur sinav               # döngü + araştırma birlikte
+divan dongu sinav --arastir     # 22 denetim, sahte proje, ağ yok, model yok, ücret yok
+divan dongu sinav               # döngü + araştırma birlikte
 ```
 
 ---

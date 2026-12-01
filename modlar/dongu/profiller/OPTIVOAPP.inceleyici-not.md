@@ -1,3 +1,0 @@
-- **Faz sırası mühüre bağlıdır.** Bir faz için `.tur-faz-sonuc` "bitti" yazdıktan sonra mühür kapısı onu DEVAM'a çevirdiyse (defterde `[~]` + "mühür kapısı ✗" notu), sonraki tur AYNI fazla devam eder; yeni faza (`FAZ_ID`) geçme. Sıradaki faz ancak defterde önceki faz `[x]` olunca başlar. (7 Eki 2026: F72 mühürlenmeden F73 promptu yazıldı.)
-- **"Defter mührü (F fazı PR'ı)" kırmızısı hata değildir.** Bu GitHub işi defter `[x]` olmadan kırmızıdır; mühürden önce doğası gereği kırmızıdır ve profilde izinli. Kodun sağlamlığını "Arka uç — tam paket" işi gösterir.
-- Bu paket (F72–F76) göç, `backend/models/` ve `deploy/` değişikliği içermez; isteyen uygulama raporu sapmadır.

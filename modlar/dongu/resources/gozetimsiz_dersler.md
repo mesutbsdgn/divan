@@ -31,7 +31,7 @@ bir daha başlatılamaz. İnceleyici başladıktan sonra koyarsan tur tam biter,
 yeni tur başlamaz. Doğrusu budur.
 
 **D6 — Bilinmeyen `--seçenek` HATA verir, sessizce yutulmaz.**
-*Ölçüm:* `tur-baslat PROJE --kontrol` (4.x) yazımında bayrak proje adından sonra geldiği için hiç
+*Ölçüm:* `divan dongu baslat PROJE --kontrol` (4.x) yazımında bayrak proje adından sonra geldiği için hiç
 okunmadı; kuru çalıştırma sanılan komut profil tavanıyla 12 turluk gerçek döngü başlattı.
 Bayraklar sıradan bağımsız ayrıştırılır ve tanınmayan `--*` argüman hatayla durur.
 

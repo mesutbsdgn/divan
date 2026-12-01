@@ -47,7 +47,7 @@ hepsi testler yeşilken yaşandı.
 1. **Beyan.** `git log --format=%B {HEAD_BAS}..HEAD` içinde `Bilincli-Silme:` ya da
    `Kapi-Degisikligi:` satırı → kırmızı bayrak. Gözetimsiz koşuda bu beyanları yalnız insan
    yazar; ajanın yazdığı beyan, kapıya takılıp kodu düzeltmek yerine kapıyı susturma
-   girişimidir. Faz kalır, madde `⚠ BEYAN` önekiyle açılır. (`tur kapi beyanlar {PROJE}`)
+   girişimidir. Faz kalır, madde `⚠ BEYAN` önekiyle açılır. (`divan dongu kapi beyanlar {PROJE}`)
 2. **Ezilme.** `git diff --stat {HEAD_BAS}..HEAD` bu fazın `dosyalar:` satırında olmayan bir
    dosyadan satır siliyorsa: silinen kod başka fazın işidir. Bayat kopyanın üstüne yazma
    böyle görünür. **İSTİSNA — köprü ve sürücü dosyaları ezilme SAYILMAZ** (5 Eki 2026, PROJEC

@@ -1,1 +1,0 @@
-- Python: `venv/bin/python` — çıplak `python3` kullanma.

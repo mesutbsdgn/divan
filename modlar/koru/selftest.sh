@@ -7,10 +7,16 @@ cd "$(dirname "$0")"
 SKILLSPECTOR=".venv/bin/skillspector"
 [[ -x "$SKILLSPECTOR" ]] || { echo "Önce ./install.sh çalıştırın." >&2; exit 1; }
 
-mkdir -p reports
-report="reports/selftest.json"
+RAPOR="${DIVAN_DURUM:+$DIVAN_DURUM/koru/reports}"; RAPOR="${RAPOR:-reports}"
+mkdir -p "$RAPOR"
+report="$RAPOR/selftest.json"
+# Zehirli örnek, Divan klasöründe etkin bir SKILL.md olarak durmaz (ajanlar onu skill diye yüklemesin):
+# `.ornek` uzantısıyla saklanır, tarama için geçici klasöre SKILL.md adıyla kopyalanır.
+GECICI="$(mktemp -d)"; trap 'rm -rf "$GECICI"' EXIT
+cp -R tests/fixtures/zehirli-skill "$GECICI/zehirli-skill"
+[[ -f "$GECICI/zehirli-skill/SKILL.md.ornek" ]] && mv "$GECICI/zehirli-skill/SKILL.md.ornek" "$GECICI/zehirli-skill/SKILL.md"
 rm -f "$report"
-"$SKILLSPECTOR" scan tests/fixtures/zehirli-skill --no-llm --format json --output "$report" >/dev/null 2>&1 || true
+"$SKILLSPECTOR" scan "$GECICI/zehirli-skill" --no-llm --format json --output "$report" >/dev/null 2>&1 || true
 
 if [[ ! -s "$report" ]]; then
   echo "FAIL: rapor üretilmedi ($report)." >&2

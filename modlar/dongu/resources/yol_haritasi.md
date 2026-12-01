@@ -68,7 +68,7 @@ Aynı dosyaya hem insan hem döngü yazar. Kesintisizlik buradan gelir:
 | Sen, ara not düşerken | yarım bıraktığında | `yol-haritasi.py not F03 "fixture hazır, ayrıştırıcı kaldı"` |
 | Döngü | her turun sonunda | otomatik — aşağıdaki mühür |
 
-Ertesi gün `tur faz PROJE 4` dediğinde döngü defteri okur, **senin elle kapattığın
+Ertesi gün `divan dongu faz PROJE 4` dediğinde döngü defteri okur, **senin elle kapattığın
 fazları da bitmiş sayar** ve sıradakinden devam eder. İki çalışma biçimi arasında geçiş
 yaparken hiçbir şey kaybolmaz.
 
@@ -98,9 +98,9 @@ elle yazmak (`resources/yol_haritasi_sablon.md`) ya da projeyi bir plancı ajana
 oturumda** koşar, kod yazmaz, tek çıktısı `YOL_HARITASI.md`'dir.
 
 ```bash
-tur yol PROJE                 # defteri göster, hiçbir şey başlatma
-tur faz PROJE 1               # ÖNCE tek faz dene, çıktıyı oku
-tur faz PROJE 4               # temizse: 4 faz kapanınca dur
+divan dongu yol PROJE                 # defteri göster, hiçbir şey başlatma
+divan dongu faz PROJE 1               # ÖNCE tek faz dene, çıktıyı oku
+divan dongu faz PROJE 4               # temizse: 4 faz kapanınca dur
 ```
 
 Plan iyi görünüyor olabilir; `kabul` kapılarının gerçekten ölçülebilir olduğu ancak bir

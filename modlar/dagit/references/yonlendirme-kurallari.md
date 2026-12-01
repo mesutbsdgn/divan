@@ -28,7 +28,7 @@ Denetleyici, hedef adlarını `dagit.sh` içindeki gerçek `case "$HEDEF" in` et
 
 | Alan | Zorunlu | Anlam |
 |---|---|---|
-| `tur` | evet | `dagit` (dagit.sh hedefi) ya da `harici` (ayrı skill, `bl`, Claude `Agent`, doğrudan `claude -p`). |
+| `tur` | evet | `dagit` (divan dagit hedefi) ya da `harici` (ayrı skill, `bl`, Claude `Agent`, doğrudan `claude -p`). |
 | `dagit_hedefi` | dagit için | `dagit.sh`'a verilen gerçek hedef adı. Harici hedefte `null`. |
 | `model` | evet | Varsayılan model kimliği. |
 | `yol` | evet | `api`: uygulama doğrudan HTTP ile çağırabilir · `cli`: yerel komut (`dagit.sh`, `claude -p`, `codex exec`, `bl`) · `agent`: Claude `Agent` aracı. |
@@ -65,7 +65,7 @@ Denetleyici, hedef adlarını `dagit.sh` içindeki gerçek `case "$HEDEF" in` et
 
 ## Örnekler
 
-Planlayıcı "şu modüldeki hatayı düzelt, testleri geçir" görevini `kod-zor` olarak sınıflandırır. İlk aday `codex` (`-e yuksek`) olur ve komut `dagit.sh codex -d /mutlak/proje -e yuksek "…"` biçimini alır. Luna takılırsa `yedek_zinciri` sırasıyla `sonnet`, ardından `sol` önerilir. Kabul için `git diff` ve test zorunludur.
+Planlayıcı "şu modüldeki hatayı düzelt, testleri geçir" görevini `kod-zor` olarak sınıflandırır. İlk aday `codex` (`-e yuksek`) olur ve komut `divan dagit codex -d /mutlak/proje -e yuksek "…"` biçimini alır. Luna takılırsa `yedek_zinciri` sırasıyla `sonnet`, ardından `sol` önerilir. Kabul için `git diff` ve test zorunludur.
 
 Haiku'ya sızma testi atanırsa denetleyici şu hatayı verir:
 

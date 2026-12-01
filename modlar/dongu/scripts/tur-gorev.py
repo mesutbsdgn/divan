@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tek cümleyi geçici profil + tek fazlı defter üzerinden tur baslat'a bağla."""
+"""Tek cümleyi geçici profil + tek fazlı defter üzerinden divan dongu baslat'a bağla."""
 import argparse
 import importlib.util
 import json
@@ -30,7 +30,7 @@ def module(name, path):
 
 
 def fail(message):
-    raise ValueError(message + "\nÇözüm: tur gorev --help")
+    raise ValueError(message + "\nÇözüm: divan dongu gorev --help")
 
 
 def run(args, **kwargs):
@@ -42,10 +42,10 @@ def run(args, **kwargs):
 
 def profile_read(project, profiles):
     if not re.fullmatch(r"[A-Za-z0-9_-]+", project):
-        fail("Proje adı harf, sayı, alt çizgi ve tire içermeli; tur liste ile seç.")
+        fail("Proje adı harf, sayı, alt çizgi ve tire içermeli; divan dongu liste ile seç.")
     p = profiles / (project + ".env")
     if not p.is_file():
-        fail("Profil yok; tur liste ile seç veya tur gorev --dizin DİZİN \"görev\" kullan.")
+        fail("Profil yok; divan dongu liste ile seç veya divan dongu gorev --dizin DİZİN \"görev\" kullan.")
     # Katı kapıdan geçmeyen profil kesinlikle çalıştırılmaz; değerler basılmaz.
     code = '. "$1"; tur_profil_yukle "$2" || exit 2; env -0'
     env = {"HOME": str(Path.home()), "PATH": os.environ.get("PATH", ""),
@@ -71,7 +71,7 @@ def detect(root):
     configured |= pyproject.is_file() and "[tool.pytest.ini_options]" in pyproject.read_text()
     if configured or any((root / "tests").glob("test_*.py")) or any(root.glob("test_*.py")):
         return "python3 -m pytest -q -p no:cacheprovider", "pytest yapılandırması/test dosyası"
-    fail('Kabul komutu tespit edilemedi. Hangi komut görevi doğrular? Yeniden çalıştır: tur gorev --dizin '
+    fail('Kabul komutu tespit edilemedi. Hangi komut görevi doğrular? Yeniden çalıştır: divan dongu gorev --dizin '
          + shlex.quote(str(root)) + ' "görev" --kabul "KOMUT" --kuru')
 
 
@@ -82,7 +82,7 @@ def model(value, role):
     ikili = module("gorev_ikili", KOK / "scripts/tur-ikili.py")
     table = ikili.UYG if role == "u" else ikili.INC
     if not colon or motor not in table or not re.fullmatch(r"[A-Za-z0-9_./:-]+", name):
-        fail("Model tanınmadı; sonnet, luna veya motor:model kullan. Envanter: tur ikili --envanter")
+        fail("Model tanınmadı; sonnet, luna veya motor:model kullan. Envanter: divan dongu ikili --envanter")
     runner, key = table[motor]
     return str(KOK / "runners" / runner), key, name
 
@@ -156,7 +156,7 @@ def temizle(gun, uygula, hepsi):
         print("Silinecek bir şey yok.")
         return 0
     if not uygula:
-        print("Silmek için: tur gorev --temizle --uygula   (varsayılan eşik: 7 gün, yalnız bitmiş/kökü olmayan; --gun N, --hepsi)")
+        print("Silmek için: divan dongu gorev --temizle --uygula   (varsayılan eşik: 7 gün, yalnız bitmiş/kökü olmayan; --gun N, --hepsi)")
         return 0
     for d, *_ in adaylar:
         if d.is_symlink() or d.parent.resolve() != base.resolve():
@@ -167,7 +167,7 @@ def temizle(gun, uygula, hepsi):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, epilog='Örnek: tur gorev --dizin . "Hatalı sayacı düzelt" --kabul "npm test" --kuru')
+    parser = argparse.ArgumentParser(description=__doc__, epilog='Örnek: divan dongu gorev --dizin . "Hatalı sayacı düzelt" --kabul "npm test" --kuru')
     parser.add_argument("parcalar", nargs="*")
     parser.add_argument("--dizin")
     parser.add_argument("--kabul")
@@ -192,14 +192,14 @@ def main():
     if a.uygula or a.hepsi:
         fail("--uygula/--hepsi yalnız --temizle ile kullanılır.")
     if len(a.parcalar) != (1 if a.dizin else 2):
-        fail('Kullanım: tur gorev PROJE|--dizin DİZİN "görev cümlesi" [--kabul "KOMUT"] [--kuru]')
+        fail('Kullanım: divan dongu gorev PROJE|--dizin DİZİN "görev cümlesi" [--kabul "KOMUT"] [--kuru]')
     task = a.parcalar[-1]
     if not task.strip() or "\0" in task or a.tur < 1:
         fail("Görev boş olamaz; --tur en az 1 olmalı.")
     profiles = Path(os.environ.get("TUR_PROFILLER", KOK / "profiller")).expanduser().resolve()
     old = {} if a.dizin else profile_read(a.parcalar[0], profiles)
     if old.get("TUR_ETKIN", "1") == "0":
-        fail("Proje profili kilitli; tur doktor PROJE ile incele.")
+        fail("Proje profili kilitli; divan dongu doktor PROJE ile incele.")
     root_text = a.dizin or old.get("TUR_KOK", "")
     if not root_text:
         fail("Proje kökü yok; --dizin DİZİN kullan.")
@@ -216,7 +216,7 @@ def main():
     if a.izinli and old.get("TUR_IZINLI_YOLLAR"):
         original = old["TUR_IZINLI_YOLLAR"].split()
         if any(not any(p == o or p.startswith(o.rstrip("/") + "/") for o in original) for p in paths):
-            fail("--izinli proje profilinin kapsamını genişletemez; tur doktor PROJE ile incele.")
+            fail("--izinli proje profilinin kapsamını genişletemez; divan dongu doktor PROJE ile incele.")
     tag = "gorev-" + uuid.uuid4().hex[:10]
     project = "GOREV" + tag.split("-")[1].upper()
     # Gerçek 16 profil taramasına katılmaz; her görev kendi profil kökünü taşır.
@@ -246,7 +246,7 @@ def main():
     # Yalnız güvenlik kapıları devralınır; gerçek profil asla değiştirilmez.
     settings = {k: v for k, v in old.items() if k.startswith(("TUR_KAPI_", "TUR_BAGLANTI_"))}
     if settings.get("TUR_KAPI_ZORUNLU", "1") == "0":
-        fail("Görev kapı kiti muafiyetiyle başlayamaz; tur kapi durum PROJE ile incele.")
+        fail("Görev kapı kiti muafiyetiyle başlayamaz; divan dongu kapi durum PROJE ile incele.")
     settings.update({"TUR_PROJE": project, "TUR_KOK": str(root), "TUR_FAZ": "G1", "TUR_ETKIN": "1",
         "TUR_MOD": "kod", "TUR_COMMIT": "1", "TUR_MAX": str(a.tur), "TUR_SURE_DK": "30", "TUR_TOKEN_TAVANI": str(VARSAYILAN_TOKEN_TAVANI),
         "TUR_MALIYET_TAVANI": "5.00", "TUR_BECERI_KOK": str(KOK), "TUR_PROFIL_KATI": "zorla",
@@ -282,7 +282,7 @@ def main():
     if run(["git", "-C", root, "status", "--porcelain"]):
         fail("Çalışma ağacı temiz değil; git status --short ile incele ve kendi işlerini kaydet.")
     if work.exists() or work.is_symlink():
-        fail(".tur-gorev zaten var; önceki kaydı koru. Devam: TUR_PROFILLER=<görev profil dizini> tur baslat <görev profili> 3 --faz 1")
+        fail(".tur-gorev zaten var; önceki kaydı koru. Devam: TUR_PROFILLER=<görev profil dizini> divan dongu baslat <görev profili> 3 --faz 1")
     for path in (store, root / "prompts", root / "reports"):
         if path.is_symlink() or not path.resolve().is_relative_to(root if path != store else store.parent):
             fail("Görev/köprü dizini güvenli sınırın dışında; gerçek depo dizini seç.")
@@ -348,7 +348,7 @@ def main():
     p = store / (project + ".env")
     p.write_text(profile)
     p.chmod(0o600)
-    # Sözleşme ve köprü çıktılarını doğrula; tur baslat kapı kitini kendisi kurar.
+    # Sözleşme ve köprü çıktılarını doğrula; divan dongu baslat kapı kitini kendisi kurar.
     run([sys.executable, "-I", KOK / "scripts/profil-dogrula.py", "--denetle", p],
         env={**os.environ, "TUR_PROFIL_KATI": "zorla"})
     run([sys.executable, "-I", KOK / "scripts/yol-haritasi.py", "--dosya", roadmap, "dogrula"])

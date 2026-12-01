@@ -79,7 +79,7 @@ Beşinci gerçek koşu: karmaşık görev 2 turda, sürücü mutasyon ölçümü
 
 ### 5.43.0 — 18 Eki 2026 · Sınırlı Claude izni ve sürücü mutasyon ölçümü
 
-`tur gorev` varsayılanı `sinirli` (`dontAsk` + sabit `--allowedTools`) oldu.
+`divan dongu gorev` varsayılanı `sinirli` (`dontAsk` + sabit `--allowedTools`) oldu.
 Genel Bash/python/pytest/cp öneki verilmez; uygulayıcı sabit kabul çağrısını kullanır,
 mutasyon manifestini dosya araçlarıyla yazar. Eski izin kipleri açık seçenek olarak
 kalır; bypass bütün komutları açar. Bu bir OS sandbox'ı değildir.
@@ -104,7 +104,7 @@ eklendi. Doğrulama: sahte CLI; bu sürüm gerçek model ile denenmedi.
 
 ### 5.41.0 — 18 Eki 2026 · Tek cümle görev ve eksiksiz kapanış
 
-`tur gorev`, kullanıcı görevini ayrı profil kökü, `.tur-gorev/YOL_HARITASI.md`,
+`divan dongu gorev`, kullanıcı görevini ayrı profil kökü, `.tur-gorev/YOL_HARITASI.md`,
 donmuş Blok A ve mevcut başlatıcı üzerinden çalıştırır. Ana defteri ve gerçek
 profilleri değiştirmez; kuru koşu dosya/model yan etkisi üretmez. Kabul komutu
 verilir veya yerel test tanımından tespit edilir; belirsizlikte başlamaz.
@@ -163,11 +163,11 @@ Sınav: araştırma 46/46 (+5); zayıf alan denetimi bozulunca 3 kırmızı.
 
 Kullanıcı kararı: "gerekirse sistemi yumuşat ama uyumlu olsun, bu kadar kasmayalım." Üç
 sürtünme noktası kaldırıldı, hükümler durmadı:
-1. `tur baslat` kitsiz projede REDDETMİYOR — kiti asgari kipte kendisi kuruyor ve beyanlı
-   kurulum commit'ini atıyor (bağsız ölçümü kapalı, sebebi yazılı; `tur kapi olc` açar).
-2. Süresi geçen bağsız borç gündelik commit'i durdurmuyor: `⏰` uyarısı. Kırmızıyı `tur tani`,
+1. `divan dongu baslat` kitsiz projede REDDETMİYOR — kiti asgari kipte kendisi kuruyor ve beyanlı
+   kurulum commit'ini atıyor (bağsız ölçümü kapalı, sebebi yazılı; `divan dongu kapi olc` açar).
+2. Süresi geçen bağsız borç gündelik commit'i durdurmuyor: `⏰` uyarısı. Kırmızıyı `divan dongu tani`,
    CI ve `--kati-borc` yakıyor (kit 1.1.0).
-3. `.tur-KAPI-DUR` durdurması elle silinmiyor: `tur kapi devam PROJE` bulguları gösterip onay
+3. `.tur-KAPI-DUR` durdurması elle silinmiyor: `divan dongu kapi devam PROJE` bulguları gösterip onay
    isteyerek kaldırıyor.
 Sınavlar: döngü 53/53, kapı kiti 46/46, araştırma 46/46, bekleme 7/7.
 
@@ -181,11 +181,11 @@ artık muafiyet değil kırmızı bayrak — dosyayı adlandırmayan ya da dayan
 gözetimsiz koşuda (`TUR_GOZETIMSIZ=1`, `Tur<N>:` konusu) hiçbiri geçmez, çok fazlı konu
 muafiyet almaz. Sürücü her turdan sonra `tur-sonu` kapısını koşturur; kırmızıysa inceleyici
 koşmaz ve `.tur-KAPI-DUR` döngüyü kalıcı durdurur; kancada reddedilen sürücü commit'i artık
-sessiz kalmaz. `tur baslat` kitsiz projede döngü başlatmaz (`TUR_KAPI_ZORUNLU=0` bilinçli
-muafiyet). `tur kapi` alt komutu; `tur tani` kit sürümü, kanca, borç, `⚑` beyan ve açık
+sessiz kalmaz. `divan dongu baslat` kitsiz projede döngü başlatmaz (`TUR_KAPI_ZORUNLU=0` bilinçli
+muafiyet). `divan dongu kapi` alt komutu; `divan dongu tani` kit sürümü, kanca, borç, `⚑` beyan ve açık
 yazılmamış `TUR_ETKIN` denetler. Araştırma: bağlantı kapısı varsayılan açık; silme ve kapı
 ayarı fazları insan kararı dayanağı ister; kanıta borç ve beyan defteri girer. İnceleyici
-talimatına mührü engelleyen altı bulgu (§1b); `~/.gemini/GEMINI.md` 1.9b ve `tur gemini`
+talimatına mührü engelleyen altı bulgu (§1b); `~/.gemini/GEMINI.md` 1.9b ve `divan dongu gemini`
 MUTLAK KURALLAR 8–10 artık "beyan yazma, kapıyı gevşetme" diyor (önceki metin ajana beyan
 yazmayı öğretiyordu). Sınavlar: kapı kiti 44/44 (14 kasten bozmanın 13'ünü tekil yakalıyor,
 biri katmanlı), döngü 51/51 (sürücüdeki `break` kaldırılınca kırmızı), araştırma 41/41 (iki
@@ -206,7 +206,7 @@ kasten bozmada 6 kırmızı; `tur-sinav` 39/39. Ayrıntı: ARASTIRMA.md "Sekizin
 Dört proje "yeni faz koşusuna hazır mı" diye tek tek ölçüldü. Beş ayrı kusur çıktı;
 dördü skill tarafında kalıcı olarak kapatıldı.
 
-**1. `tur dogrula` arşivi görmüyordu.** İnceleyici defter büyüyünce kapanmış fazları
+**1. `divan dongu dogrula` arşivi görmüyordu.** İnceleyici defter büyüyünce kapanmış fazları
 `YOL_HARITASI_ARSIV.md` / `ARCHIVE_LOG.md`'ye taşıyor; araç yalnız canlı defteri
 okuduğu için örnek kümesi boşalıyordu. PROJEA 37 fazını, PROJED kapanmışlarının
 tamamını arşive taşımıştı; ikisinde de araç **sıfır faz** örnekleyip "0 düştü"
@@ -217,7 +217,7 @@ arşiv dosyaları da kaynak olarak okunuyor ve hangi dosyalardan okunduğu yazı
 **2. Döngü projenin kendi sanal ortamını kullanmıyordu.** Çıplak `python3` eksik
 paketle koşuyor, aynı kapı geliştiricide yeşil döngüde kırmızı çıkıyordu. Ölçüldü
 PROJEC: `python3 -m pytest` 39 toplama hatası verdi (`No module named 'duckdb'`),
-`.venv/bin/python -m pytest` 1595 test geçirdi. `tur dogrula` artık `.venv/bin` ya
+`.venv/bin/python -m pytest` 1595 test geçirdi. `divan dongu dogrula` artık `.venv/bin` ya
 da `venv/bin` varsa onu PATH'in başına koyuyor; inceleyici adaptörü de sanal ortam
 yorumlayıcısına araç izni alıyor ve rol metninde bunu kullanması söyleniyor.
 Kapı metni değiştirilmiyor, yalnız doğru yorumlayıcı bulunur kılınıyor.
@@ -242,9 +242,9 @@ hiç commit edilmemişti ve defterin kendisi git dışıydı; tam paket yeşilke
 işlendi. ADR-0026 Ek C'de döngünün yeniden yazdığı cümle bir kilitli testi kırmıştı,
 kullanıcı kararının özgün yazımı geri getirildi. `ripgrep` kurulu değildi, kuruldu.
 
-### 5.13.1 — 11 Eyl 2026 · `tur dogrula` "kapı metni hatalı"yı ayrı sayıyor
+### 5.13.1 — 11 Eyl 2026 · `divan dongu dogrula` "kapı metni hatalı"yı ayrı sayıyor
 
-İlk gerçek koşuda (`tur dogrula PROJEA --ornek 8`) sekiz fazın yedisi "KAPI DÜŞTÜ" çıktı.
+İlk gerçek koşuda (`divan dongu dogrula PROJEA --ornek 8`) sekiz fazın yedisi "KAPI DÜŞTÜ" çıktı.
 Yanıltıcıydı: yedisinde de iş sağlamdı, testler eşiği aşarak geçiyordu. Bozuk olan
 **kabul satırının kendisiydi** — `pytest X` yazıyor, ama bu projede çıplak `pytest` kök
 dizini `sys.path`'e almadığı için toplama hatası veriyor; `python3 -m pytest X` geçiyor.
@@ -292,7 +292,7 @@ dördü de skill'in kusuruydu.
 71'den 73'e çıkarırken çapayı yalnız bir dosyada tazeledi ve ÖNCEDEN kapanmış F21 ile
 F27'nin nöbetçisini bozdu (74/76, çıkış 1). Kapıyı bozan, kapıyı kuran fazdan SONRAKİ
 bir fazdı; defter "bitti" diyordu, gerçek "bozuk"tu.
-→ Yeni komut **`tur dogrula PROJE`**: kapanmış fazların kabul kapılarını yeniden koşturur.
+→ Yeni komut **`divan dongu dogrula PROJE`**: kapanmış fazların kabul kapılarını yeniden koşturur.
 `--ornek N` ucuz yoklama, `--faz F21,F27` tek tek. Hiçbir şey yazmaz, kararı insan verir.
 Komut backtick içinde de düz metinde de tanınır. Çalıştırılamayan kapı "geçti" sayılmaz:
 kapıda komut yoksa **kapı kusuru**, komut kurulu değilse **ortam eksiği** diye ayrılır.
@@ -343,13 +343,13 @@ Dört projenin dördü de bu adaptörü kullanıyordu.
   çıktıyı yazdı ("3 passed in 0.15s"). Öncesinde bu komut reddediliyordu.
 - `opencode-inceleyici.sh`'te kısıt yoktu (`bash: allow`); arıza yalnız Claude adaptöründeydi.
 
-### 5.10.0 — 11 Eyl 2026 · `tur sinav` ve geçici adaptör hatasında yeniden deneme
+### 5.10.0 — 11 Eyl 2026 · `divan dongu sinav` ve geçici adaptör hatasında yeniden deneme
 
 24 saatte 13 arıza çıktı ve hepsi düzeltildi (5.5.1 → 5.9.1). Ama **iki tanesi bu
 skill'in kendi değişiklikleri yüzündendi** — yani düzeltme yeni arıza doğurdu. Bu
 sürüm o döngüyü kırmak için.
 
-**`tur sinav`** — skill'in kritik yollarını sahte bir projede koşturur: ağ yok, model
+**`divan dongu sinav`** — skill'in kritik yollarını sahte bir projede koşturur: ağ yok, model
 yok, ücret yok, saniyeler sürer. Sahte uygulayıcı/inceleyici adaptörleriyle `tani · yol ·
 harita · kart · brief · baslat · devral · faz · nobetci` yollarının hepsi gerçekten
 ÇALIŞTIRILIR.
@@ -482,10 +482,10 @@ orada tasarruf döngünün gözünü kör eder.
 ### 5.7.0 — 10 Eyl 2026 · `baslat` işaretçiyi kendi hizalıyor
 
 Aynı sorunun iki farklı davranışı vardı: nöbetçi işaretçi hizasız görünce `devral`ı
-kendiliğinden koşturuyor, `tur baslat` ise reddedip kullanıcıya **doktorun zaten yazdığı**
+kendiliğinden koşturuyor, `divan dongu baslat` ise reddedip kullanıcıya **doktorun zaten yazdığı**
 komutu elle yazdırıyordu. Karar diye bir şey yoktu, yalnız fazladan bir tur klavye.
 
-- `tur baslat` / `tur faz`, uçuş öncesi denetimdeki **tek hata türü** işaretçi hizasızlığıysa
+- `divan dongu baslat` / `divan dongu faz`, uçuş öncesi denetimdeki **tek hata türü** işaretçi hizasızlığıysa
   `devral`ı kendi koşturur, sonucu duyurur ve döngüye devam eder.
 - Başka bir hata varsa (Blok A kayması, kırık pointer, kilitli profil) yine reddeder —
   hata listesinin **tamamı** işaretçi olmak zorunda. Beş birleşimde sınandı.
@@ -499,7 +499,7 @@ Faz sayacı promptun içindeki `FAZ_ID: F0N` satırından besleniyor. İnceleyic
 yazmazsa faz kimliği `—` olur, sayaç hiç ilerlemez ve koşu tur tavanına kadar **başka iş
 yaparak** sürer. Talimat satırı zorunlu kılıyordu ama hiçbir kapı denetlemiyordu.
 
-Ölçüm: PROJEC, 10 Eyl 01:16–04:08 · üç ayrı `tur faz PROJEC 1` denemesi, dokuz tur,
+Ölçüm: PROJEC, 10 Eyl 01:16–04:08 · üç ayrı `divan dongu faz PROJEC 1` denemesi, dokuz tur,
 hepsinde `faz kimliği: —`. Hedef F02 bir kez bile koşulmadı; ~21 dolarlık kota başka
 fazlara gitti.
 
@@ -545,14 +545,14 @@ kapatamayacağı fazları kovalıyordu.
   zincirlerin kökünde duruyor. Gerçekten koşulabilir olanlar: F01, F24, F25, F26, F28.
 - Diğer üç projede erişilmez faz yok, plan listeleri değişmedi.
 
-### 5.6.0 — 9 Eyl 2026 · `tur nobetci` — döngüyü hedefe kadar ayakta tutar
+### 5.6.0 — 9 Eyl 2026 · `divan dongu nobetci` — döngüyü hedefe kadar ayakta tutar
 
 Döngü tavanına, süre sınırına ya da geçici bir aksaklığa çarpınca temiz duruyor. İnsan
 başında değilse iş orada kalıyordu. Nöbetçi durmayı görür, **sebebine bakar** ve yalnız
 kurtarılabilir sebeplerde yeniden başlatır.
 
-    tur nobetci PROJEF --tur 5
-    tur nobetci PROJEC --faz 5 --taban 0
+    divan dongu nobetci PROJEF --tur 5
+    divan dongu nobetci PROJEC --faz 5 --taban 0
 
 - Asla yeniden başlatmaz: DUR dosyası · kota · adaptör hatası · kırık pointer · boş rapor.
   Bunlar insan kararıdır; nöbetçi not düşüp çekilir.
@@ -592,7 +592,7 @@ geriye gidip Tur29'u ikinci kez üretmeye kalktı.
   bilgiyi taşıyan odur.
 - Denetlendi: PROJEA 28→30 düzeldi; PROJED 85, PROJEF 79, PROJEC 39 değişmedi.
 
-### 5.5.0 — 9 Eyl 2026 · `tur brief` projenin kusurlarını da taşıyor
+### 5.5.0 — 9 Eyl 2026 · `divan dongu brief` projenin kusurlarını da taşıyor
 
 5.4.0'daki brief yalnız "kaç faz üret" diyordu; projenin o anki kusurları (ölçülemeyen
 kabul kapıları, Blok A kayması, eksik ayraç) brief'e girmiyordu. Ajan defteri
@@ -608,13 +608,13 @@ büyütüyor ama bozuk kapıları bozuk bırakıyordu.
   koşu. Ayrıca birleştirme/push/deploy'un döngü dışında ve insan kararı olduğunu
   ajana açıkça bildiriyor.
 
-### 5.4.0 — 9 Eyl 2026 · `tur brief` — sıfırdan sohbet açılış metni
+### 5.4.0 — 9 Eyl 2026 · `divan dongu brief` — sıfırdan sohbet açılış metni
 
 Kart (`TUR_KARTI.md`) projede durur ve **referanstır**: "bu proje nasıl sürdürülür".
 Eksik olan şuydu: yeni bir sohbet açan kişinin **o oturumda ne yapılacağını** söyleyen,
 projenin o anki durumuna göre değişen bir görev bildirimi.
 
-- **`tur brief PROJE`** — yapıştırmaya hazır açılış metni basar. Yol haritası yoksa
+- **`divan dongu brief PROJE`** — yapıştırmaya hazır açılış metni basar. Yol haritası yoksa
   kurdurur, eksikse (hedef 30 faz) kalanı tamamlattırır, tamsa sıradaki turu yürüttürür.
   Metin, faz üretiminin altı kuralını da taşır: ölçülebilir kabul kapısı, tek oturumluk
   faz, kanıtsız faz yasağı, ÖN KOŞUL ayrımı, imlere elle dokunma yasağı, mimariye aykırı
@@ -622,7 +622,7 @@ projenin o anki durumuna göre değişen bir görev bildirimi.
 
 ### 5.3.1 — 9 Eyl 2026 · `--kontrol` salt-okunur
 
-`tur faz PROJE N --kontrol` "hiçbir şey başlatma" demesine rağmen projenin
+`divan dongu faz PROJE N --kontrol` "hiçbir şey başlatma" demesine rağmen projenin
 `ACIK_SORUNLAR.md` dosyasına koşu talimatını yazıyordu. Denetim komutu projeye
 dokunmamalı. Artık yalnız hangi fazların sabitleneceğini gösteriyor.
 
@@ -633,7 +633,7 @@ içinde** ondan söz eden hiçbir şey yoktu. Altı kurulu projenin hiçbirinde 
 nasıl sürdürülür, yol haritası nerede, defter nasıl güncellenir" yazmıyordu. İki
 projenin `CLAUDE.md`'sinde geçen tek satır da tur sisteminden değil, başka şeydendi.
 
-- **`scripts/tur-kart.py` · `tur kart [PROJE] [--uygula]`** — proje köküne
+- **`scripts/tur-kart.py` · `divan dongu kart [PROJE] [--uygula]`** — proje köküne
   `TUR_KARTI.md` yazar: köprü dosyaları, yol haritasının tam yolu ve o anki durumu,
   güncelleme usulü (kim/ne zaman/hangi komut), yeni sohbette kelimesi kelimesine ne
   yazılacağı, yasaklar, arıza durumunda ne yapılacağı. Varsa `CLAUDE.md`, `AGENTS.md`
@@ -652,7 +652,7 @@ projenin `CLAUDE.md`'sinde geçen tek satır da tur sisteminden değil, başka �
   turu `qwen3.8-flash` ile **$0,0062**. Dosya yazma yetkisi açık (`edit: allow`),
   çünkü inceleyicinin işi metin üretmek değil sonraki promptu YAZMAKTIR.
   Adaptör, prompt yazılmadıysa ayrıca uyarır.
-- **`scripts/ikiz-rapor-onar.py` · `tur onar PROJE`** — geçmiş turların ikiz
+- **`scripts/ikiz-rapor-onar.py` · `divan dongu onar PROJE`** — geçmiş turların ikiz
   raporlarını onarır. İkizin iki şekli var, ikisi de aynı hatanın ürünü: kanonik ad
   yanında konulu ad, ya da aynı turun iki farklı faz etiketiyle yazılması. Sürücünün
   yazdığı dosya "Tur kullanımı (otomatik)" tablosunu taşır, ajanınki taşımaz; ayraç bu.
@@ -673,11 +673,11 @@ Baştan sona denetim yapıldı; çalışmayan üç mekanizma bulundu ve kapatıl
 **Onarılanlar**
 
 - **Tek sürücü.** İki ayrı sürücü vardı; 12 profilin kullandığı varsayılan sürücüde
-  yol haritası, faz sayacı ve `TUR_COMMIT` desteği YOKTU. `tur faz PROJE 4` o
+  yol haritası, faz sayacı ve `TUR_COMMIT` desteği YOKTU. `divan dongu faz PROJE 4` o
   profillerde talimatı sabitliyor ama sayacı hiç işletmiyordu — sessiz arıza.
   Yetenekli sürücü tek sürücü oldu (`scripts/tur-dongu.sh`), eski adı symlink.
   Yedi projede tur numaralandırmasının değişmediği tek tek ölçüldü.
-- **`--faz` sürücü kapısı.** Sürücü faz sayacını tanımıyorsa `tur faz` artık hata verir.
+- **`--faz` sürücü kapısı.** Sürücü faz sayacını tanımıyorsa `divan dongu faz` artık hata verir.
 - **`--devral` deseni** tek sürücüye göre sabitlendi.
 - **`bekle.sh` sözleşme ihlali.** Süre dolunca `5` (oturum yok) dönüyordu; sözleşmede
   `6` zaman aşımıdır. Sürücü bunu yanlış nedenle loglar hâle gelmişti.
@@ -705,14 +705,14 @@ ayrı bir kopya olarak duruyordu. Artık tek gövde:
 - Skill'in adı **`tur-promptu` → `tur`**. Altı ajan dizinindeki symlink'ler yeni ada bağlandı.
   Eski kanonik yol (`skills/tur-promptu`) geriye uyum symlink'i olarak duruyor; profillerde ve
   canlı proje köprülerinde sabit yazılmış yollar kırılmadı.
-- **`bin/tur` — tek giriş noktası.** `tur liste` · `tur kur` · `tur baslat` · `tur faz` ·
-  `tur devral` · `tur dur` · `tur yol` · `tur harita` · `tur tani` · `tur surum`.
+- **`bin/tur` — tek giriş noktası.** `divan dongu liste` · `divan dongu kur` · `divan dongu baslat` · `divan dongu faz` ·
+  `divan dongu devral` · `divan dongu dur` · `divan dongu yol` · `divan dongu harita` · `divan dongu tani` · `divan dongu surum`.
   Ek bayraklar (`--arkaplan`, `--dk`, `--kontrol`, `--zorla`) olduğu gibi geçer.
   `tur PROJEA 5` kısayolu da çalışır.
 - `tur-baslat` skill'in içine taşındı (`bin/tur-baslat`); `~/.local/bin` altındaki üç komut
   da artık symlink. Ayrı güncellenen ikinci bir kopya yok.
-- Yeni: `tur dur PROJE` — DUR dosyasının yolunu ezberlemeye gerek kalmadı, koşan döngü olup
-  olmadığını da söyler. `tur harita PROJE isaretle F03 --kanit "…"` yol haritası defterine
+- Yeni: `divan dongu dur PROJE` — DUR dosyasının yolunu ezberlemeye gerek kalmadı, koşan döngü olup
+  olmadığını da söyler. `divan dongu harita PROJE isaretle F03 --kanit "…"` yol haritası defterine
   profil üzerinden yazar.
 - SKILL.md frontmatter adı `tur`; bütün örnekler yeni komutla yazıldı.
 
@@ -753,10 +753,10 @@ geçerken hiçbir şey kaybolmaz. Eklenenler:
 - `resources/yol_haritasi_uretim_promptu.md` — bir projeye sıfırdan yol haritası kurdurmak
   için plancı ajana verilecek hazır prompt: önce kanıt topla, sonra faz yaz, sayıyı
   doldurmak için iş uydurma, bitince `dogrula` çalıştır.
-- `tur-baslat PROJE --faz 4` — yol haritasından 4 faz kapanınca duran koşu. Tur tavanını
+- `divan dongu baslat PROJE --faz 4` — yol haritasından 4 faz kapanınca duran koşu. Tur tavanını
   `N + TUR_FAZ_YEDEK` yapar (düzeltme turları da tur harcar), sıradaki fazları
   `ACIK_SORUNLAR.md` tepesine sabitler (§6.D D1) ve faz sayacını açar.
-- `tur-baslat PROJE --yol` — defter durumunu göster, hiçbir şey başlatma.
+- `divan dongu baslat PROJE --yol` — defter durumunu göster, hiçbir şey başlatma.
 - Faz mührü: inceleyici `.tur-faz-sonuc` dosyasına tek satır karar yazar
   (`F03 bitti · kanıt`), tiki **betik** atar. Karar dosyası yoksa tik atılmaz —
   eksik kayıt düzeltilebilir, uydurma kayıt sürecin tamamını yalanlar.

@@ -1,18 +1,18 @@
 ## 1c. Sağlık Denetimi — Koşmadan Önce Bak
 
-> **Doktor kipleri (5.39 · 17 Eki 2026):** `tur doktor` (tam) · `--ozet` (proje tablosu + HATA) · `--hata` · `--json` (makine okunur) · `--kurulum` (PATH kısayolları, ajan bağlantıları, profillerdeki ölü yollar). Aynı depoda aynı dal çakışması artık depo kimliğine bakar; `:(glob)` yol desenleri sahte uyarı vermez.
+> **Doktor kipleri (5.39 · 17 Eki 2026):** `divan dongu doktor` (tam) · `--ozet` (proje tablosu + HATA) · `--hata` · `--json` (makine okunur) · `--kurulum` (PATH kısayolları, ajan bağlantıları, profillerdeki ölü yollar). Aynı depoda aynı dal çakışması artık depo kimliğine bakar; `:(glob)` yol desenleri sahte uyarı vermez.
 
-`tur tani` tanımlı bütün profilleri tarar, hiçbir şeyi değiştirmez, her bulgunun
-düzeltme komutunu yazar. `tur baslat` bunu **kendisi de çağırır**: hata varsa döngü
+`divan dongu tani` tanımlı bütün profilleri tarar, hiçbir şeyi değiştirmez, her bulgunun
+düzeltme komutunu yazar. `divan dongu baslat` bunu **kendisi de çağırır**: hata varsa döngü
 başlamaz. Kapatmak için `TUR_TANI=0`, hataya rağmen koşmak için `--zorla`.
 
 ```bash
-tur tani                    # hepsi
-tur tani PROJEA PROJEF    # seçili
-tur kart PROJE --uygula     # projeye kullanım kartı yaz (§1d)
-tur brief PROJE             # yeni sohbete yapıştırılacak açılış metni (§1d)
-tur onar PROJE              # geçmiş ikiz raporları listele (kuru çalışma)
-tur onar PROJE --uygula     # onar; yedekler reports/.ikiz-yedek/ altına
+divan dongu tani                    # hepsi
+divan dongu tani PROJEA PROJEF    # seçili
+divan dongu kart PROJE --uygula     # projeye kullanım kartı yaz (§1d)
+divan dongu brief PROJE             # yeni sohbete yapıştırılacak açılış metni (§1d)
+divan dongu onar PROJE              # geçmiş ikiz raporları listele (kuru çalışma)
+divan dongu onar PROJE --uygula     # onar; yedekler reports/.ikiz-yedek/ altına
 ```
 
 ### Koşarken: tur sağlık kontrolü

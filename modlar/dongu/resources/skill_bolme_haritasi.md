@@ -25,7 +25,7 @@ Kaynaklardaki göreli yollar metni değiştirmemek için korunmuştur;
 | 266 | ## 1. Dosya Tabanlı Köprü (File-Based IPC) & Çakışmasız Adlandırma Standardı | `resources/dosya_koprusu.md:1` |
 | 308 | ## 1b. Yol Haritası — Sürecin Tek Gerçek Kaynağı (Süreklilik Defteri) | `resources/yol_haritasi.md:1` |
 | 351 | ## [ ] F01 · X.509 sertifika güven zinciri | `resources/yol_haritasi.md:44` |
-| 425 | ## 1b+. Yol Haritasını Araştırmayla Genişletme — `tur arastir` | `resources/arastirma_akisi.md:1` |
+| 425 | ## 1b+. Yol Haritasını Araştırmayla Genişletme — `divan dongu arastir` | `resources/arastirma_akisi.md:1` |
 | 529 | ## 1c. Sağlık Denetimi — Koşmadan Önce Bak | `resources/saglik_denetimi.md:1` |
 | 592 | ## 1d. Proje Kartı — Projenin İçinde Duran Kullanım Kılavuzu | `resources/proje_karti.md:1` |
 | 628 | ## 1e. Nöbetçi — Gözetimsiz Koşuda Döngüyü Ayakta Tutar | `SKILL.md:113` |
@@ -130,14 +130,14 @@ proje özeti
   PROJEC       ↻ onarılabilir    0      4
   (kurulum)     ✓ temiz         0      0
 
-ONARILABİLİR (4) — işaretçi hizasız; `tur baslat` kendiliğinden onarır:
+ONARILABİLİR (4) — işaretçi hizasız; `divan dongu baslat` kendiliğinden onarır:
   ↻ PROJEB: işaretçi hizasız: ACTIVE_TURN Tur21, son rapor Tur21
   ↻ PROJEE: işaretçi hizasız: ACTIVE_TURN Tur201, son rapor Tur201
   ↻ PROJED: işaretçi hizasız: ACTIVE_TURN Tur375, son rapor Tur375
   ↻ PROJEC: işaretçi hizasız: ACTIVE_TURN Tur459, son rapor Tur459
 
 
-UYARI sayısı: 15 (ayrıntı için: tur doktor)  ·  kurulmamış profil: 5
+UYARI sayısı: 15 (ayrıntı için: divan dongu doktor)  ·  kurulmamış profil: 5
 ══════════════════════════════════════════════════════════════════════════
 ```
 

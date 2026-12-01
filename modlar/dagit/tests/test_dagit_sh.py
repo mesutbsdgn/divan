@@ -16,7 +16,7 @@ import sys
 import pytest
 
 KOK = pathlib.Path(__file__).resolve().parent.parent
-KAYNAKLAR = ("dagit.sh", "dagit_yardim.py", "sir_tara.py")
+KAYNAKLAR = ("dagit.sh", "dagit_yardim.py", "sir_tara.py", "icerik_sinifi.py")
 
 # dagit_yardim.py YENI_BASLIK ile birebir aynı olmalı (kayit-gocu bozulmasın).
 YENI_BASLIK = ["tarih", "hedef", "model", "dizin", "sure_sn", "rc",

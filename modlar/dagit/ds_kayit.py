@@ -12,7 +12,7 @@ Kullanım (dagit.sh çağırır):
   ds_kayit.py bitir  --kayit K --tmp TMP --rc RC
   ds_kayit.py rapor  [--gun 14] [--cikti rapor.md] [--hepsi]
   ds_kayit.py boyut                                                      → toplam boyut / sınır
-Kök: $DAGIT_KAYIT_KOK (varsayılan ~/Library/Logs/dagit-kayit). Sınır: $DAGIT_KAYIT_MB (250).
+Kök: $DAGIT_KAYIT_KOK (varsayılan $DIVAN_DURUM/dagit/ds-kayit). Sınır: $DAGIT_KAYIT_MB (250).
 Kayıt asla dagit'i düşürmez: her hata yutulur, stderr'e tek satır yazılır.
 """
 from __future__ import annotations
@@ -20,7 +20,13 @@ from __future__ import annotations
 import argparse, datetime as dt, gzip, json, os, re, shutil, signal, subprocess, sys, time
 from pathlib import Path
 
-KOK = Path(os.environ.get("DAGIT_KAYIT_KOK", Path.home() / "Library/Logs/dagit-kayit"))
+def _varsayilan_kok():
+    if os.environ.get("DIVAN_DURUM"):
+        return Path(os.environ["DIVAN_DURUM"]).expanduser() / "dagit" / "ds-kayit"
+    return Path.home() / "Library/Logs/dagit-kayit"
+
+
+KOK = Path(os.environ.get("DAGIT_KAYIT_KOK") or _varsayilan_kok())
 SINIR_MB = int(os.environ.get("DAGIT_KAYIT_MB", "250"))
 AZAMI_GUN = int(os.environ.get("DAGIT_KAYIT_GUN", "30"))
 ORNEK_SN = 2.0

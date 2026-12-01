@@ -9,7 +9,7 @@ token ve maliyet tavanlarıyla durur; izinli yolları ve proje kapılarını kul
 
 - **Elle:** Bir ajanın raporunu başka bir ajan doğrular; `SKILL.md` kurallarıyla
   `CURRENT_STATE.md`, `ACIK_SORUNLAR.md` ve sonraki promptu günceller.
-- **Otomatik:** `tur baslat` uygulayıcı ve inceleyici adaptörlerini çağırır. Kod kipinde
+- **Otomatik:** `divan dongu baslat` uygulayıcı ve inceleyici adaptörlerini çağırır. Kod kipinde
   izinli değişiklikleri ve inceleme kayıtlarını yerel commit'lere alır. `TUR_COMMIT=0`
   otomatik kaydı kapatır. Yayın ayrı bir kullanıcı işlemidir.
 
@@ -17,28 +17,28 @@ token ve maliyet tavanlarıyla durur; izinli yolları ve proje kapılarını kul
 
 | Komut | İşlev |
 |---|---|
-| `tur liste` | Kayıtlı projeleri gösterir. |
-| `tur gorev PROJE "görev" --kuru` | Görev için profil, geçici defter, kabul ve başlatma komutunu gösterir. |
-| `tur gorev --dizin DİZİN "görev" --kabul "KOMUT"` | Kayıtlı profil olmadan tek görev başlatır. |
-| `tur gorev … --izin sinirli\|dontAsk\|bypassPermissions\|acceptEdits\|default\|manual` | Varsayılan `sinirli`: `dontAsk` + sabit açık araç listesi; listelenmeyen komut reddedilir. `default` eski adının CLI karşılığı `manual` olur. |
-| `tur gorev --temizle [--uygula] [--gun N] [--hepsi]` | Eski görev profillerini önizler; `--uygula` ile siler. |
-| `tur baslat PROJE [N]` | Hazır profil ve köprüyle en fazla N tur çalıştırır. |
-| `tur faz PROJE N` | N yol haritası fazını kapatmayı hedefler. |
-| `tur devral PROJE` | Son rapordan köprü işaretçisini hizalar. |
-| `tur yol PROJE` / `tur harita PROJE durum` | Defteri gösterir. |
-| `tur dur PROJE` | Koşan turun ardından temiz duruş ister. |
-| `tur ikili PROJE` | Model ve adaptör kombinasyonunu gösterir. |
-| `tur doktor --ozet` / `tur doktor --kurulum` | Proje ve kurulum sorunlarını bildirir. |
-| `tur sinav` | Sahte CLI ile yerel sözleşme sınavlarını çalıştırır. |
-| `tur surum` | Sürüm ve kurulum yollarını gösterir. |
+| `divan dongu liste` | Kayıtlı projeleri gösterir. |
+| `divan dongu gorev PROJE "görev" --kuru` | Görev için profil, geçici defter, kabul ve başlatma komutunu gösterir. |
+| `divan dongu gorev --dizin DİZİN "görev" --kabul "KOMUT"` | Kayıtlı profil olmadan tek görev başlatır. |
+| `divan dongu gorev … --izin sinirli\|dontAsk\|bypassPermissions\|acceptEdits\|default\|manual` | Varsayılan `sinirli`: `dontAsk` + sabit açık araç listesi; listelenmeyen komut reddedilir. `default` eski adının CLI karşılığı `manual` olur. |
+| `divan dongu gorev --temizle [--uygula] [--gun N] [--hepsi]` | Eski görev profillerini önizler; `--uygula` ile siler. |
+| `divan dongu baslat PROJE [N]` | Hazır profil ve köprüyle en fazla N tur çalıştırır. |
+| `divan dongu faz PROJE N` | N yol haritası fazını kapatmayı hedefler. |
+| `divan dongu devral PROJE` | Son rapordan köprü işaretçisini hizalar. |
+| `divan dongu yol PROJE` / `divan dongu harita PROJE durum` | Defteri gösterir. |
+| `divan dongu dur PROJE` | Koşan turun ardından temiz duruş ister. |
+| `divan dongu ikili PROJE` | Model ve adaptör kombinasyonunu gösterir. |
+| `divan dongu doktor --ozet` / `divan dongu doktor --kurulum` | Proje ve kurulum sorunlarını bildirir. |
+| `divan dongu sinav` | Sahte CLI ile yerel sözleşme sınavlarını çalıştırır. |
+| `divan dongu surum` | Sürüm ve kurulum yollarını gösterir. |
 
 ## Yol haritası hazırlamadan tek görev
 
 ```bash
-tur gorev --dizin /yol/depo "Negatif adet girişini reddet" --kabul "npm test" --kuru
-tur gorev --dizin /yol/depo "Negatif adet girişini reddet" --kabul "npm test"
-tur gorev PROJE "Hatalı toplam hesabını düzelt" --uygulayici sonnet --inceleyici luna --tur 3 --kuru
-tur gorev --dizin /yol/depo "Tarih dönüşümünü düzelt" --izinli "src tests" --kabul "make test"
+divan dongu gorev --dizin /yol/depo "Negatif adet girişini reddet" --kabul "npm test" --kuru
+divan dongu gorev --dizin /yol/depo "Negatif adet girişini reddet" --kabul "npm test"
+divan dongu gorev PROJE "Hatalı toplam hesabını düzelt" --uygulayici sonnet --inceleyici luna --tur 3 --kuru
+divan dongu gorev --dizin /yol/depo "Tarih dönüşümünü düzelt" --izinli "src tests" --kabul "make test"
 ```
 
 `--kuru` dosya yazmaz, model çağırmaz, kabul komutunu çalıştırmaz. Kabul verilmezse
@@ -60,7 +60,7 @@ değiştirilmez. Ana `YOL_HARITASI.md` korunur. Tek fazlı görev defteri
 `.tur-gorev/YOL_HARITASI.md` olur; `TUR_YOL_HARITASI` bu dosyayı gösterir.
 Önceki aktif prompt varsa `.tur-gorev/ONCEKI_ACTIVE_TURN.md` içinde korunur.
 Mevcut `.tur-gorev` üzerine yazılmaz; devam etmek için çıktıdaki profil diziniyle
-`TUR_PROFILLER=/görev/profil/dizini tur baslat GOREV… 3 --faz 1` kullanılır.
+`TUR_PROFILLER=/görev/profil/dizini divan dongu baslat GOREV… 3 --faz 1` kullanılır.
 
 Görev modunda proje adı ve değişmezler, Blok A dondurulmadan önce bir kez doldurulur;
 sonraki turlarda aynı baytlar donmuş dosyadan geri yüklenir. Görev Blok B'si,
@@ -73,7 +73,7 @@ Claude uygulayıcıya verilen sabit araçlar: `Read`, `Edit`, `Write`, `Glob`, `
 ek kural üretilmez. `TUR_CLAUDE_IZINLI_ARACLAR` JSON dizisidir; runner her girdiyi
 ayrı argv olarak `--allowedTools` bayrağına geçirir. Örneğin profil satırı
 `TUR_CLAUDE_IZINLI_ARACLAR='["Read","Bash(bash .tur-gorev/kabul.sh)"]'` olabilir;
-mevcut katı profil dilbilgisi değişmez. `tur baslat/faz/devral` profillerine yeni
+mevcut katı profil dilbilgisi değişmez. `divan dongu baslat/faz/devral` profillerine yeni
 varsayılan uygulanmaz. `--kuru` ve başlatma çıktısı gerçek kipi ve tam listeyi gösterir.
 `--izin bypassPermissions` açık tercih olarak kalır; bütün komutlar onaysızdır,
 ayrı dal ve `TUR_IZINLI_YOLLAR` komutları veya depo dışı erişimi sınırlamaz.
@@ -103,13 +103,13 @@ taşımadan/silmeden sayımdan çıkarır ve günlüğe yazar. İmza kaydı
 `reports/.tur-rapor-rolleri.json` içindedir. Aynı yola uygulayıcı yeni içerik yazarsa
 eski imza onu dışlamaz. Doktor, devral ve ikiz onarımı aynı rol ayrımını kullanır.
 
-`tur gorev --temizle` yalnız önizler. Varsayılan olarak 7 günden eski, görevi bitmiş
+`divan dongu gorev --temizle` yalnız önizler. Varsayılan olarak 7 günden eski, görevi bitmiş
 veya proje kökü artık bulunmayan görev profilleri adaydır. `--gun N` yaşı değiştirir;
 `--hepsi` yaş/durum koşulunu kaldırır. Silme için ayrıca `--uygula` gerekir.
 Proje depolarındaki `.tur-gorev/` kayıtları korunur.
 
-Başlatıcı kapı kitini mevcut `tur baslat` yoluyla hazırlar. Asgari kitin bağsız modül
-ölçümü, ürün kökleri tanımlanana kadar kapalıdır; durumu `tur kapi durum PROJE` gösterir.
+Başlatıcı kapı kitini mevcut `divan dongu baslat` yoluyla hazırlar. Asgari kitin bağsız modül
+ölçümü, ürün kökleri tanımlanana kadar kapalıdır; durumu `divan dongu kapi durum PROJE` gösterir.
 Sürücü inceleyiciden önce kullanıcı/tespit kabul komutunu HEAD'in ayrı ve başlangıçta
 temiz bir git worktree'sinde ölçer (**rc=0**). Her mutasyon ayrı bir temiz HEAD
 worktree'sinde uygulanır ve kabulün **rc>0** olması gerekir. Canlı kalan mutant,
@@ -123,8 +123,8 @@ Nihai mühür profil kökündeki kayıtla HEAD/ürün/sözleşme/kanıt hash'ler
 güncellemeleri ürün kirliliği sayılmaz; ürün, kabul ve manifest bu istisnaya girmez.
 Ölçüm worktree'leri profil kökünün
 `olcumler/` dizininde kanıt olarak korunur; disk kullanımı zamanla artar.
-Görev kapanmadan döngü durursa `tur gorev` çıkış kodu `1` ve devam komutu verir;
-mevcut `tur baslat` çıkış davranışı değişmez.
+Görev kapanmadan döngü durursa `divan dongu gorev` çıkış kodu `1` ve devam komutu verir;
+mevcut `divan dongu baslat` çıkış davranışı değişmez.
 
 Görev mührü bir işletim sistemi sandbox'ı değildir. Kabul komutu kullanıcı tarafından
 çalıştırılmasına izin verilen yerel koddur; mutlak yol/dış hizmet kullanan bir komutun
@@ -161,7 +161,7 @@ mühürledi, bağımsız 29 maddelik doğrulayıcı 29/29 verdi. Araç kuralı e
 ## Ajan kayıtları
 
 18 Ekim 2026'da aşağıdaki `dongu` bağlantıları `~/.agents/skills/divan/modlar/dongu` köküne bağlı
-olarak doğrulandı. Güncel kontrol: `tur doktor --kurulum`.
+olarak doğrulandı. Güncel kontrol: `divan dongu doktor --kurulum`.
 
 | Ajan | Skill bağlantısı |
 |---|---|

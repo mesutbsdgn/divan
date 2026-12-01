@@ -2,7 +2,7 @@
 """Katı profil kapısı: yan etki, atomiklik, uyumluluk; değerleri çıktılamaz."""
 import os
 from pathlib import Path
-import subprocess
+import subprocess, tempfile
 import sys
 
 KOK = Path(__file__).resolve().parent.parent
@@ -130,7 +130,16 @@ tur_profil_yukle "$2" || exit 2
     r=subprocess.run(['/bin/bash','-c',kod,'test',str(YUKLE),str(yaris)],capture_output=True)
     assert r.returncode==0 and 'ikinci' in yaris.read_text()
     print('✓ doğrulama/yükleme arasında özgün yol değişse de ilk snapshot yükleniyor')
-    ps=sorted((KOK/'profiller').glob('*.env'));gecen=0;gecis=0
+    # Profiller kullanıcı verisidir (DIVAN_YAPILANDIRMA/profiller ya da TUR_PROFILLER); depoda yalnız ORNEK şablonlar durur.
+    # Gerçek profil yoksa (taze kurulum, başka makine) şablonlar kopyalanıp .env olarak sınanır.
+    pdir=Path(os.environ.get('TUR_PROFILLER') or KOK/'profiller')
+    ps=sorted(pdir.glob('*.env'))
+    if not ps:
+        gec=Path(tempfile.mkdtemp(prefix='divan-profil-'))
+        for sb in sorted((KOK/'profiller').glob('ORNEK*.sablon')):
+            (gec/(sb.name.replace('.sablon','')+'.env')).write_bytes(sb.read_bytes())
+        ps=sorted(gec.glob('*.env'))
+    gecen=0;gecis=0
     for p in ps:
         env={'HOME':str(Path.home()),'PATH':os.environ.get('PATH',''),'TUR_PROFIL_KATI':'zorla'}
         r=subprocess.run([sys.executable,'-I',str(DOGRULA),'--denetle',str(p)],env=env,capture_output=True)
@@ -149,7 +158,7 @@ tur_profil_yukle "$2" || exit 2
         eski=kos(p,kip,eski=True)
         assert ortam(eski)==ortam(yeni), ('env farkı',p.name)
         print(f'✓ {p.name}: kip={kip}, env farkı boş (iç içe bash/gh sahtesi)')
-    assert len(ps)==16
-    print(f'PROFİL SONUÇ: {len(kotuler)} saldırı reddedildi; 16/16 env eşit; katı {gecen}, geçiş {gecis}')
+    assert len(ps)>=1
+    print(f'PROFİL SONUÇ: {len(kotuler)} saldırı reddedildi; {len(ps)}/{len(ps)} env eşit; katı {gecen}, geçiş {gecis}')
 
 if __name__=='__main__': main()

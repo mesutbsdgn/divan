@@ -56,7 +56,7 @@ son_no(){ python3 -I "$RAPOR_ARACI" son --proje "$PROJE" --gunluk "$GUNLUK"; }
 # Donmuş metin/ayraç değişmez; yerleştirme yalnız mevcut araçtan geçer.
 blok_a_geri_yukle(){
   local dos sonuc rc
-  dos="${TUR_BLOKA_DOSYASI:-$TUR_BECERI_KOK/profiller/${PROJE}.blok-a.md}"
+  dos="${TUR_BLOKA_DOSYASI:-${TUR_PROFILLER:-$TUR_BECERI_KOK/profiller}/${PROJE}.blok-a.md}"
   [ -f "$dos" ] || return 0
   sonuc=$(python3 "$TUR_BECERI_KOK/scripts/blok-a-sabitle.py" --donmus "$dos" --proje "$PROJE" prompts 2>&1); rc=$?
   case "$rc:$sonuc" in
@@ -103,7 +103,7 @@ cd "$KOK" || exit 2
 [ -x "$INC" ] || { echo "inceleyici adaptörü çalıştırılabilir değil: $INC" >&2; exit 2; }
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "git deposu değil: $KOK" >&2; exit 2; }
 DAL=$(git branch --show-current)
-if [ "$MOD" = kod ] && [ "$GITHUB" != 1 ]; then   # GitHub kipinde ilk tur faz dalını kendisi açar
+if [ "$MOD" = kod ] && [ "$GITHUB" != 1 ]; then   # GitHub kipinde ilk divan dongu faz dalını kendisi açar
   case "$DAL" in main|master|"") echo "REDDEDİLDİ: '$DAL' üzerinde gözetimsiz döngü koşmaz." >&2; exit 3;; esac
 fi
 [ -s prompts/ACTIVE_TURN.md ] || { echo "prompts/ACTIVE_TURN.md yok/boş — ilk turu Özellik 1 ile kur." >&2; exit 4; }
@@ -112,7 +112,7 @@ fi
 if [ -f "$KAPI_DUR" ]; then
   echo "REDDEDİLDİ: önceki turda kapı kiti döngüyü durdurdu → $KAPI_DUR" >&2
   sed -n '1,12p' "$KAPI_DUR" | sed 's/^/   /' >&2
-  echo "İncele (tur kapi beyanlar ${PROJE}), kararı ver, sonra dosyayı sil." >&2
+  echo "İncele (divan dongu kapi beyanlar ${PROJE}), kararı ver, sonra dosyayı sil." >&2
   exit 6
 fi
 # Onarım tavanı durdurması da KALICIDIR: aynı faz sonsuz onarıma girip durdurulmuşsa,
@@ -144,7 +144,7 @@ if [ -s .tur-faz-sonuc ] && [ -f "$YOLH" ] && [ -x "$YH" ]; then
     log "kesilmiş koşudan kalan karar işlendi (Tur${_KNO:-?}): $_KK"
   else
     log "⚠ kesilmiş koşudan kalan karar İŞLENEMEDİ → $_KK"
-    log "   bkz. .tur-faz-sonuc.islenemedi — tur tani $PROJE sebebini gösterir"
+    log "   bkz. .tur-faz-sonuc.islenemedi — divan dongu tani $PROJE sebebini gösterir"
   fi
 fi
 
@@ -432,7 +432,7 @@ Otomatik commit — insan incelemesi bekliyor."; then log "commit $(git log -1 -
   fi
 
   # 3) İNCELEYİCİ
-  # 23 Eyl 2026 — `tur dur` "koşan tur bitince" der; eskiden uygulayıcı kod yazmış olsa da inceleyici
+  # 23 Eyl 2026 — `divan dongu dur` "koşan tur bitince" der; eskiden uygulayıcı kod yazmış olsa da inceleyici
   # atlanıyordu → incelenmemiş, mühürsüz iş kalıyordu (PROJEG Tur03'te zararsız yakalandı).
   # Artık yalnız turda hiçbir değişiklik yoksa atlanır; varsa inceleyici koşar, döngü sonra durur (131).
   if [ -f "$DUR" ]; then
@@ -579,7 +579,7 @@ PY
     _KALAN=${_KALAN:-0}
     if [ "${_KALAN:-0}" -gt 0 ]; then
       log "⚠ inceleyici 'iş bitti' dedi AMA defterde $_KALAN koşulabilir faz var — yanlış okuma olabilir"
-      log "  özet: .tur-ozet.md · yeniden hizalamak için: tur devral $PROJE"
+      log "  özet: .tur-ozet.md · yeniden hizalamak için: divan dongu devral $PROJE"
     else
       log "inceleyici: iş bitti — temiz duruş"
     fi
@@ -680,8 +680,8 @@ PY
             log "   sonraki tur bunu çözemez; her tur aynı duvara çarpar ve para yakar."
             log "   karar dosyası: $KOK/$_ISL"
             log "   çözüm insan kararıdır: engeli açıp kararı yeniden işle —"
-            log "     tur harita $PROJE isaretle <engelleyen faz> bitti --kanit '…'"
-            log "     tur harita $PROJE uygula $_ISL --tur Tur${NO}"
+            log "     divan dongu harita $PROJE isaretle <engelleyen faz> bitti --kanit '…'"
+            log "     divan dongu harita $PROJE uygula $_ISL --tur Tur${NO}"
             command -v osascript >/dev/null && osascript -e \
               "display notification \"$PROJE: faz mührü reddedildi — döngü durdu\" with title \"tur · duruş\"" 2>/dev/null
             break ;;
@@ -697,7 +697,7 @@ PY
                 log "   yazılan satır: $KARAR_SATIRI"
                 log "   karar dosyası: $KOK/$_ISL"
                 log "   sonraki tur bunu kendiliğinden düzeltmez; satır elle düzeltilip yeniden işlenmeli:"
-                log "     tur harita $PROJE uygula $_ISL --tur Tur${NO}"
+                log "     divan dongu harita $PROJE uygula $_ISL --tur Tur${NO}"
                 command -v osascript >/dev/null && osascript -e \
                   "display notification \"$PROJE: karar satırı çözülemedi — döngü durdu\" with title \"tur · duruş\"" 2>/dev/null
                 break ;;

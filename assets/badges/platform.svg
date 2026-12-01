@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="238" height="30" viewBox="0 0 238 30" role="img" aria-label="platform macOS · Linux · Windows*">
+  <title>platform macOS · Linux · Windows*</title>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-opacity=".12"/></linearGradient></defs>
+  <rect width="68" height="30" rx="6" fill="#2b2d42"/><rect x="68" width="170" height="30" rx="6" fill="#0984e3"/><rect x="62" width="12" height="30" fill="#0984e3"/>
+  <rect width="238" height="30" rx="6" fill="url(#g)"/>
+  <g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="12" text-anchor="middle">
+    <text x="34.0" y="19.5">platform</text><text x="153.0" y="19.5" font-weight="bold">macOS · Linux · Windows*</text></g>
+</svg>

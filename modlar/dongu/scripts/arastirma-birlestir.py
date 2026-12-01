@@ -246,7 +246,7 @@ def alinti_yardimi(yfaz, ysat, uyari, sorun, kaynak_ornek):
     if not jobs:
         return
     reader = pathlib.Path(__file__).with_name("kaynak_oku.py")
-    py = os.environ.get("TUR_SCRAPLING_PY", "/Users/USER/.venvs/scrapling/bin/python")
+    py = os.environ.get("TUR_SCRAPLING_PY", str(pathlib.Path.home() / ".venvs/scrapling/bin/python"))
     try:
         checked = subprocess.run([py, str(reader), "--alinti-denetle"], input=json.dumps(jobs, ensure_ascii=False),
                                  capture_output=True, text=True, timeout=180)
@@ -429,7 +429,7 @@ def main():
         bag_faz = {u: fid for fid, urls in faz_baglari.items() for u in urls}
         baglar = sorted(bag_faz)
         if baglar:
-            scrap_py = os.environ.get("TUR_SCRAPLING_PY", "/Users/USER/.venvs/scrapling/bin/python")
+            scrap_py = os.environ.get("TUR_SCRAPLING_PY", str(pathlib.Path.home() / ".venvs/scrapling/bin/python"))
             validator = pathlib.Path(__file__).with_name("kaynak-dogrula.py")
             results = None
             if os.path.isfile(scrap_py) and os.access(scrap_py, os.X_OK) and validator.is_file():

@@ -3,19 +3,19 @@
 # gözetimsiz koşturur; bitince AJAN KULLANMADAN kontrol eder, sonucu dosyaya yazar ve bildirir.
 # 18 Eyl 2026 — kullanıcı talebi: "tek komut bir paket, on faz, sonra kontrol; sürekli prompt yazmayayım".
 #
-#   tur paket PROJE              sıradaki paketi ARKA PLANDA başlat (terminal kapatılabilir)
-#   tur paket PROJE --goster     pakete girecek fazlar; hiçbir şey başlatmaz
-#   tur paket PROJE --durum      koşuyor mu · kaç faz kapandı · son satırlar · son kontrol
-#   tur paket PROJE --kontrol    son paketin kontrolünü ŞİMDİ yeniden koş (ajan yok, ücretsiz)
-#   tur paket PROJE --boyut 5    bu seferlik paket boyutu
-#   durdurmak için:  tur dur PROJE   (döngü temiz durur, paket yine kontrol yazar)
+#   divan dongu paket PROJE              sıradaki paketi ARKA PLANDA başlat (terminal kapatılabilir)
+#   divan dongu paket PROJE --goster     pakete girecek fazlar; hiçbir şey başlatmaz
+#   divan dongu paket PROJE --durum      koşuyor mu · kaç faz kapandı · son satırlar · son kontrol
+#   divan dongu paket PROJE --kontrol    son paketin kontrolünü ŞİMDİ yeniden koş (ajan yok, ücretsiz)
+#   divan dongu paket PROJE --boyut 5    bu seferlik paket boyutu
+#   durdurmak için:  divan dongu dur PROJE   (döngü temiz durur, paket yine kontrol yazar)
 #
-# Koşu = `tur nobetci PROJE --faz N`: döngüyü hedefe kadar ayakta tutar, süre/tavan duruşunda
+# Koşu = `divan dongu nobetci PROJE --faz N`: döngüyü hedefe kadar ayakta tutar, süre/tavan duruşunda
 # yeniden başlatır; DUR · kota · kimlik · kırık işaretçi · kalıcı adaptör hatasında ÇEKİLİR
 # (bunlar insan kararıdır). Mac uyumasın diye `caffeinate -is` altında, `nohup` ile koşar.
-# Kontrol: profildeki TUR_PAKET_KONTROL satırları (her satır bir komut, TUR_KOK'ta) + tur tani +
+# Kontrol: profildeki TUR_PAKET_KONTROL satırları (her satır bir komut, TUR_KOK'ta) + divan dongu tani +
 # defter biçimi + ağaç temizliği + kapanan/engellenen fazlar + satır sayımı + maliyet.
-# Sonuç: ~/.tur-paket/<PROJE>/<damga>/KONTROL.md · en sonuncusu ~/.tur-paket/<PROJE>/SON
+# Sonuç: <durum klasörü>/dongu/paket/<PROJE>/<damga>/KONTROL.md · en sonuncusu <durum klasörü>/dongu/paket/<PROJE>/SON (divan yollar)
 set -uo pipefail
 SKILL="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$SKILL/scripts/faz-kimlik.sh" || exit 2
@@ -36,7 +36,7 @@ while [ $# -gt 0 ]; do case "$1" in
   -*) echo "bilinmeyen bayrak: $1" >&2; exit 1;;
   *) PROJE="$1"; shift;;
 esac; done
-[ -n "$PROJE" ] || { echo "kullanım: tur paket PROJE [--goster|--durum|--kontrol] [--boyut N]" >&2; exit 1; }
+[ -n "$PROJE" ] || { echo "kullanım: divan dongu paket PROJE [--goster|--durum|--kontrol] [--boyut N]" >&2; exit 1; }
 PROFIL="$SKILL/profiller/$PROJE.env"
 [ -f "$PROFIL" ] || { echo "profil yok: $PROFIL" >&2; exit 1; }
 tur_profil_yukle "$PROFIL" || exit 2
@@ -46,7 +46,7 @@ YOLH="${TUR_YOL_HARITASI:-$KOK/YOL_HARITASI.md}"; YOLH="${YOLH/#\$HOME/$HOME}"
 [ -f "$YOLH" ] || { echo "yol haritası yok: $YOLH" >&2; exit 1; }
 BOYUT="${BOYUT:-${TUR_PAKET_BOYUT:-10}}"
 case "$BOYUT" in ''|*[!0-9]*|0) echo "--boyut pozitif tamsayı olmalı" >&2; exit 1;; esac
-ARSIV="${TUR_PAKET_ARSIV:-$HOME/.tur-paket}/$PROJE"
+ARSIV="${TUR_PAKET_ARSIV:-${DIVAN_DURUM:-$HOME/.local/state/divan}/dongu/paket}/$PROJE"
 # Sınav, gerçek döngüyü yakmadan akışı denemek için nöbetçiyi sahte bir komutla değiştirir.
 NOBETCI="${TUR_PAKET_NOBETCI:-$TUR nobetci}"
 GUNLUK="$KOK/reports/DONGU_GUNLUGU.md"
@@ -63,7 +63,7 @@ kosan_dongu(){
     [ "$(lsof -a -d cwd -p "$pid" -Fn 2>/dev/null | sed -n 's/^n//p' | head -1)" = "$KOK" ] && { echo "$pid"; return 0; }
   done; return 1; }
 bildir(){ [ -n "${TUR_PAKET_SESSIZ:-}" ] && return 0
-  osascript -e "display notification \"$2\" with title \"tur paket · $PROJE\" subtitle \"$1\"" >/dev/null 2>&1 || true; }
+  command -v osascript >/dev/null 2>&1 && osascript -e "display notification \"$2\" with title \"divan dongu paket · $PROJE\" subtitle \"$1\"" >/dev/null 2>&1 || true; }
 son_dizin(){ ls -1d "$ARSIV"/2* 2>/dev/null | sort | tail -1; }
 
 # ── kontrol: ajan yok, yalnız ölçüm. $1 = paket dizini. Çıkış 0 = YEŞİL.
@@ -122,8 +122,8 @@ kontrol(){
     echo "- defterde bekleyen: $(bekleyenler | wc -l | tr -d ' ') faz · sıradaki paket: $(bekleyenler | head -n "$BOYUT" | awk '{print $1}' | tr '\n' ' ')"
     echo
     echo "## Ölçümler (ajan yok)"
-    if "$TUR" tani "$PROJE" >"$dir/tani.log" 2>&1; then echo "- ✓ tur tani: hata yok ($(grep -c '^  ⚠' "$dir/tani.log" | tr -d ' ') uyarı)"
-    else echo "- ✗ tur tani: HATA"; sed -n '/^HATA (/,/^UYARI/p' "$dir/tani.log" | head -12 | sed 's/^/    /'; kirmizi="$kirmizi tani"; fi
+    if "$TUR" tani "$PROJE" >"$dir/tani.log" 2>&1; then echo "- ✓ divan dongu tani: hata yok ($(grep -c '^  ⚠' "$dir/tani.log" | tr -d ' ') uyarı)"
+    else echo "- ✗ divan dongu tani: HATA"; sed -n '/^HATA (/,/^UYARI/p' "$dir/tani.log" | head -12 | sed 's/^/    /'; kirmizi="$kirmizi tani"; fi
     if python3 "$YH" --dosya "$YOLH" dogrula >"$dir/defter.log" 2>&1; then echo "- ✓ defter biçimi geçerli"
     else echo "- ✗ defter biçimi bozuk: $(tail -1 "$dir/defter.log")"; kirmizi="$kirmizi defter"; fi
     # Döngünün KENDİ işletim günlükleri (DONGU_GUNLUGU.md, nöbetçi logu, .tur köprü
@@ -164,13 +164,13 @@ kontrol(){
     echo
     echo "## Hüküm"
     if [ -z "$kirmizi" ] && { [ -z "$nrc" ] || [ "$nrc" = 0 ]; }; then
-      echo "**YEŞİL** — sıradaki paket için: \`tur paket $PROJE\`"
+      echo "**YEŞİL** — sıradaki paket için: \`divan dongu paket $PROJE\`"
     else
       echo "**EL GEREKİYOR** —$kirmizi"
       echo "Ayrıntı: $dir/ altındaki günlükler · döngü günlüğü: $GUNLUK"
     fi
     [ "$(bekleyenler | wc -l | tr -d ' ')" -lt "$BOYUT" ] && \
-      echo "Not: defterde $BOYUT'dan az faz kaldı. Yeni faz için \`tur arastir $PROJE --hedef 40\` (Sonnet; Claude kotası harcar)."
+      echo "Not: defterde $BOYUT'dan az faz kaldı. Yeni faz için \`divan dongu arastir $PROJE --hedef 40\` (Sonnet; Claude kotası harcar)."
   } >"$md"
   [ -z "$kirmizi" ] && { [ -z "$nrc" ] || [ "$nrc" = 0 ]; }
 }
@@ -227,18 +227,18 @@ kos)
   kontrol "$DIZIN"; krc=$?
   ln -sfn "$DIZIN" "$ARSIV/SON"
   kap=$(grep -oE 'kapanan: \*\*[0-9]+ / [0-9]+' "$DIZIN/KONTROL.md" | grep -oE '[0-9]+ / [0-9]+' | tr -d ' ')
-  if [ "$krc" = 0 ]; then bildir "YEŞİL · $kap faz" "Kontrol temiz. Rapor: ~/.tur-paket/$PROJE/SON/KONTROL.md"
+  if [ "$krc" = 0 ]; then bildir "YEŞİL · $kap faz" "Kontrol temiz. Rapor: $ARSIV/SON/KONTROL.md"
   else bildir "EL GEREKİYOR · $kap faz" "$(grep -A1 '^## Hüküm' "$DIZIN/KONTROL.md" | tail -1 | tr -d '*"' | cut -c1-120)"; fi
   echo "[$(date +%H:%M:%S)] kontrol bitti (rc $krc) → $DIZIN/KONTROL.md"
   exit "$krc"
   ;;
 baslat)
-  p=$(kosan_paket); [ -n "$p" ] && { echo "paket zaten koşuyor (pid $p). Durum: tur paket $PROJE --durum"; exit 0; }
-  p=$(kosan_dongu) && { echo "bu projede bir döngü zaten koşuyor (pid $p). Bitince tekrar dene ya da: tur dur $PROJE" >&2; exit 1; }
+  p=$(kosan_paket); [ -n "$p" ] && { echo "paket zaten koşuyor (pid $p). Durum: divan dongu paket $PROJE --durum"; exit 0; }
+  p=$(kosan_dongu) && { echo "bu projede bir döngü zaten koşuyor (pid $p). Bitince tekrar dene ya da: divan dongu dur $PROJE" >&2; exit 1; }
   [ -f "$KOK/.tur-DUR" ] && { echo "DUR dosyası var: $KOK/.tur-DUR — bilerek konduysa kaldırıp tekrar dene." >&2; exit 1; }
   [ -f "$KOK/.tur-KAPI-DUR" ] && { echo "KAPI-DUR var: $KOK/.tur-KAPI-DUR — önceki kapı durmasını incelemeden başlatmıyorum." >&2; exit 1; }
   n=$(bekleyenler | wc -l | tr -d ' ')
-  [ "$n" -gt 0 ] || { echo "defterde bekleyen faz yok. Yeni faz: tur arastir $PROJE --hedef 40" >&2; exit 1; }
+  [ "$n" -gt 0 ] || { echo "defterde bekleyen faz yok. Yeni faz: divan dongu arastir $PROJE --hedef 40" >&2; exit 1; }
   [ "$n" -lt "$BOYUT" ] && { echo "defterde $n faz kaldı — paket $n faz olacak."; BOYUT=$n; }
   # Uçuş öncesi: bozuk kurulumla saatlerce koşu başlatma. 'işaretçi hizasız'ı nöbetçi kendisi onarır.
   if ! TANI=$("$TUR" tani "$PROJE" 2>&1); then
@@ -252,14 +252,14 @@ baslat)
   # PROJEF: paket OpenClaw ajanından başlatılmıştı; geçit 19:00:33'te yeniden başlayınca
   # launchd süreç grubunu kapattı ve paket, sürücü, nöbetçi F254 turunun ortasında öldü.
   nohup python3 -c 'import os,sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
-    caffeinate -is "$BEN" "$PROJE" __kos --boyut "$BOYUT" --dizin "$DIZIN" >"$DIZIN/kosu.log" 2>&1 </dev/null &
+    $(command -v caffeinate >/dev/null 2>&1 && echo "caffeinate -is") "$BEN" "$PROJE" __kos --boyut "$BOYUT" --dizin "$DIZIN" >"$DIZIN/kosu.log" 2>&1 </dev/null &
   pid=$!; disown 2>/dev/null || true
   echo "$pid" >"$DIZIN/pid"
   echo "PAKET BAŞLADI · $PROJE · $BOYUT faz · pid $pid (arka planda; bu terminali kapatabilirsin)"
   bekleyenler | head -n "$BOYUT" | sed 's/^/  /'
   echo "roller: $(python3 "$SKILL/scripts/tur-ikili.py" --satir "$PROJE" 2>/dev/null || echo '?')"   # 5.35.0: her adaptörün kendi model değişkeni
-  echo "izle:     tur paket $PROJE --durum"
-  echo "durdur:   tur dur $PROJE"
-  echo "bitince:  bildirim gelir · rapor ~/.tur-paket/$PROJE/SON/KONTROL.md"
+  echo "izle:     divan dongu paket $PROJE --durum"
+  echo "durdur:   divan dongu dur $PROJE"
+  echo "bitince:  bildirim gelir · rapor $ARSIV/SON/KONTROL.md"
   ;;
 esac

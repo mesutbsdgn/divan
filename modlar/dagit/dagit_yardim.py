@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """dagit yardımcıları — bekçi, devre kesici, doğrulama, proje haritası, sağlık.
 
-dagit.sh tarafından çağrılır; tek başına da çalışır:
+divan dagit tarafından çağrılır; tek başına da çalışır:
   bekci    --toplam S [--ilk S] [--bos S] --cikti F --hata F [--girdi F] [--neden F] -- KOMUT...
   durum    oku KEY | yaz KEY RC | liste | sifirla
   dogrula  --dizin D --metin F
@@ -17,8 +17,11 @@ Tasarım notları (25 Eyl 2026 ölçümleri):
 import fcntl, json, os, shutil, re, signal, stat, subprocess, sys, time, pathlib, datetime
 
 KOK = pathlib.Path(__file__).resolve().parent
-DURUM = KOK / "durum.json"
-HARITALAR = KOK / "haritalar"
+# Durum KOD klasörüne değil DIVAN_DURUM/dagit altına yazılır (yoksa eski davranış: kod klasörü).
+DURUM_KOK = (pathlib.Path(os.environ["DIVAN_DURUM"]).expanduser() / "dagit") if os.environ.get("DIVAN_DURUM") else KOK
+DURUM_KOK.mkdir(parents=True, exist_ok=True)
+DURUM = DURUM_KOK / "durum.json"
+HARITALAR = DURUM_KOK / "haritalar"
 
 # rc -> devre kesici bekleme süresi (sn). 3 (görev hatası) ve 0 devreyi açık tutar.
 KAPAMA = {2: 3600, 5: 6 * 3600, 6: 900, 121: 600, 122: 3600, 125: 900, 126: 900}
@@ -30,7 +33,7 @@ NEDEN = {2: "kota", 5: "kimlik/oturum", 6: "süre aşımı", 121: "model kimliğ
 # ----------------------------------------------------------------- Claude hata sınıflandırması
 def siniflandir_claude(metin):
     """Claude CLI/API hata metnini heredoc çıkış koduna çevirir (tek kaynak).
-    Dönüş: 8 = API bakiyesi bitti (dagit.sh rc 2 + devre kodu 122), 6 = altyapı/aşırı yük,
+    Dönüş: 8 = API bakiyesi bitti (divan dagit rc 2 + devre kodu 122), 6 = altyapı/aşırı yük,
     2 = kota/hız sınırı, 5 = kimlik/oturum, 7 = model kimliği CLI'da tanınmadı (rc 5 + devre kodu 121,
     yalnız 10 dk kapanır), 3 = görev hatası. Sıra önemli: 'unrecognized_model' uyarısı her çağrının
     stderr'inde bulunabilir; bu yüzden gerçek hata sözcükleri önce, tanınmama en sonda aranır."""
@@ -153,7 +156,7 @@ def bekci(a):
 # ----------------------------------------------------------------- devre kesici
 def _durum_ac(yaz):
     """Kilit ayrı dosyada tutulur; yazım geçici dosya + os.replace ile atomiktir."""
-    kilit = open(KOK / "durum.lock", "a")
+    kilit = open(DURUM_KOK / "durum.lock", "a")
     fcntl.flock(kilit, fcntl.LOCK_EX if yaz else fcntl.LOCK_SH)
     try:
         d = json.loads(DURUM.read_text(encoding="utf-8") or "{}") if DURUM.exists() else {}
@@ -360,7 +363,7 @@ def harita(a):
         alt = os.path.relpath(os.path.realpath(a[1]), k)
         if taban_yok:
             print(f"dagit: haritanın commit'i ({bas['head'][:10]}) depoda yok (rebase/silme) — değişiklik listesi "
-                  f"çıkarılamadı; `dagit.sh harita -d {k} --yenile` önerilir", file=sys.stderr)
+                  f"çıkarılamadı; `divan dagit harita -d {k} --yenile` önerilir", file=sys.stderr)
         print("[PROJE HARİTASI — dagit tarafından önceden çıkarıldı. Önce bunu kullan; yalnız görevin gerektirdiği "
               "ve aşağıda 'değişen' listesinde olan dosyaları aç. Depoyu baştan tarama.]")
         print(f"Harita tarihi: {bas.get('tarih', '?')} · commit {bas.get('head', '?')[:10]} · depo kökü {k}"
@@ -376,7 +379,7 @@ def harita(a):
         print(govde.strip())
         print("[HARİTA SONU]\n")
         if len(degisen) > 60 or yas > 21:
-            print(f"dagit: harita eski ({len(degisen)} dosya değişti, {yas} gün) — `dagit.sh harita -d {k} --yenile` önerilir",
+            print(f"dagit: harita eski ({len(degisen)} dosya değişti, {yas} gün) — `divan dagit harita -d {k} --yenile` önerilir",
                   file=sys.stderr)
 
 
@@ -557,7 +560,7 @@ def yonlendir(a):
 
 
 # ----------------------------------------------------------------- sonuç önbelleği (yalnız salt okunur hedefler)
-ONBELLEK = KOK / "onbellek"
+ONBELLEK = DURUM_KOK / "onbellek"
 
 
 def _anahtar(hedef, efor_, model, dizin, istem):
@@ -650,7 +653,9 @@ def _buyuk_girdi_uyari(metin, hedef):
 
 def istem_kontrol(a):
     """istem-kontrol DOSYA|- HEDEF [--sessiz] — devredilen istemin eksiklerini yerelde yoklar (0 token, engellemez)."""
-    sessiz = "--sessiz" in a; a = [x for x in a if x != "--sessiz"]
+    sessiz = "--sessiz" in a
+    yalniz_sir = "--yalniz-sir" in a   # DAGIT_ISTEM_KONTROL=0: eksik/uyarı çıktısı kapanır, SIR TARAMASI kapanmaz
+    a = [x for x in a if x not in ("--sessiz", "--yalniz-sir")]
     t = sys.stdin.read() if a and a[0] == "-" else pathlib.Path(a[0]).read_text(encoding="utf-8", errors="replace")
     hedef = a[1] if len(a) > 1 else ""
     k = t.lower(); eksik, uyari = [], []
@@ -670,7 +675,7 @@ def istem_kontrol(a):
     sir_bulundu = False
     try:
         import sir_tara
-        eslesmeler = sir_tara.tara(t)
+        eslesmeler = sir_tara.tara(t, izin_isareti=False)
         if eslesmeler:
             sayilar = {}
             for etiket, _, _ in eslesmeler:
@@ -682,7 +687,14 @@ def istem_kontrol(a):
         if re.search(r"sk-[A-Za-z0-9]{16,}|AKIA[0-9A-Z]{12,}|(?i:password|parola|api[_-]?key)\s*[:=]\s*\S{6,}", t):
             uyari.append("istemde anahtar/parola benzeri değer görünüyor — çıkar")
             sir_bulundu = True   # --sessiz modunda da yedek dalın sır uyarısı yutulmasın
+    except Exception as e:  # tarayıcı çalışamadı: SESSİZCE GEÇME, sevki durdur (fail-closed)
+        print(f"dagit/istem-kontrol: DURDURULDU → sır tarayıcısı çalışamadı ({type(e).__name__}: {e}); "
+              "istem denetlenemeden modele gönderilmez.", file=sys.stderr)
+        sys.exit(66)
     buyuk = _buyuk_girdi_uyari(t, hedef)
+    if yalniz_sir:
+        eksik = []; buyuk = None
+        uyari = [u for u in uyari if u.startswith("istemde")]
     if sessiz and len(eksik) + len(uyari) < 2 and not sir_bulundu:
         if not buyuk:
             return
@@ -701,6 +713,41 @@ def istem_kontrol(a):
         print("dagit/istem-kontrol: DURDURULDU → istemde gizli/kişisel veri var; değeri çıkar "
               "ya da bilerek göndermek için DAGIT_SIR_IZIN=1 kullan.", file=sys.stderr)
         sys.exit(65)
+
+def icerik_sinifi(a):
+    """icerik-sinifi PROMPT_DOSYASI DIZIN [HEDEF [MODEL]] — askeri/normal sınıf; HEDEF verilmişse askeri içeriğe
+    kapalı hedefte rc=67 ile durur. Sınıflandırıcı çalışamazsa rc=66 (fail-closed)."""
+    try:
+        import icerik_sinifi as ic   # içe aktarma da fail-closed: bozuk modül sessizce geçirmez (rc=66)
+        t = pathlib.Path(a[0]).read_text(encoding="utf-8", errors="replace")
+        sinif, neden = ic.sinifla(t, a[1] if len(a) > 1 and a[1] else None)
+    except Exception as e:
+        print(f"dagit/icerik: içerik sınıfı belirlenemedi ({type(e).__name__}: {e}) — sevk durduruldu", file=sys.stderr)
+        sys.exit(66)
+    print(f"{sinif}\t{neden}")
+    if sinif == "askeri" and len(a) > 2 and a[2]:
+        ok, ned = ic.hedef_izinli(a[2], a[3] if len(a) > 3 else "")
+        if not ok:
+            print("dagit/icerik: DURDURULDU → askeri/mevzuat içerik yalnız Claude, GPT ya da Gemini ile işlenir; "
+                  f"{ned}. Kullan: divan dagit codex|sol|opus|sonnet|neon ...", file=sys.stderr)
+            sys.exit(67)
+
+
+def icerik_zincir(a):
+    """icerik-zincir ADIM... — askeri içerikte yedek zincirinden kapalı adımları çıkarır (her satıra bir adım)."""
+    try:
+        import icerik_sinifi as ic
+        kalan, atlanan = ic.zincir_suz(a)
+    except Exception as e:
+        print(f"dagit/icerik: yedek zinciri süzülemedi ({type(e).__name__}: {e}) — sevk durduruldu", file=sys.stderr)
+        sys.exit(66)
+    for x in atlanan:
+        print(f"dagit/icerik: yedek adım atlandı (askeri içeriğe kapalı): {x}", file=sys.stderr)
+    for x in kalan:
+        print(x)
+    if not kalan:
+        sys.exit(67)
+
 
 def sablon(a):
     """sablon ANAHTAR... [--dev] [-n N] | sablon --tam NO — yerel prompts.csv araması (0 token; çıktı sert sınırlı, otomatik çağrılmaz)."""
@@ -731,7 +778,7 @@ def sablon(a):
     for p, _, i in puan[:n]:
         r = satir[i]; ozet = " ".join(r["prompt"].split())[:110]
         print(f"#{i} {r['act'][:40]} [{r['type']}] {ozet}…")
-    print(f"({len(puan)} eşleşme; ilk {min(n, len(puan))} gösterildi · tamamı: dagit.sh sablon --tam NO)")
+    print(f"({len(puan)} eşleşme; ilk {min(n, len(puan))} gösterildi · tamamı: divan dagit sablon --tam NO)")
 
 def sir_tara_komut(a):
     """sir-tara [seçenekler] YOL... — yerel sır/PII taraması."""
@@ -755,7 +802,7 @@ def api_bakiye(a):
     from decimal import Decimal, InvalidOperation
 
     eylem = a[0] if a else "rapor"
-    varsayilan = pathlib.Path.home() / ".local" / "state" / "yonlendir" / "anthropic-api-bakiye.tsv"
+    varsayilan = DURUM_KOK / "anthropic-api-bakiye.tsv"
     yol = pathlib.Path(os.environ.get("DAGIT_CLAUDE_API_LEDGER", str(varsayilan))).expanduser()
     kilit = yol.with_suffix(yol.suffix + ".lock")
     yol.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -851,4 +898,5 @@ if __name__ == "__main__":
     {"bekci": bekci, "durum": durum, "dogrula": dogrula, "harita": harita,
      "saglik": saglik, "kayit-gocu": kayit_gocu, "efor": efor, "yonlendir": yonlendir,
      "onbellek": onbellek, "istem-kontrol": istem_kontrol, "sablon": sablon,
+     "icerik-sinifi": icerik_sinifi, "icerik-zincir": icerik_zincir,
      "sir-tara": sir_tara_komut, "api-bakiye": api_bakiye}.get(komut, lambda _: (print(__doc__), sys.exit(64)))(arg)

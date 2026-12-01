@@ -8,8 +8,8 @@
 # koşulsaydı arıza saniyeler içinde görünürdü.
 #
 # Sahte adaptörler kullanır: ağ yok, model yok, ücret yok. Saniyeler sürer.
-#   tur sinav            → hepsini koş
-#   tur sinav --tut      → başarısızlıkta sanal alanı silme (incelemek için)
+#   divan dongu sinav            → hepsini koş
+#   divan dongu sinav --tut      → başarısızlıkta sanal alanı silme (incelemek için)
 set -uo pipefail
 KOK_SKILL="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TUR="$KOK_SKILL/bin/tur"
@@ -176,7 +176,7 @@ echo "── plan seçimi engelli zinciri atlıyor mu"
 PL=$("$KOK_SKILL/scripts/yol-haritasi.py" --dosya "$P/YOL_HARITASI.md" sonraki -n 4 --liste 2>&1 | grep -oE '^F[0-9]+' | tr '\n' ' ')
 case "$PL" in *F04*) no "erisilmez zincir" "F04 plana girdi (bağımlısı F03 engelli)";; *) ok "engelli zincir atlandı ($PL)";; esac
 
-echo "── kapı kiti (5.30.0): kitsiz projede tur baslat kiti KENDİSİ kurar"
+echo "── kapı kiti (5.30.0): kitsiz projede divan dongu baslat kiti KENDİSİ kurar"
 set +e; O=$("$TUR" baslat ZZSINAV --kontrol 2>&1); R=$?; set -e
 [ -f "$P/tools/tur_kapilari.py" ] && [ -f "$P/.tur-kapilar.json" ] \
   && ok "kit otomatik kuruldu (döngü reddedilmedi)" || no "kit otomatik kurulmadı" "rc=$R · $(printf '%s' "$O" | tail -2 | tr '\n' ' ' | cut -c1-110)"
@@ -494,7 +494,7 @@ yeni = sa / "başka kurulum"
 yeni.mkdir()
 for ad in ("scripts", "runners", "bin", "kapilar", "resources"):
     shutil.copytree(kok / ad, yeni / ad, ignore=shutil.ignore_patterns("*.yedek*", "__pycache__"))
-for ad in ("VERSION", "SKILL.md"):
+for ad in ("VERSION", "MOD.md"):
     shutil.copy2(kok / ad, yeni / ad)
 (yeni / "profiller").mkdir()
 (yeni / "profiller/SOZ.env").write_text('TUR_PROJE=SOZ\nTUR_KOK="'+str(sa / "proje")+'"\nTUR_ETKIN=0\n')

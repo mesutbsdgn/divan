@@ -5,9 +5,9 @@ Döngü kendi tavanına, süre sınırına ya da geçici bir aksaklığa çarpı
 kurtarılabilir sebeplerde yeniden başlatır.
 
 ```bash
-tur nobetci PROJEF --tur 15            # 15 tur tamamlanana kadar
-tur nobetci PROJEC --faz 5 --taban 0      # 5 faz kapanana kadar
-tur nobetci PROJEA --tur 15 --deneme 10      # yeniden başlatma tavanı
+divan dongu nobetci PROJEF --tur 15            # 15 tur tamamlanana kadar
+divan dongu nobetci PROJEC --faz 5 --taban 0      # 5 faz kapanana kadar
+divan dongu nobetci PROJEA --tur 15 --deneme 10      # yeniden başlatma tavanı
 ```
 
 **Asla yeniden başlatmaz:** DUR dosyası · kota · adaptör hatası · kırık pointer ·

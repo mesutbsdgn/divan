@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tur ikili — uygulayıcı/inceleyici kombinasyonunu güvenle seç ve denetle (5.35.0).
+"""divan dongu ikili — uygulayıcı/inceleyici kombinasyonunu güvenle seç ve denetle (5.35.0).
 
 NİÇİN VAR (23 Eyl 2026): her adaptör modeli FARKLI bir değişkenden okur —
 claude-inceleyici `TUR_INCELEYICI_MODEL_CLAUDE`, codex-inceleyici `TUR_INCELEYICI_MODEL_CODEX`,
@@ -9,13 +9,13 @@ doktor da "model bu motorda koşar mı" diye bakmıyordu. PROJEG/PROJEI/PROJEB/P
 profilleri "sonnet" modelini runner'sız, yani OpenClaw'a veriyordu.
 
 Kullanım:
-  tur ikili                         bütün profillerin kombinasyonu + uyum denetimi
-  tur ikili PROJE                   tek profil
-  tur ikili PROJE UYG INC           kuru koşu: yazılacak bloğu göster
-  tur ikili PROJE UYG INC --uygula  profili yedekle, bloğu yaz
-  tur ikili --envanter              motor başına kullanılabilir modeller
-  tur ikili --denetle [PROJE...]    yalnız uyum hataları (doktor çağırır); hata varsa rc=1
-  tur ikili --satir PROJE           rolleri tek satır (paket ekranı)
+  divan dongu ikili                         bütün profillerin kombinasyonu + uyum denetimi
+  divan dongu ikili PROJE                   tek profil
+  divan dongu ikili PROJE UYG INC           kuru koşu: yazılacak bloğu göster
+  divan dongu ikili PROJE UYG INC --uygula  profili yedekle, bloğu yaz
+  divan dongu ikili --envanter              motor başına kullanılabilir modeller
+  divan dongu ikili --denetle [PROJE...]    yalnız uyum hataları (doktor çağırır); hata varsa rc=1
+  divan dongu ikili --satir PROJE           rolleri tek satır (paket ekranı)
 
 UYG / INC yazımı  motor:model
   claude:sonnet · claude:opus · codex:gpt-5.6-luna · codex:gpt-6-luna
@@ -325,7 +325,7 @@ def main(a):
     for rol, (m, mod) in (("uygulayıcı", u), ("inceleyici", i)):
         ok, neden = model_var_mi(env, m, mod)
         if not ok:
-            print(f"✗ {rol}: {neden}\n  mevcut modeller: tur ikili --envanter", file=sys.stderr)
+            print(f"✗ {rol}: {neden}\n  mevcut modeller: divan dongu ikili --envanter", file=sys.stderr)
             return 1
     blok = blok_uret(v, u, i)
     print(blok, end="")

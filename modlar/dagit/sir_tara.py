@@ -76,11 +76,14 @@ def _placeholder(value):
     return bool(_PLACEHOLDER.search(value)) or bool(re.fullmatch(r"(.)\1{7,}", value, re.I))
 
 
-def tara(metin):
-    """Döndür: (etiket, satır, maskeli önizleme). Ham eşleşme saklanmaz."""
+def tara(metin, izin_isareti=True):
+    """Döndür: (etiket, satır, maskeli önizleme). Ham eşleşme saklanmaz.
+
+    izin_isareti=False: metindeki `sir-tara:izin` işareti YOKSAYILIR. Modele giden istemde kullanılır: üçüncü
+    taraftan kopyalanmış metin kendi satırını taramadan muaf tutamaz (Sol incelemesi B3, 1 Ara 2026)."""
     out = []
     for line_no, line in enumerate(metin.splitlines(), 1):
-        if "sir-tara:izin" in line:
+        if izin_isareti and "sir-tara:izin" in line:
             continue
         for label, pattern in PATTERNS:
             for m in pattern.finditer(line):
@@ -178,7 +181,10 @@ def main(argv=None):
     p.add_argument("--hafiza", action="store_true")
     p.add_argument("yollar", nargs="*")
     o = p.parse_args(argv)
-    defaults = ["~/.claude/projects/-/memory", "~/.agents/skills/divan/modlar/dagit/kayit.tsv", "~/.agents/skills/divan/modlar/dongu/profiller"]
+    _durum = pathlib.Path(os.environ["DIVAN_DURUM"]).expanduser() / "dagit" if os.environ.get("DIVAN_DURUM") else pathlib.Path(__file__).resolve().parent
+    _kok = pathlib.Path(__file__).resolve().parent.parent.parent
+    _prof = pathlib.Path(os.environ.get("TUR_PROFILLER") or (pathlib.Path(os.environ.get("DIVAN_YAPILANDIRMA") or "~/.config/divan").expanduser() / "profiller"))
+    defaults = ["~/.claude/projects/-/memory", str(_durum / "kayit.tsv"), str(_prof if _prof.is_dir() else _kok / "modlar/dongu/profiller")]
     paths = o.yollar or defaults
     memory_root = pathlib.Path(o.yollar[0]).expanduser() if o.hafiza and o.yollar else pathlib.Path("~/.claude/projects/-/memory").expanduser()
     if o.hafiza and not o.yollar:

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="94" height="30" viewBox="0 0 94 30" role="img" aria-label="lisans özel">
+  <title>lisans özel</title>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-opacity=".12"/></linearGradient></defs>
+  <rect width="54" height="30" rx="6" fill="#2b2d42"/><rect x="54" width="40" height="30" rx="6" fill="#636e72"/><rect x="48" width="12" height="30" fill="#636e72"/>
+  <rect width="94" height="30" rx="6" fill="url(#g)"/>
+  <g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="12" text-anchor="middle">
+    <text x="27.0" y="19.5">lisans</text><text x="74.0" y="19.5" font-weight="bold">özel</text></g>
+</svg>

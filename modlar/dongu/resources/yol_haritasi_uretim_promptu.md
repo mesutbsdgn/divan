@@ -122,9 +122,9 @@ Uzun metin dökme; yol haritası zaten dosyada.
 ## Prompt verildikten sonra
 
 ```bash
-tur-baslat PROJE --yol        # defteri gözden geçir, gerekirse elle düzelt
-tur-baslat PROJE --faz 1      # ÖNCE TEK FAZ dene, çıktıyı oku
-tur-baslat PROJE --faz 5      # temizse gerçek koşu
+divan dongu baslat PROJE --yol        # defteri gözden geçir, gerekirse elle düzelt
+divan dongu baslat PROJE --faz 1      # ÖNCE TEK FAZ dene, çıktıyı oku
+divan dongu baslat PROJE --faz 5      # temizse gerçek koşu
 ```
 
 İlk fazı tek başına koşturmadan çoklu faz başlatma. Plan iyi görünüyor olabilir ama

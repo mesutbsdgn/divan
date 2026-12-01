@@ -188,6 +188,6 @@ if [[ "$FAZ_AILE" == "F" || "$FAZ_AILE" == "G" ]]; then
 else
   YENI="${FAZ_AILE}$((10#$SON + 1))"
 fi
-sed -i '' "s/%%SONRAKI%%/$YENI/" "$K"
+sed -i.divan-bak "s/%%SONRAKI%%/$YENI/" "$K" && rm -f "$K.divan-bak"   # BSD ve GNU sed ile uyumlu
 echo "$YENI" > "$IS/.sonraki-kimlik"
 echo "kanıt yazıldı: $K ($(wc -c < "$K" | tr -d ' ') B) · sıradaki kimlik $YENI" >&2

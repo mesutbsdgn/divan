@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # tur-baslat [PROJE] [tur_sayisi] — projeye göre gözetimsiz tur döngüsü
 #
-#   tur-baslat --liste            profilleri listele
-#   tur-baslat --kontrol PROJE    profili doğrula, başlatma
-#   tur-baslat --kur PROJE        worktree oluştur + köprüyü tohumla
-#   tur-baslat --devral PROJE     elle yapılan işi devral: sıradaki promptu üret, hizala, başlat
-#   tur-baslat --faz 4 PROJE      yol haritasından 4 faz kapat, sonra dur
-#   tur-baslat --yol PROJE        yol haritası durumunu göster, başlatma
-#   tur-baslat --tani PROJE       sağlık denetimi (tur-doktor), başlatma
-#   tur-baslat --zorla PROJE 3    denetim hatalarına rağmen başlat
-#   tur-baslat --arkaplan PROJE 4 terminale bağlı değil; kapatsan da sürer
-#   tur-baslat --dk 90 PROJE      süre tavanını 90 dakika yap
-#   tur-baslat PROJEF 2       adıyla, 2 tur
+#   divan dongu baslat --liste            profilleri listele
+#   divan dongu baslat --kontrol PROJE    profili doğrula, başlatma
+#   divan dongu baslat --kur PROJE        worktree oluştur + köprüyü tohumla
+#   divan dongu baslat --devral PROJE     elle yapılan işi devral: sıradaki promptu üret, hizala, başlat
+#   divan dongu baslat --faz 4 PROJE      yol haritasından 4 faz kapat, sonra dur
+#   divan dongu baslat --yol PROJE        yol haritası durumunu göster, başlatma
+#   divan dongu baslat --tani PROJE       sağlık denetimi (tur-doktor), başlatma
+#   divan dongu baslat --zorla PROJE 3    denetim hatalarına rağmen başlat
+#   divan dongu baslat --arkaplan PROJE 4 terminale bağlı değil; kapatsan da sürer
+#   divan dongu baslat --dk 90 PROJE      süre tavanını 90 dakika yap
+#   divan dongu baslat PROJEF 2       adıyla, 2 tur
 #   tur-baslat 2                  bulunduğun dizinden projeyi tespit et, 2 tur
 #   tur-baslat                    tespit et, profildeki varsayılan tur sayısı
 set -euo pipefail
@@ -58,11 +58,11 @@ kur(){  # worktree oluştur + köprüyü tohumla
     || echo "UYARI: prompts/ACTIVE_TURN.md yok. İlk turu Özellik 1 ile elle kur, sonra başlat."
   exit 0
 }
-[ "${1:-}" = "--kur" ] && { [ -n "${2:-}" ] || { echo "kullanım: tur-baslat --kur PROJE" >&2; exit 1; }; kur "$2"; }
+[ "${1:-}" = "--kur" ] && { [ -n "${2:-}" ] || { echo "kullanım: divan dongu baslat --kur PROJE" >&2; exit 1; }; kur "$2"; }
 KONTROL=0; DEVRAL=0; ARKAPLAN=0; SURE=""; FAZ_HEDEF=""; YOL_GOSTER=0; TANI_GOSTER=0; ZORLA=0
 OTO_DEVRAL=1   # isaretci hizasizsa devralmayi kendin kostur (--devralma-yok ile kapat)
 # Bayraklar SIRADAN BAGIMSIZ: proje adindan once de sonra da yazilabilir.
-# Bilinmeyen bir --secenek SESSIZCE YUTULMAZ; yoksa "tur-baslat PROJEA --kontrol"
+# Bilinmeyen bir --secenek SESSIZCE YUTULMAZ; yoksa "divan dongu baslat PROJEA --kontrol"
 # gibi bir yazim bayragi gormeden profil tavaniyla gercek dongu baslatir.
 _ARGS=()
 while [ $# -gt 0 ]; do case "$1" in
@@ -144,26 +144,26 @@ elif [ "${TUR_MOD:-kod}" != kopru ] && [ "${TUR_KAPI_ZORUNLU:-1}" != 0 ]; then
   if [ ! -f "$_KIT" ]; then
     # 5.30.0 YUMUŞATMA (17 Eyl 2026 kullanıcı kararı "bu kadar kasmayalım"): kitsiz projede
     # döngüyü REDDETMEK yerine kiti ASGARİ KİPTE kendimiz kurarız. Asgari kip = ezilme + beyan
-    # + kapı ayarı + kilit; bağsız ölçümü KAPALI (kökleri insan doldurur, `tur kapi olc`).
-    # Kurulum insan komutunun (tur baslat) parçasıdır, döngünün değil — beyanı da o taşır.
+    # + kapı ayarı + kilit; bağsız ölçümü KAPALI (kökleri insan doldurur, `divan dongu kapi olc`).
+    # Kurulum insan komutunun (divan dongu baslat) parçasıdır, döngünün değil — beyanı da o taşır.
     echo "· kapı kiti yok → asgari kipte kuruluyor (bağsız ölçümü kapalı): $TUR_KOK"
     if ! _KK=$(cd "$TUR_KOK" && "${TUR_PYTHON:-python3}" "$TUR_BECERI_KOK/kapilar/tur_kapilari.py" kur 2>&1); then
       echo "REDDEDİLDİ: kapı kiti kurulamadı:" >&2; printf '%s\n' "$_KK" | tail -6 | sed 's/^/  /' >&2
-      echo "  Elle: tur kapi kur $PROJE · muafiyet: TUR_KAPI_ZORUNLU=0 + TUR_KAPI_NOT=\"sebep\"" >&2
+      echo "  Elle: divan dongu kapi kur $PROJE · muafiyet: TUR_KAPI_ZORUNLU=0 + TUR_KAPI_NOT=\"sebep\"" >&2
       exit 1
     fi
     printf '%s\n' "$_KK" | sed 's/^/  /'
     ( cd "$TUR_KOK" && "${TUR_PYTHON:-python3}" - <<'PY'
 import json, pathlib
 p = pathlib.Path(".tur-kapilar.json"); d = json.loads(p.read_text())
-d["bagsiz"]["kapali_sebebi"] = ("asgari kurulum (tur baslat): ürün kökleri ölçülmedi — "
-                               "`tur kapi olc` ile açılır")
+d["bagsiz"]["kapali_sebebi"] = ("asgari kurulum (divan dongu baslat): ürün kökleri ölçülmedi — "
+                               "`divan dongu kapi olc` ile açılır")
 p.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n")
 PY
       git add .tur-kapilar.json tools/tur_kapilari.py tools/faz_kimlik.py .githooks >/dev/null 2>&1
-      git commit -q -m "chore(kapi): tur kapı kiti asgari kipte kuruldu (tur baslat)" \
-        -m "Bağsız ölçümü kapalı: ürün kökleri henüz ölçülmedi (tur kapi olc)." \
-        -m "Kapi-Degisikligi: kapı kiti kuruldu — tur baslat otomatik kurulumu $(date +%F)" >/dev/null 2>&1 \
+      git commit -q -m "chore(kapi): tur kapı kiti asgari kipte kuruldu (divan dongu baslat)" \
+        -m "Bağsız ölçümü kapalı: ürün kökleri henüz ölçülmedi (divan dongu kapi olc)." \
+        -m "Kapi-Degisikligi: kapı kiti kuruldu — divan dongu baslat otomatik kurulumu $(date +%F)" >/dev/null 2>&1 \
         && echo "  kurulum commit'i atıldı" || echo "  ⚠ kurulum commit'i atılamadı — dosyalar çalışma ağacında"
     )
   fi
@@ -176,7 +176,7 @@ fi
 if [ -f "$TUR_KOK/.tur-KAPI-DUR" ]; then
   echo "REDDEDİLDİ: önceki turda kapı kiti döngüyü durdurdu ($TUR_KOK/.tur-KAPI-DUR)." >&2
   sed -n '1,8p' "$TUR_KOK/.tur-KAPI-DUR" | sed 's/^/  /' >&2
-  echo "  İncele: tur kapi beyanlar $PROJE · kararı ver · dosyayı sil. (--zorla bunu ATLAMAZ)" >&2
+  echo "  İncele: divan dongu kapi beyanlar $PROJE · kararı ver · dosyayı sil. (--zorla bunu ATLAMAZ)" >&2
   exit 1
 fi
 
@@ -339,7 +339,7 @@ if [ "$DEVRAL" = 1 ]; then
           echo "devral: Tur$SONRAKI promptu üretilmedi — AMA defterde $_ACIK koşulabilir faz var." >&2
           echo "  İnceleyici işin bittiğine hükmetmiş; bu büyük olasılıkla yanlış okuma." >&2
           echo "  Özetine bak:  cat $TUR_KOK/.tur-ozet.md" >&2
-          echo "  Tekrar dene:  tur devral $TUR_PROJE" >&2
+          echo "  Tekrar dene:  divan dongu devral $TUR_PROJE" >&2
         else
           echo "devral: Tur$SONRAKI promptu üretilmedi — defterde koşulabilir faz kalmamış." >&2
         fi

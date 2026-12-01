@@ -291,5 +291,5 @@ if __name__ == '__main__':
     try:
         raise SystemExit(main())
     except (OSError, KeyError, ValueError, subprocess.SubprocessError) as error:
-        print(f'Görev mührü kurulamadı: {error}. Sözleşmeyi incele; tur gorev --help.', file=sys.stderr)
+        print(f'Görev mührü kurulamadı: {error}. Sözleşmeyi incele; divan dongu gorev --help.', file=sys.stderr)
         raise SystemExit(3)

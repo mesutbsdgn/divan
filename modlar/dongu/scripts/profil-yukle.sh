@@ -3,7 +3,7 @@
 # zorla (VARSAYILAN, 18 Eki 2026): tüm dosya geçmeden atama yok. 16 canlı profilin hepsi bu kipte geçer.
 # uyar: ihlalleri bildir, aynı okunan içeriği eski kabuk davranışıyla yükle (geçiş/kurtarma için).
 # kapali: dilbilgisi denetleme; izin/sahiplik uyarısı sürer.
-# Geçiş örneği: TUR_PROFIL_KATI=uyar tur yol PROJE
+# Geçiş örneği: TUR_PROFIL_KATI=uyar divan dongu yol PROJE
 
 tur_profil_yukle(){
   local _tur_profil_dosya="${1:?profil dosyası gerekli}"

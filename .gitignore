@@ -1,0 +1,21 @@
+# Python / sistem
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+# yerel yedekler ve geçici
+*.yedek-*
+*.yedek
+*.tmp
+# çalışma durumu KOD klasörüne yazılmaz (DIVAN_DURUM); yanlışlıkla yazılırsa girmesin
+modlar/dagit/kayit.tsv
+modlar/dagit/durum.json
+modlar/dagit/durum.lock
+modlar/dagit/onbellek/
+modlar/dagit/haritalar/
+modlar/koru/reports/
+modlar/koru/.venv/
+modlar/koru/targets.txt
+# kişisel proje profilleri DIVAN_YAPILANDIRMA/profiller içinde durur; depoda yalnız ORNEK şablonlar
+modlar/dongu/profiller/*
+!modlar/dongu/profiller/ORNEK*.sablon

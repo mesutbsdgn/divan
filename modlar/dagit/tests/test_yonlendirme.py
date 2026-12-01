@@ -196,8 +196,8 @@ def test_fable_kimligi_belgelerle_tutarli(veri):
     assert hedef["model"] == "claude-fable-5-2"
     assert "claude-fable-5-2" in hedef["komut"]
     assert "claude-fable-5-1" not in hedef["komut"]
-    for ad in ("SKILL.md", "references/targets.md"):
+    for ad in ("MOD.md", "references/targets.md"):
         metin = (KOK / ad).read_text(encoding="utf-8")
         assert "claude-fable-5-2" in metin, ad
     # Fable satırı SKILL.md'de eski kimliğe düşmemeli
-    assert "claude-fable-5-1" not in (KOK / "SKILL.md").read_text(encoding="utf-8")
+    assert "claude-fable-5-1" not in (KOK / "MOD.md").read_text(encoding="utf-8")

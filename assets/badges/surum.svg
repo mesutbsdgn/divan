@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="101" height="30" viewBox="0 0 101 30" role="img" aria-label="sürüm v0.2.0">
+  <title>sürüm v0.2.0</title>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-opacity=".12"/></linearGradient></defs>
+  <rect width="47" height="30" rx="6" fill="#2b2d42"/><rect x="47" width="54" height="30" rx="6" fill="#6c5ce7"/><rect x="41" width="12" height="30" fill="#6c5ce7"/>
+  <rect width="101" height="30" rx="6" fill="url(#g)"/>
+  <g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="12" text-anchor="middle">
+    <text x="23.5" y="19.5">sürüm</text><text x="74.0" y="19.5" font-weight="bold">v0.2.0</text></g>
+</svg>

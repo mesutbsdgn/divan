@@ -6,11 +6,11 @@ biri (ya da yeni bir sohbet) yol haritasının nerede olduğunu, nasıl güncell
 ve hangi komutu çalıştıracağını göremez.**
 
 `ACIK_SORUNLAR.md`'ye sabitlenen ⚑ talimat bunu çözmez — o yalnız O KOŞUYA aittir
-ve her `tur faz` çağrısında değiştirilir. Kalıcı usul başka bir yerde durmalıdır.
+ve her `divan dongu faz` çağrısında değiştirilir. Kalıcı usul başka bir yerde durmalıdır.
 
 ```bash
-tur kart PROJE --uygula     # tek proje
-tur kart --uygula           # kurulu bütün projeler
+divan dongu kart PROJE --uygula     # tek proje
+divan dongu kart --uygula           # kurulu bütün projeler
 ```
 
 Proje köküne `TUR_KARTI.md` yazar; varsa `CLAUDE.md`, `AGENTS.md` ve `GEMINI.md`
@@ -24,12 +24,12 @@ tur yürütme, tur inceletme) · değişmez yasaklar · bir şey ters giderse ne
 
 Kart **referanstır**: projenin nasıl sürdürüldüğünü anlatır, durmadan durur.
 Bir de **görev bildirimi** gerekir — yeni bir sohbette *bu oturumda ne yapılacak*.
-Onu `tur brief PROJE` üretir: projenin o anki durumuna bakar, defter yoksa
+Onu `divan dongu brief PROJE` üretir: projenin o anki durumuna bakar, defter yoksa
 kurdurur, eksikse tamamlattırır, tamsa sıradaki turu yürüttürür. Çıktı doğrudan
 sohbete yapıştırılır.
 
 > Kart **üretilmiş** bilgidir, elle düzenlenmez — yol haritası taşınır ya da profil
-> değişirse `tur kart PROJE --uygula` yeniden yazar. Doktor kartın varlığını ve
+> değişirse `divan dongu kart PROJE --uygula` yeniden yazar. Doktor kartın varlığını ve
 > bayatlığını denetler.
 
 ---

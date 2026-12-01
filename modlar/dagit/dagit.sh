@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# DAGIT — Claude'un merkez ajan olarak işi ucuz modellere devretmesi için tek giriş noktası.
+# DAGIT (Divan modu: `divan dagit` / `diwan route`) — çağıran ajanın (Claude, Codex, Gemini, OpenCode …) işi uygun
+# modele devretmesi için giriş noktası. Çağıran ajan merkezdir: devredileni doğrulayan odur.
 # 25 Eyl 2026 (v2: bekçi, devre kesici + otomatik yedek, çıktı doğrulama, proje haritası, düşünme gücü, sağlık).
 #
 # Kullanım:
 #   (-m 1017 kısaltması = qwen-token-plan/deepseek-v4.1-flash-1017; -m q4 = qwen4-max-preview, -m qmax = qwen3.8-max)
-#   dagit.sh HEDEF [-d DİZİN] [-e dusuk|orta|yuksek|xhigh|max] [-t SANİYE] [-m MODEL] [-o ÇIKTI] [-H] (PROMPT_DOSYASI | - | "metin")
-#   dagit.sh harita [-d DİZİN] [--yenile]      proje haritası çıkar/yenile (codex-oku, bir kez)
-#   dagit.sh saglik [--derin]                   arka uçları yokla (varsayılan token harcamaz)
-#   dagit.sh durum [sifirla]                    devre kesici durumu
-#   dagit.sh rapor                              kayit.tsv ve Claude API tahmini bakiye özeti
-#   dagit.sh sir-tara [--hafiza] [YOL...]       yerel sır/PII + hafıza tutarlılık taraması (0 token, değiştirmez)
+#   divan dagit HEDEF [-d DİZİN] [-e dusuk|orta|yuksek|xhigh|max] [-t SANİYE] [-m MODEL] [-o ÇIKTI] [-H] (PROMPT_DOSYASI | - | "metin")
+#   divan dagit harita [-d DİZİN] [--yenile]      proje haritası çıkar/yenile (codex-oku, bir kez)
+#   divan dagit saglik [--derin]                   arka uçları yokla (varsayılan token harcamaz)
+#   divan dagit durum [sifirla]                    devre kesici durumu
+#   divan dagit rapor                              kayit.tsv ve Claude API tahmini bakiye özeti
+#   divan dagit sir-tara [--hafiza] [YOL...]       yerel sır/PII + hafıza tutarlılık taraması (0 token, değiştirmez)
 #
 # HEDEF
 #   ara        OpenClaw + DeepSeek v4.1 Flash — ARAMASIZ metin işi. Dosya erişimi yok; bu kurulumda web araması çalışmıyor.
@@ -47,10 +48,19 @@
 # Yedek: altyapı hatasında (kota/kimlik/süre/takılma) otomatik sıradaki arka uca geçer. DAGIT_YEDEK=0 kapatır.
 #
 # Çıktı: stdout = modelin son metni (+ doğrulama bloğu). stderr = ölçüm satırları.
+# Güvenlik (Divan): askeri/mevzuat içerik YALNIZ Claude, GPT ya da Gemini hedeflerine gider (sonnet/opus/haiku, codex/sol,
+#   neon/argon/hidrojen); kod/ara/q4/qmax/glm/kimi hedefleri ve yedek zincirindeki DeepSeek/Qwen adımları o içerikte kapanır.
+#   Sınıf: DAGIT_ICERIK=askeri|normal, çalışma dizinindeki `.divan-icerik` dosyası ya da istemdeki terimler.
+#   Sır/kişisel veri içeren istem hiçbir modele gitmez; sır tarayıcısı çalışamazsa da gitmez (fail-closed).
+# Not: -m gpt-6.2-sol ile Sol'un 6.2 sürümü seçilir. Argon Antigravity model listesinde yoksa Neon'a düşülür (`divan doktor`).
 # Çıkış: 0 tamam · 2 kota · 3 görev hatası · 5 kimlik · 6 süre aşımı/takılma · 64 kullanım
+#        65 istemde gizli/kişisel veri · 66 sır tarayıcısı ya da içerik sınıflandırıcı çalışamadı · 67 içerik kısıtı (askeri içerik, kapalı hedef)
 set -uo pipefail
 KOK="$(cd "$(dirname "$0")" && pwd)"
-KAYIT="$KOK/kayit.tsv"
+# Durum (kayıt, devre kesici, önbellek, harita) KOD klasörüne değil DIVAN_DURUM/dagit altına yazılır;
+# DIVAN_DURUM tanımsızsa (doğrudan çağrı, testler) eski davranış: kod klasörü.
+DURUM_KOK="${DIVAN_DURUM:+$DIVAN_DURUM/dagit}"; DURUM_KOK="${DURUM_KOK:-$KOK}"; mkdir -p "$DURUM_KOK" 2>/dev/null
+KAYIT="$DURUM_KOK/kayit.tsv"
 Y="python3 $KOK/dagit_yardim.py"
 # Mac'te PATH'teki `codex` Antigravity kısayolu olabilir: önce codex-app, yoksa (Linux) codex.
 if [ -n "${DAGIT_CODEX_BIN:-}" ]; then CODEX_BIN="$DAGIT_CODEX_BIN"
@@ -117,7 +127,10 @@ opencode_argv(){
   return 0
 }
 
-kullanim(){ sed -n '4,38p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 64; }
+# Tam yardım: başlıktaki yorum bloğu (ilk yorum olmayan satıra kadar). -h/--help/yardim: stdout + rc=0.
+yardim(){ awk 'NR>=4 { if ($0 !~ /^#/) exit; sub(/^# ?/, ""); print }' "$0"; }
+kullanim(){ echo "Kullanım: divan dagit HEDEF [-d DİZİN] [-e efor] [-t sn] [-m model] [-o dosya] [-H] (PROMPT_DOSYASI | - | \"metin\")   ·   tam yardım: divan dagit --help" >&2; exit 64; }
+case "${1:-}" in -h|--help|yardim|help) yardim; exit 0;; esac
 
 case "${1:-}" in
 rapor)
@@ -306,8 +319,24 @@ if [ -z "$EFOR" ] && [ -z "$HARITA_MODU" ] && [ "${DAGIT_OTO_EFOR:-1}" != 0 ]; t
   EFOR=$($Y efor "$TMP/prompt.md" "$HEDEF") && EFOR_OTO="(oto)"
 fi
 
-if [ "${DAGIT_ISTEM_KONTROL:-1}" != 0 ] && [ -z "$HARITA_MODU" ]; then
-  $Y istem-kontrol "$TMP/prompt.md" "$HEDEF" --sessiz || { krc=$?; [ "$krc" = 65 ] && exit 65; true; }
+# İçerik sınıfı (güvenlik kuralı): askeri/mevzuat içerik YALNIZ Claude, GPT ya da Gemini hedeflerine gider.
+# Sınıflandırıcı çalışamazsa rc=66 (fail-closed); kapalı hedefte/modelde rc=67.
+$Y icerik-sinifi "$TMP/prompt.md" "$DIZIN" "$HEDEF" "$MODEL" > "$TMP/icerik.out" 2> "$TMP/icerik.err"; IRC=$?
+[ -s "$TMP/icerik.err" ] && cat "$TMP/icerik.err" >&2
+[ "$IRC" != 0 ] && exit "$IRC"
+ICERIK_SINIF=$(cut -f1 "$TMP/icerik.out")
+[ "$ICERIK_SINIF" = askeri ] && echo "dagit: içerik sınıfı = askeri → yalnız Claude/GPT/Gemini hedefleri ve yedekleri kullanılır ($(cut -f2 "$TMP/icerik.out"))" >&2
+
+# Sır/kişisel veri taraması FAIL-CLOSED: tarayıcı çalışamazsa istem modele gönderilmez (rc=66).
+# Bulgu varsa rc=65. DAGIT_ISTEM_KONTROL=0 yalnız uyarı çıktısını kısar; sır taramasını kapatmaz.
+if [ -z "$HARITA_MODU" ]; then
+  KK=(--sessiz); [ "${DAGIT_ISTEM_KONTROL:-1}" = 0 ] && KK=(--sessiz --yalniz-sir)
+  $Y istem-kontrol "$TMP/prompt.md" "$HEDEF" "${KK[@]}"; krc=$?
+  case "$krc" in
+    0) ;;
+    65) exit 65;;
+    *) echo "dagit: sır tarayıcısı çalışamadı (rc=$krc) — istem modele gönderilmedi (rc=66)" >&2; exit 66;;
+  esac
 fi
 
 CERCEVE="[DEVİR ÇERÇEVESİ — bağlayıcı, aşağıdaki görevden önce gelir]
@@ -324,6 +353,18 @@ Bu görevi merkez ajan (Claude) sana devretti. Sonucu o doğrulayacak; iddia de�
 if [ "$HARITA_KAPALI" = 0 ] && [ "${DAGIT_HARITA:-1}" != 0 ] && [ "$HEDEF" != ara ]; then
   $Y harita baglam "$DIZIN" > "$TMP/harita.md" 2>"$TMP/harita.err" || true
   [ -s "$TMP/harita.err" ] && cat "$TMP/harita.err" >&2
+fi
+
+# Sevkten hemen önce TAM girdi (istem + sonradan eklenen proje haritası) bir kez daha taranır.
+# Harita sonradan eklendiği için ilk tarama onu görmez (Sol incelemesi B2); bulgu varsa harita atılmaz, sevk durur.
+if [ -s "$TMP/harita.md" ] && [ -z "$HARITA_MODU" ]; then
+  cat "$TMP/prompt.md" "$TMP/harita.md" > "$TMP/tam.md"
+  $Y istem-kontrol "$TMP/tam.md" "$HEDEF" --sessiz --yalniz-sir; hrc=$?
+  case "$hrc" in
+    0) ;;
+    65) echo "dagit: proje haritasında gizli/kişisel veri var — sevk durduruldu; -H ile haritasız dene ya da haritayı yenile" >&2; exit 65;;
+    *) echo "dagit: sır tarayıcısı çalışamadı (rc=$hrc) — sevk durduruldu (rc=66)" >&2; exit 66;;
+  esac
 fi
 
 # ------------------------------------------------------------------ tek arka uç koşusu
@@ -617,6 +658,12 @@ case "$HEDEF" in
              [ -z "$MODEL" ] && [ "$AGY_AILE" != neon ] && ZINCIR+=("agy-oku|gemini-4-neon")
              ZINCIR+=("codex-oku|gpt-6-luna");;
 esac
+# Askeri içerikte yedek zincirinden kapalı adımlar (DeepSeek/Qwen/GLM vb.) çıkarılır; kalan yoksa rc=67.
+if [ "${ICERIK_SINIF:-normal}" = askeri ]; then
+  ZS=(); while IFS= read -r l; do [ -n "$l" ] && ZS+=("$l"); done < <($Y icerik-zincir "${ZINCIR[@]}")
+  [ "${#ZS[@]}" -eq 0 ] && { echo "dagit: askeri içerik için uygun yedek yok (rc=67)" >&2; exit 67; }
+  ZINCIR=("${ZS[@]}")
+fi
 [ "${DAGIT_YEDEK:-1}" = 0 ] && ZINCIR=("${ZINCIR[0]}")
 
 BAS=$(date +%s); RC=3; MDL=""; DENEME=0; NOT=""; KOSAN=0; ARKA=""
@@ -686,7 +733,7 @@ for adim in "${ZINCIR[@]}"; do
 done
 
 if [ "$KOSAN" = 0 ] && [ "$RC" != 64 ]; then
-  RC=6; echo "dagit: tüm arka uçların devre kesicisi kapalı — \`dagit.sh durum\` / \`dagit.sh saglik\`; zorlamak için \`dagit.sh durum sifirla\`" >&2
+  RC=6; echo "dagit: tüm arka uçların devre kesicisi kapalı — \`divan dagit durum\` / \`divan dagit saglik\`; zorlamak için \`divan dagit durum sifirla\`" >&2
 fi
 [ "$RC" = 6 ] && [ "$KOSAN" -gt 0 ] && echo "dagit: süre aşımı/takılma — denenebilecek arka uç kalmadı" >&2
 if [ "$RC" = 0 ]; then

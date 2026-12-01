@@ -32,7 +32,7 @@ Komut, o Issue'ya **yorum** olarak yazılır (yalnız yetkililerinki işlenir: k
 | `/tur durum` | Döngü son turları, dalı ve sıradaki fazları yanıt olarak yazar |
 | `/tur dur` | Döngü **bu turun sonunda** temiz durur |
 | `/tur sonraki` | Sıradaki fazlar |
-| `/tur baslat 5` | 5 fazlık paket başlar — **yalnız Mac'te bekçi açıkken** (`tur github PROJE bekci --arka`) |
+| `/tur baslat 5` | 5 fazlık paket başlar — **yalnız Mac'te bekçi açıkken** (`divan dongu github PROJE bekci --arka`) |
 
 Yanıt birkaç dakika içinde gelir (döngü her tur başında, bekçi 5 dk'da bir okur). `gh` varsa:
 `gh issue comment <no> --body "/tur durum"`; yoksa kullanıcıya yorumu Issue'ya kendisinin yazmasını söyle.

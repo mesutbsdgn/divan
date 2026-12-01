@@ -4,39 +4,38 @@
 # Bütün parçalar (kılavuz, sürücü, adaptörler, profiller, yol haritası, doktor)
 # tek bir skill dizininde yaşar; bu betik onların önündeki kapıdır.
 #
-#   tur liste                     tanımlı projeler
-#   tur kur PROJE                 worktree aç + köprüyü tohumla
-#   tur baslat PROJE [tur]        döngüyü koştur
-#   tur gorev PROJE|--dizin DİZİN "görev" [--kabul "KOMUT"] [--kuru]
-#   tur faz PROJE 4               yol haritasından 4 faz kapat, sonra dur
-#   tur devral PROJE [tur]        elle yapılan işi devral, işaretçiyi hizala
+#   divan dongu liste                     tanımlı projeler
+#   divan dongu kur PROJE                 worktree aç + köprüyü tohumla
+#   divan dongu baslat PROJE [tur]        döngüyü koştur
+#   divan dongu gorev PROJE|--dizin DİZİN "görev" [--kabul "KOMUT"] [--kuru]
+#   divan dongu faz PROJE 4               yol haritasından 4 faz kapat, sonra dur
+#   divan dongu devral PROJE [tur]        elle yapılan işi devral, işaretçiyi hizala
 #                                 (baslat/faz işaretçi hizasızsa bunu KENDİ koşturur)
-#   tur dur PROJE                 koşan döngüyü temiz durdur
-#   tur yol PROJE                 yol haritası durumu
-#   tur arastir PROJE [--hedef N] araştırmayla yeni faz üret ve deftere ekle
-#   tur harita PROJE <alt-komut>  yol haritası defterine yaz (isaretle, not, …)
-#   tur gemini baslat <faz>       dört döngüyü Gemini + Sonnet ile kur, promptu üret
-#   tur gemini devam              döngüler koşarken Gemini promptunu yeniden üret
-#   tur kart [PROJE] [--uygula]   projeye "nasıl sürdürülür" kartı yaz
-#   tur brief PROJE               yeni sohbete yapıştırılacak açılış metni
-#   tur nobetci PROJE --tur N     döngüyü hedef tura kadar ayakta tut (gözetimsiz)
-#   tur paket PROJE [--durum]     TEK KOMUT = sıradaki 10 faz, arka planda; bitince ajansız kontrol
-#   tur dogrula PROJE [--ornek N] kapanmış fazların kapılarını YENİDEN ölç
-#   tur sinav [--dongu|--arastir] skill'in kritik yollarını sahte projede koştur
-#   tur onar PROJE [--uygula]     geçmiş turların ikiz raporlarını onar
-#   tur tani [PROJE…]             sağlık denetimi
-#   tur kapi kur|olc|durum|beyanlar|bagsiz|guncelle|sina [PROJE]
-#   tur ikili [PROJE [UYG INC [--uygula]]] | --envanter   uygulayıcı/inceleyici seç + denetle
-#   tur github PROJE kur|durum|komut|bekci [--arka|--durdur]   GitHub kipi (5.36.0): faz dalı · PR · Issue · /tur komutları
+#   divan dongu dur PROJE                 koşan döngüyü temiz durdur
+#   divan dongu yol PROJE                 yol haritası durumu
+#   divan dongu arastir PROJE [--hedef N] araştırmayla yeni faz üret ve deftere ekle
+#   divan dongu harita PROJE <alt-komut>  yol haritası defterine yaz (isaretle, not, …)
+#   divan dongu gemini baslat <faz>       dört döngüyü Gemini + Sonnet ile kur, promptu üret
+#   divan dongu gemini devam              döngüler koşarken Gemini promptunu yeniden üret
+#   divan dongu kart [PROJE] [--uygula]   projeye "nasıl sürdürülür" kartı yaz
+#   divan dongu brief PROJE               yeni sohbete yapıştırılacak açılış metni
+#   divan dongu nobetci PROJE --tur N     döngüyü hedef tura kadar ayakta tut (gözetimsiz)
+#   divan dongu paket PROJE [--durum]     TEK KOMUT = sıradaki 10 faz, arka planda; bitince ajansız kontrol
+#   divan dongu dogrula PROJE [--ornek N] kapanmış fazların kapılarını YENİDEN ölç
+#   divan dongu sinav [--dongu|--arastir] skill'in kritik yollarını sahte projede koştur
+#   divan dongu onar PROJE [--uygula]     geçmiş turların ikiz raporlarını onar
+#   divan dongu tani [PROJE…]             sağlık denetimi
+#   divan dongu kapi kur|olc|durum|beyanlar|bagsiz|guncelle|sina [PROJE]
+#   divan dongu ikili [PROJE [UYG INC [--uygula]]] | --envanter   uygulayıcı/inceleyici seç + denetle
+#   divan dongu github PROJE kur|durum|komut|bekci [--arka|--durdur]   GitHub kipi (5.36.0): faz dalı · PR · Issue · /tur komutları
 #                                 evrensel kapı kiti (ezilme · bağsız · beyan · kilit)
-#   tur kayit                     ortak skill bağlantılarını doğrula
-#   tur surum                     sürüm ve kurulum yolları
+#   divan dongu kayit                     ortak skill bağlantılarını doğrula
+#   divan dongu surum                     sürüm ve kurulum yolları
 #
 # Ek bayraklar olduğu gibi geçer: --arkaplan --dk <dk> --kontrol --zorla
-#   tur baslat PROJEA 5 --arkaplan
-#   tur faz PROJEF 4 --dk 300
+#   divan dongu baslat PROJEA 5 --arkaplan
+#   divan dongu faz PROJEF 4 --dk 300
 #
-# Eski adlar çalışmaya devam eder: tur-baslat · tur-doktor
 set -uo pipefail
 
 _TUR_KAYNAK="${BASH_SOURCE[0]}"
@@ -62,7 +61,7 @@ yardim(){ sed -n '2,34p' "$KOK/bin/tur" | sed 's/^# \{0,1\}//'; }
 profil_yukle(){
   local p="$PROFILLER/$1.env"
   [ -f "$p" ] || { echo "Profil yok: $1" >&2
-    echo "Tanımlılar için:  tur liste" >&2; exit 1; }
+    echo "Tanımlılar için:  divan dongu liste" >&2; exit 1; }
   tur_profil_yukle "$p" || exit 2
   TUR_KOK="${TUR_KOK/#\$HOME/$HOME}"
 }
@@ -75,7 +74,7 @@ case "$KOMUT" in
 
   liste)   exec "$BASLAT" --liste ;;
 
-  kur)     [ -n "${1:-}" ] || { echo "kullanım: tur kur PROJE" >&2; exit 1; }
+  kur)     [ -n "${1:-}" ] || { echo "kullanım: divan dongu kur PROJE" >&2; exit 1; }
            exec "$BASLAT" --kur "$1" ;;
 
   tani|doktor|durum)
@@ -85,28 +84,28 @@ case "$KOMUT" in
            exec "$KOK/scripts/tur-kayit.sh" "$@" ;;
 
   baslat|kos)
-           [ -n "${1:-}" ] || { echo "kullanım: tur baslat PROJE [tur sayısı]" >&2; exit 1; }
+           [ -n "${1:-}" ] || { echo "kullanım: divan dongu baslat PROJE [tur sayısı]" >&2; exit 1; }
            exec "$BASLAT" "$@" ;;
 
   gorev|görev)
            exec python3 -I "$KOK/scripts/tur-gorev.py" "$@" ;;
 
-  faz)     [ -n "${2:-}" ] || { echo "kullanım: tur faz PROJE <faz sayısı>" >&2; exit 1; }
+  faz)     [ -n "${2:-}" ] || { echo "kullanım: divan dongu faz PROJE <faz sayısı>" >&2; exit 1; }
            P="$1"; N="$2"; shift 2
            exec "$BASLAT" "$P" --faz "$N" "$@" ;;
 
-  devral)  [ -n "${1:-}" ] || { echo "kullanım: tur devral PROJE [tur sayısı]" >&2; exit 1; }
+  devral)  [ -n "${1:-}" ] || { echo "kullanım: divan dongu devral PROJE [tur sayısı]" >&2; exit 1; }
            P="$1"; shift
            exec "$BASLAT" "$P" --devral "$@" ;;
 
-  yol)     [ -n "${1:-}" ] || { echo "kullanım: tur yol PROJE" >&2; exit 1; }
+  yol)     [ -n "${1:-}" ] || { echo "kullanım: divan dongu yol PROJE" >&2; exit 1; }
            exec "$BASLAT" "$1" --yol ;;
 
   arastir|araştır)
-           [ -n "${1:-}" ] || { echo "kullanım: tur arastir PROJE [--hedef N] [--eksen a,b] [--kuru]" >&2; exit 1; }
+           [ -n "${1:-}" ] || { echo "kullanım: divan dongu arastir PROJE [--hedef N] [--eksen a,b] [--kuru]" >&2; exit 1; }
            exec "$KOK/scripts/tur-arastir.sh" "$@" ;;
 
-  dur)     [ -n "${1:-}" ] || { echo "kullanım: tur dur PROJE" >&2; exit 1; }
+  dur)     [ -n "${1:-}" ] || { echo "kullanım: divan dongu dur PROJE" >&2; exit 1; }
            profil_yukle "$1"
            [ -d "$TUR_KOK" ] || { echo "dizin yok: $TUR_KOK" >&2; exit 1; }
            touch "$TUR_KOK/.tur-DUR"
@@ -117,7 +116,7 @@ case "$KOMUT" in
              echo "Şu an koşan döngü yok — sonraki başlatmada bu dosya silinir, engel değildir."
            fi ;;
 
-  harita)  [ -n "${1:-}" ] || { echo "kullanım: tur harita PROJE <alt-komut> [...]" >&2
+  harita)  [ -n "${1:-}" ] || { echo "kullanım: divan dongu harita PROJE <alt-komut> [...]" >&2
              echo "alt-komutlar: durum sonraki isaretle engelle devam ac not talimat dogrula kur" >&2
              exit 1; }
            P="$1"; shift
@@ -137,11 +136,11 @@ case "$KOMUT" in
            P="$1"; shift; exec "$KART" --proje "$P" "$@" ;;
 
   brief|acilis)
-           [ -n "${1:-}" ] || { echo "kullanım: tur brief PROJE" >&2; exit 1; }
+           [ -n "${1:-}" ] || { echo "kullanım: divan dongu brief PROJE" >&2; exit 1; }
            exec "$KART" --proje "$1" --brief ;;
 
   dogrula|doğrula)
-           [ -n "${1:-}" ] || { echo "kullanım: tur dogrula PROJE [--ornek N] [--faz F21,F27]" >&2; exit 1; }
+           [ -n "${1:-}" ] || { echo "kullanım: divan dongu dogrula PROJE [--ornek N] [--faz F21,F27]" >&2; exit 1; }
            exec "$DOGRULA" "$@" ;;
 
   sinav|sınav|test)
@@ -169,8 +168,8 @@ case "$KOMUT" in
            python3 "$KOK/kapilar/tur_kapilari.py" sina | tail -1 | grep -q 'SINAV: \([0-9]*\)/\1$' || _rc=1
            exit "$_rc" ;;
 
-  github)  [ -n "${1:-}" ] && [ -n "${2:-}" ] || { echo "kullanım: tur github PROJE kur|durum|komut|bekci [--arka|--durdur]|dal F|olc|birlestir F" >&2; exit 1; }
-           _GP="$1"; shift; _PR="$KOK/profiller/$_GP.env"
+  github)  [ -n "${1:-}" ] && [ -n "${2:-}" ] || { echo "kullanım: divan dongu github PROJE kur|durum|komut|bekci [--arka|--durdur]|dal F|olc|birlestir F" >&2; exit 1; }
+           _GP="$1"; shift; _PR="${TUR_PROFILLER:-$KOK/profiller}/$_GP.env"
            [ -f "$_PR" ] || { echo "profil yok: $_PR" >&2; exit 1; }
            tur_profil_yukle "$_PR" || exit 2
            _GK="${TUR_KOK/#\$HOME/$HOME}"; cd "$_GK" || { echo "proje kökü yok: $_GK" >&2; exit 1; }
@@ -178,25 +177,25 @@ case "$KOMUT" in
            if [ "${1:-}" = bekci ]; then
              case "${2:-}" in
                --durdur) pkill -f "tur-github.sh bekci $_GP\$" && echo "bekçi durduruldu" || echo "koşan bekçi yok"; exit 0 ;;
-               --arka) mkdir -p "$HOME/.tur-paket/$_GP"; _GL="$HOME/.tur-paket/$_GP/github-bekci.log"
+               --arka) _GD="${TUR_PAKET_ARSIV:-${DIVAN_DURUM:-$HOME/.local/state/divan}/dongu/paket}/$_GP"; mkdir -p "$_GD"; _GL="$_GD/github-bekci.log"
                        pgrep -f "tur-github.sh bekci $_GP\$" >/dev/null && { echo "bekçi zaten koşuyor · günlük $_GL"; exit 0; }
                        nohup python3 -c 'import os,sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
                          bash "$KOK/scripts/tur-github.sh" bekci "$_GP" >>"$_GL" 2>&1 </dev/null &
                        disown 2>/dev/null || true
-                       echo "bekçi arka planda (pid $!) · günlük $_GL · durdur: tur github $_GP bekci --durdur"; exit 0 ;;
+                       echo "bekçi arka planda (pid $!) · günlük $_GL · durdur: divan dongu github $_GP bekci --durdur"; exit 0 ;;
              esac
              exec bash "$KOK/scripts/tur-github.sh" bekci "$_GP"
            fi
            exec bash "$KOK/scripts/tur-github.sh" "$@" ;;
 
-  paket)   [ -n "${1:-}" ] || { echo "kullanım: tur paket PROJE [--goster|--durum|--kontrol] [--boyut N]" >&2; exit 1; }
+  paket)   [ -n "${1:-}" ] || { echo "kullanım: divan dongu paket PROJE [--goster|--durum|--kontrol] [--boyut N]" >&2; exit 1; }
            exec "$KOK/scripts/tur-paket.sh" "$@" ;;
 
   nobetci|nöbetçi)
-           [ -n "${1:-}" ] || { echo "kullanım: tur nobetci PROJE --tur N [--bekle-pid PID]" >&2; exit 1; }
+           [ -n "${1:-}" ] || { echo "kullanım: divan dongu nobetci PROJE --tur N [--bekle-pid PID]" >&2; exit 1; }
            exec "$KOK/scripts/tur-nobetci.sh" "$@" ;;
 
-  onar)    [ -n "${1:-}" ] || { echo "kullanım: tur onar PROJE [--uygula]" >&2; exit 1; }
+  onar)    [ -n "${1:-}" ] || { echo "kullanım: divan dongu onar PROJE [--uygula]" >&2; exit 1; }
            P="$1"; shift
            exec "$ONAR" --proje "$P" "$@" ;;
 
@@ -205,7 +204,7 @@ case "$KOMUT" in
            echo "profiller: ${PROFILLER/#$HOME/~}"
            echo "komutlar : $(command -v tur) · $(command -v tur-baslat) · $(command -v tur-doktor)" ;;
 
-  *)       # Kısayol: "tur PROJEA 5" → "tur baslat PROJEA 5"
+  *)       # Kısayol: "tur PROJEA 5" → "divan dongu baslat PROJEA 5"
            if [ -f "$PROFILLER/$KOMUT.env" ]; then
              exec "$BASLAT" "$KOMUT" "$@"
            fi
