@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="136" height="30" viewBox="0 0 136 30" role="img" aria-label="testler 719 geçti">
-  <title>testler 719 geçti</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="136" height="30" viewBox="0 0 136 30" role="img" aria-label="testler 733 geçti">
+  <title>testler 733 geçti</title>
   <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-opacity=".12"/></linearGradient></defs>
   <rect width="61" height="30" rx="6" fill="#2b2d42"/><rect x="61" width="75" height="30" rx="6" fill="#00b894"/><rect x="55" width="12" height="30" fill="#00b894"/>
   <rect width="136" height="30" rx="6" fill="url(#g)"/>
   <g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="12" text-anchor="middle">
-    <text x="30.5" y="19.5">testler</text><text x="98.5" y="19.5" font-weight="bold">719 geçti</text></g>
+    <text x="30.5" y="19.5">testler</text><text x="98.5" y="19.5" font-weight="bold">733 geçti</text></g>
 </svg>

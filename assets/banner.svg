@@ -13,5 +13,5 @@
     <rect x="300" y="188" width="236" height="46" rx="12" fill="#ffffff22"/><text x="318" y="217">🔁 dongu · loop · döngü</text>
     <rect x="552" y="188" width="236" height="46" rx="12" fill="#ffffff22"/><text x="570" y="217">🛡️ koru · guard · tara</text>
   </g>
-  <text x="852" y="60" font-family="Verdana,DejaVu Sans,sans-serif" font-size="15" fill="#e0e7ff" text-anchor="end">v0.2.0</text>
+  <text x="852" y="60" font-family="Verdana,DejaVu Sans,sans-serif" font-size="15" fill="#e0e7ff" text-anchor="end">v0.2.1</text>
 </svg>

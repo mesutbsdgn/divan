@@ -9,7 +9,7 @@ description: >-
   EN: One command to delegate work to the right model (route), run the unattended multi-agent dev loop (loop) and scan
   skills for malware/prompt injection (guard). Works from any AI agent. Use when work should be handed to a cheaper or
   better-suited model, or a second opinion is needed.
-version: "0.2.0"
+version: "0.2.1"
 metadata:
   author: mesutbsdgn
   tags: [routing, delegation, multi-agent, loop, security, divan, diwan]

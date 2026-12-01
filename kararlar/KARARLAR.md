@@ -73,3 +73,9 @@ Modeller ya da kaynaklar birbiriyle çeliştiğinde verilen KALICI kararlar. Bir
 **Karar:** Oy çokluğu kanıt değildir: önce divan karar ara, sonra deterministik doğrulama (grep/test), çözülemeyen kullanıcıya; sonuç deftere yazılır.
 
 **Gerekçe:** Bu inceleme turunda Opus/Neon/Sol üç noktada ayrıştı; kararlar bu defterde duruyor.
+
+## K10 · Dongu modu güvenlik kapısı  (2026-12-01, kesin)
+
+**Karar:** icerik-kapi.py döngü başında ve her runner çağrısından önce askeri içerik runner/model kısıtını (rc=67) ve istem sır taramasını (rc=65/66, fail-closed) uygular; profil alanı TUR_ICERIK_SINIFI=askeri; PROJEA ve PROJEN profilleri işaretlendi.
+
+**Gerekçe:** Kapı yalnız divan dagit'teydi; dongu runner'ları (openclaw/opencode, qwen modelleri) kuraldışı yoldu. PROJEN profilinin inceleyicisi qwen3.8-max idi ve kapı bunu yakaladı.

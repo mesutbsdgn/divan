@@ -54,6 +54,13 @@ tur_profil_yukle "$P" || exit 2
 # oncelik: bayrak > profil/ortam > varsayilan
 ARZ_MODEL="${ARZ_MODEL:-${TUR_ARASTIRMA_MODEL:-sonnet}}"
 PLAN_MODEL="${PLAN_MODEL:-${TUR_PLANCI_MODEL:-opus}}"
+# Divan güvenlik kapısı (askeri içerik → yalnız Claude/GPT/Gemini; istemde sır → durur). rc 65/66/67.
+export TUR_ARASTIRMA_MODEL="$ARZ_MODEL" TUR_PLANCI_MODEL="$PLAN_MODEL"
+ark_kapi() {   # kullanım: ark_kapi [İSTEM_DOSYASI]
+  local _a=(kapi --kok "${TUR_KOK:-$PWD}" --arastirma "$RUNNER"); [ -n "${1:-}" ] && _a+=(--metin "$1" --sir "$1")
+  python3 -I "$TUR_BECERI_KOK/scripts/icerik-kapi.py" "${_a[@]}" || { echo "tur-arastir: GÜVENLİK KAPISI durdurdu — model çağrılmadı" >&2; exit 67; }
+}
+ark_kapi
 TUR_ARASTIRMA_FAZ_AILE="${FAZ_AILE_ARG:-${TUR_ARASTIRMA_FAZ_AILE:-F}}"
 if ! printf '%s' "$TUR_ARASTIRMA_FAZ_AILE" | grep -Eq '^[A-Z]{1,3}(-[A-Z]{1,3})?$'; then
   echo "geçersiz faz ailesi: $TUR_ARASTIRMA_FAZ_AILE (örnek: F, G, UX-AI)" >&2
@@ -255,6 +262,7 @@ else
 PIDLER=""
 for slug in $TUM; do
   [ -f "$IS/prompt-$slug.md" ] || continue
+  ark_kapi "$IS/prompt-$slug.md"
   ( cd "$KOK" && TUR_ARASTIRMA_IS="$IS" TUR_ARASTIRMA_ROL=arastirmaci TUR_ARASTIRMA_MODEL="$ARZ_MODEL" \
       "$RUNNER" "$IS/prompt-$slug.md" "$IS/ozet-$slug.md" \
       >>"$IS/log-$slug.txt" 2>&1; echo "$?" > "$IS/.rc-$slug" ) &
@@ -293,6 +301,7 @@ sed -e "s|%%CIKTI%%|$IS/yeni-fazlar.md|g" -e "s|%%KANIT%%|$IS/kanit.md|g" \
 not_isle "$IS/prompt-planci.md"
 [ -n "$PROJE_NOTU" ] && log "  proje notu eklendi: $(basename "$NOT_DOSYA")"
 
+ark_kapi "$IS/prompt-planci.md"
 ( cd "$KOK" && TUR_ARASTIRMA_IS="$IS" TUR_ARASTIRMA_ROL=planci TUR_ARASTIRMA_MODEL="$PLAN_MODEL" \
     "$RUNNER" "$IS/prompt-planci.md" "$IS/ozet-planci.md" ) \
     >>"$IS/log-planci.txt" 2>&1

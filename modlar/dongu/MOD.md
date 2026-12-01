@@ -108,6 +108,11 @@ Bu komutu kullanmadan veya teşhis etmeden önce [Nöbetçi kurallarını](resou
 Geçmiş model/erişim ölçümleri ve uyarılar:
 [Model kombinasyonu](resources/model_kombinasyonu.md).
 
+## 1f+. Güvenlik Kapısı — askeri içerik ve sır (Divan 0.2.1)
+`scripts/icerik-kapi.py`, döngü başlarken ve **her model çağrısından önce** (uygulayıcı, inceleyici, araştırma) çalışır; `divan dagit` ile aynı kural:
+- **Askeri/mevzuat içerik yalnız Claude, GPT ya da Gemini ile işlenir.** Sınıf: profilde `TUR_ICERIK_SINIFI="askeri"`, proje kökünde/üstünde `.divan-icerik` (ilk satır `askeri`), `DAGIT_ICERIK=askeri` ya da istemdeki askeri terimler (herhangi biri yeter; "normal" beyanı ezemez). Askeri sınıfta OpenCode/OpenClaw runner'ları, tanınmayan runner'lar ve `TUR_*MODEL*` değişkenlerindeki DeepSeek/Qwen/GLM/Kimi/MiniMax adları **rc=67** ile döngüyü başlamadan durdurur.
+- **İstemde sır varsa model çağrılmaz:** API anahtarı/parola/belirteç rc=65 (hiçbir ayarla aşılamaz); tarayıcı/sınıflandırıcı çalışamazsa rc=66 (fail-closed). Değerler yazdırılmaz.
+
 ## 1g. Kapı Kiti — Ezilme · Bağsız Modül · Beyan · Kilit (5.29.0)
 
 Ezilme, bağsız modül, beyan, kapsam ve kilit hükümleri bütün projelere aynı kapılarla uygulanır.

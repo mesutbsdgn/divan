@@ -128,6 +128,15 @@ blok_a_geri_yukle || exit 6
 
 log "başladı · dal=$DAL · tavan=$MAX_TUR tur / $SURE_DK dk"
 log "mod=$MOD · uygulayıcı=$(basename "$UYG") · inceleyici=$(basename "$INC")"
+# Divan güvenlik kapısı (içerik sınıfı + istem sır taraması, fail-closed; dagit ile aynı kural).
+# Askeri/mevzuat içerik yalnız Claude/GPT/Gemini runner'ına gider; sır içeren istem modele gitmez. rc 65/66/67.
+icerik_kapi() {   # kullanım: icerik_kapi [İSTEM_DOSYASI]
+  local _a=(kapi --kok "$KOK" --uyg "$UYG" --inc "$INC"); [ -n "${TUR_ARASTIRMA_RUNNER:-}" ] && _a+=(--arastirma "$TUR_ARASTIRMA_RUNNER")
+  [ -n "${1:-}" ] && _a+=(--metin "$1" --sir "$1")
+  python3 -I "$TUR_BECERI_KOK/scripts/icerik-kapi.py" "${_a[@]}"; local _r=$?
+  if [ "$_r" -ne 0 ]; then log "GÜVENLİK KAPISI durdurdu (rc=$_r) — model çağrılmadı"; exit "$_r"; fi
+}
+icerik_kapi
 
 # KESILMIS KOSUNUN KARARI — baslangicta, faz taban sayimindan ONCE islenir.
 # Olculdu 12 Eyl 2026, PROJEA: inceleyici Tur96'da F60'i bizzat olcup "bitti" yazdi,
@@ -317,6 +326,7 @@ for (( t=1; t<=MAX_TUR; t++ )); do
   if [ "${TUR_DEFTER_KORUMA:-0}" = 1 ] && [ -f "$YOLH" ]; then
     _DEFTER_ONCE=$(mktemp); cp "$YOLH" "$_DEFTER_ONCE"
   fi
+  icerik_kapi "$GIRDI_PROMPT"
   "$UYG" "$GIRDI_PROMPT" "$RAPOR"; rc=$?
   if [ -n "$_DEFTER_ONCE" ]; then
     if ! cmp -s "$_DEFTER_ONCE" "$YOLH"; then
@@ -527,6 +537,7 @@ PY
   fi
   _HEAD_INC=$(git rev-parse HEAD 2>/dev/null || echo yok)
   _RAPOR_ONCE=$(python3 -I "$RAPOR_ARACI" anlik --proje "$PROJE")
+  icerik_kapi .tur-inceleyici.md
   "$INC" .tur-inceleyici.md .tur-ozet.md; rc=$?
   # Başlığı yanlış/eksik olsa da bu aralıkta yazılan raporun tarafı bellidir.
   printf '%s' "$_RAPOR_ONCE" | python3 -I "$RAPOR_ARACI" kaydet --proje "$PROJE" --gunluk "$GUNLUK"
