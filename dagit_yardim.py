@@ -603,7 +603,7 @@ def onbellek(a):
 # ----------------------------------------------------------------- istem büyük girdi denetimi
 GIRDI_YOL_RE = re.compile(r"(?<![\w.@+/-])(?:~/|\./|/)[^\s`\"'<>|*?]+")
 GIRDI_UZ_RE = re.compile(r"\.[A-Za-z0-9]{1,10}$")
-GIRDI_HEDEF = ("sonnet", "sonnet-oku", "opus", "opus-oku", "kod-oku", "codex-oku", "sol-oku")
+GIRDI_HEDEF = ("sonnet", "sonnet-oku", "opus", "opus-oku", "kod-oku", "codex-oku", "sol-oku", "agy-oku")
 
 
 def _girdi_dosyalari(metin, azami=40):
@@ -660,7 +660,7 @@ def istem_kontrol(a):
         eksik.append("çıktı biçimi (ne, hangi formatta dönecek)")
     if not re.search(r"yalnız|yalnızca|sadece|dışında|dokunma|yasak|yapma|değiştirme|only|do not|don't|never|must not", k):
         eksik.append("kısıt/kapsam (neye dokunulmaz)")
-    if hedef in ("kod", "codex", "sol", "sonnet", "opus", "oto"):
+    if hedef in ("kod", "codex", "sol", "sonnet", "opus", "oto", "agy"):
         if not re.search(r"test|doğrula|kontrol et|çalıştır|başarı|ölçüt|geçmeli|verify|assert|pytest|build", k):
             eksik.append("doğrulama ölçütü (nasıl biter, hangi test geçmeli)")
         if not re.search(r"[\w./-]+\.(py|sh|js|ts|swift|md|json|yml|yaml|rs|go|html|css|tsx|jsx)\b|/[\w.-]+/", t):

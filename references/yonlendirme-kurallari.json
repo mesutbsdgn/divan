@@ -1,6 +1,6 @@
 {
   "sema_surumu": "1.0",
-  "guncelleme": "2026-11-12",
+  "guncelleme": "2026-11-20",
   "kaynaklar": [
     "SKILL.md (yonlendir, 27 Eki 2026)",
     "references/targets.md",
@@ -187,6 +187,76 @@
       "kota_maliyet": "$4/$20.",
       "dagit_yedek_zinciri": ["opus-oku|claude-opus-5-5"],
       "yasakli_is_turleri": ["saldiri-teknigi"]
+    },
+    "neon": {
+      "tur": "dagit", "dagit_hedefi": "neon", "model": "gemini-4-neon", "yol": "cli",
+      "komut": "dagit.sh neon -d PROJE", "salt_okunur": false, "yazma_kapsami": "-d proje kökü", "faturalama": "google-antigravity",
+      "kota_maliyet": "Google Antigravity hesabının kotası; Claude, GPT ve Alibaba kotalarından ayrıdır.",
+      "dagit_yedek_zinciri": ["agy|gemini-4-neon", "codex|gpt-6-luna"], "yasakli_is_turleri": [],
+      "uyari": "Gemini 4 Neon: Antigravity hedeflerinin varsayılanı (kullanıcı, 20 Kas 2026: \"en çok Neon\"). Efor model adına eklenir (-low|-medium|-high|-xhigh). Koşu --dangerously-skip-permissions ile başsız çalışır: komut çalıştırabilir; çıktı git diff ve testle doğrulanır."
+    },
+    "neon-oku": {
+      "tur": "dagit", "dagit_hedefi": "neon-oku", "model": "gemini-4-neon", "yol": "cli",
+      "komut": "dagit.sh neon-oku -d PROJE", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "google-antigravity",
+      "kota_maliyet": "Google Antigravity hesabının kotası; Claude, GPT ve Alibaba kotalarından ayrıdır.",
+      "dagit_yedek_zinciri": ["agy-oku|gemini-4-neon", "codex-oku|gpt-6-luna"], "yasakli_is_turleri": [],
+      "uyari": "Gemini 4 Neon: Antigravity hedeflerinin varsayılanı (kullanıcı, 20 Kas 2026: \"en çok Neon\"). Efor model adına eklenir (-low|-medium|-high|-xhigh). Salt okunurluk agy plan kipine ve koşu sonrası git ağacı karşılaştırmasına dayanır."
+    },
+    "argon": {
+      "tur": "dagit", "dagit_hedefi": "argon", "model": "gemini-4-argon", "yol": "cli",
+      "komut": "dagit.sh argon -d PROJE", "salt_okunur": false, "yazma_kapsami": "-d proje kökü", "faturalama": "google-antigravity",
+      "kota_maliyet": "Google Antigravity hesabının kotası; Claude, GPT ve Alibaba kotalarından ayrıdır.",
+      "dagit_yedek_zinciri": ["agy|gemini-4-argon", "agy|gemini-4-neon", "codex|gpt-6-luna"], "yasakli_is_turleri": [],
+      "uyari": "Gemini 4 Argon: xhigh katmanı yok, -e xhigh/max high olarak koşar. Efor model adına eklenir (-low|-medium|-high|-xhigh). Koşu --dangerously-skip-permissions ile başsız çalışır: komut çalıştırabilir; çıktı git diff ve testle doğrulanır."
+    },
+    "argon-oku": {
+      "tur": "dagit", "dagit_hedefi": "argon-oku", "model": "gemini-4-argon", "yol": "cli",
+      "komut": "dagit.sh argon-oku -d PROJE", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "google-antigravity",
+      "kota_maliyet": "Google Antigravity hesabının kotası; Claude, GPT ve Alibaba kotalarından ayrıdır.",
+      "dagit_yedek_zinciri": ["agy-oku|gemini-4-argon", "agy-oku|gemini-4-neon", "codex-oku|gpt-6-luna"], "yasakli_is_turleri": [],
+      "uyari": "Gemini 4 Argon: xhigh katmanı yok, -e xhigh/max high olarak koşar. Efor model adına eklenir (-low|-medium|-high|-xhigh). Salt okunurluk agy plan kipine ve koşu sonrası git ağacı karşılaştırmasına dayanır."
+    },
+    "hidrojen": {
+      "tur": "dagit", "dagit_hedefi": "hidrojen", "model": "gemini-4-hydrogen", "yol": "cli",
+      "komut": "dagit.sh hidrojen -d PROJE", "salt_okunur": false, "yazma_kapsami": "-d proje kökü", "faturalama": "google-antigravity",
+      "kota_maliyet": "Google Antigravity hesabının kotası; Claude, GPT ve Alibaba kotalarından ayrıdır.",
+      "dagit_yedek_zinciri": ["agy|gemini-4-hydrogen", "agy|gemini-4-neon", "codex|gpt-6-luna"], "yasakli_is_turleri": [],
+      "uyari": "Gemini 4 Hydrogen. Efor model adına eklenir (-low|-medium|-high|-xhigh). Koşu --dangerously-skip-permissions ile başsız çalışır: komut çalıştırabilir; çıktı git diff ve testle doğrulanır."
+    },
+    "hidrojen-oku": {
+      "tur": "dagit", "dagit_hedefi": "hidrojen-oku", "model": "gemini-4-hydrogen", "yol": "cli",
+      "komut": "dagit.sh hidrojen-oku -d PROJE", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "google-antigravity",
+      "kota_maliyet": "Google Antigravity hesabının kotası; Claude, GPT ve Alibaba kotalarından ayrıdır.",
+      "dagit_yedek_zinciri": ["agy-oku|gemini-4-hydrogen", "agy-oku|gemini-4-neon", "codex-oku|gpt-6-luna"], "yasakli_is_turleri": [],
+      "uyari": "Gemini 4 Hydrogen. Efor model adına eklenir (-low|-medium|-high|-xhigh). Salt okunurluk agy plan kipine ve koşu sonrası git ağacı karşılaştırmasına dayanır."
+    },
+    "agy": {
+      "tur": "dagit", "dagit_hedefi": "agy", "model": "gemini-4-neon", "yol": "cli",
+      "komut": "dagit.sh agy -d PROJE", "salt_okunur": false, "yazma_kapsami": "-d proje kökü", "faturalama": "google-antigravity",
+      "kota_maliyet": "Google Antigravity hesabının kotası; Claude, GPT ve Alibaba kotalarından ayrıdır.",
+      "dagit_yedek_zinciri": ["agy|gemini-4-neon", "codex|gpt-6-luna"], "yasakli_is_turleri": [],
+      "uyari": "`neon` ile aynıdır. Efor model adına eklenir (-low|-medium|-high|-xhigh). Koşu --dangerously-skip-permissions ile başsız çalışır: komut çalıştırabilir; çıktı git diff ve testle doğrulanır."
+    },
+    "agy-oku": {
+      "tur": "dagit", "dagit_hedefi": "agy-oku", "model": "gemini-4-neon", "yol": "cli",
+      "komut": "dagit.sh agy-oku -d PROJE", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "google-antigravity",
+      "kota_maliyet": "Google Antigravity hesabının kotası; Claude, GPT ve Alibaba kotalarından ayrıdır.",
+      "dagit_yedek_zinciri": ["agy-oku|gemini-4-neon", "codex-oku|gpt-6-luna"], "yasakli_is_turleri": [],
+      "uyari": "`neon-oku` ile aynıdır. Efor model adına eklenir (-low|-medium|-high|-xhigh). Salt okunurluk agy plan kipine ve koşu sonrası git ağacı karşılaştırmasına dayanır."
+    },
+    "hydra": {
+      "tur": "dagit", "dagit_hedefi": "hydra", "model": "gemini-4-hydrogen", "yol": "cli",
+      "komut": "dagit.sh hydra -d PROJE", "salt_okunur": false, "yazma_kapsami": "-d proje kökü", "faturalama": "google-antigravity",
+      "kota_maliyet": "Google Antigravity hesabının kotası; Claude, GPT ve Alibaba kotalarından ayrıdır.",
+      "dagit_yedek_zinciri": ["agy|gemini-4-hydrogen", "agy|gemini-4-neon", "codex|gpt-6-luna"], "yasakli_is_turleri": [],
+      "uyari": "`hidrojen` ile aynıdır. Efor model adına eklenir (-low|-medium|-high|-xhigh). Koşu --dangerously-skip-permissions ile başsız çalışır: komut çalıştırabilir; çıktı git diff ve testle doğrulanır."
+    },
+    "hydra-oku": {
+      "tur": "dagit", "dagit_hedefi": "hydra-oku", "model": "gemini-4-hydrogen", "yol": "cli",
+      "komut": "dagit.sh hydra-oku -d PROJE", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "google-antigravity",
+      "kota_maliyet": "Google Antigravity hesabının kotası; Claude, GPT ve Alibaba kotalarından ayrıdır.",
+      "dagit_yedek_zinciri": ["agy-oku|gemini-4-hydrogen", "agy-oku|gemini-4-neon", "codex-oku|gpt-6-luna"], "yasakli_is_turleri": [],
+      "uyari": "`hidrojen-oku` ile aynıdır. Efor model adına eklenir (-low|-medium|-high|-xhigh). Salt okunurluk agy plan kipine ve koşu sonrası git ağacı karşılaştırmasına dayanır."
     },
     "glm": {
       "tur": "dagit", "dagit_hedefi": "glm", "model": "ollama/glm-5.3-flash:cloud", "yol": "cli",

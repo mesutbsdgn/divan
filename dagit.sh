@@ -32,6 +32,12 @@
 #   opus       Claude Opus 5.5 (claude -p) — en zor kod, mimari, güvenlik incelemesi. Yazma yalnız -d içinde.
 #   opus-oku   Claude Opus 5.5, SALT OKUNUR — kritik inceleme ve ikinci görüş.
 #              Claude API kredisi için ANTHROPIC_API_KEY'i Keychain'den tek çağrılık ver; SKILL.md örneği.
+#   neon       Antigravity (agy) + Gemini 4 Neon — Antigravity'nin VARSAYILAN hedefi; `agy` aynı şeydir. Yazma yalnız -d içinde.
+#   argon      Antigravity (agy) + Gemini 4 Argon. Yazma yalnız -d içinde.
+#   hidrojen   Antigravity (agy) + Gemini 4 Hydrogen (`hydra` da olur). Yazma yalnız -d içinde.
+#   neon-oku / argon-oku / hidrojen-oku   aynı modeller, SALT OKUNUR (agy plan kipi + yalnız git log/diff/grep/status, ls).
+#              Efor model adına eklenir (-e dusuk|orta|yuksek|xhigh → -low|-medium|-high|-xhigh; Argon'da en çok high).
+#              Kota Google hesabındandır (Claude/GPT/Alibaba'dan ayrı). Yedek: Neon, sonra Luna.
 #   glm|kimi|k3 İKİNCİL (Ollama kotası düşük): kod hedefi + OpenCode + Ollama Cloud modeli —
 #              glm=glm-5.3-flash, kimi=kimi-k2.7-code, k3=kimi-k3. Yazma yalnız -d içinde; yedeği Luna.
 # -e  düşünme gücü: dusuk (mekanik iş) · orta (normal kod/analiz) · yuksek (zor hata, çok dosya)
@@ -50,6 +56,9 @@ Y="python3 $KOK/dagit_yardim.py"
 if [ -n "${DAGIT_CODEX_BIN:-}" ]; then CODEX_BIN="$DAGIT_CODEX_BIN"
 elif [ -x "$HOME/.local/bin/codex-app" ]; then CODEX_BIN="$HOME/.local/bin/codex-app"
 else CODEX_BIN="$(command -v codex || echo "$HOME/.local/bin/codex")"; fi
+# 20 Kas 2026: Antigravity'nin başsız komutu (agy 1.5.9). Sınandı: `-p='istem'` (istem bayrağa yapışık verilir),
+# --output-format json → {status,response,usage,denied_actions}; çalışma dizini = cwd.
+AGY_BIN="${DAGIT_AGY_BIN:-$HOME/.gemini/bin/agy}"
 VARSAYILAN_DSK="qwen-token-plan/deepseek-v4.1-flash"
 # 20 Eki 2026: V4.1 Flash'ın 1017 güncellemesi. Akıl yürütme, kod ve ajan işinde daha iyi; daha kısa
 # çıktı ve daha kısa koşu süresi (üretici bildirimi). Kendi ölçümümüz gelene kadar varsayılan değil,
@@ -108,7 +117,7 @@ opencode_argv(){
   return 0
 }
 
-kullanim(){ sed -n '4,32p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 64; }
+kullanim(){ sed -n '4,38p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 64; }
 
 case "${1:-}" in
 rapor)
@@ -167,7 +176,14 @@ case "$HEDEF" in
   q4-oku)    HEDEF=kod-oku; MODEL="${MODEL:-$QWEN4}";;
   qmax)      HEDEF=kod;     MODEL="${MODEL:-$QWEN_MAX}";;
   qmax-oku)  HEDEF=kod-oku; MODEL="${MODEL:-$QWEN_MAX}";;
+  agy|neon)                   HEDEF=agy;     AGY_AILE=neon;;
+  agy-oku|neon-oku)           HEDEF=agy-oku; AGY_AILE=neon;;
+  argon)                      HEDEF=agy;     AGY_AILE=argon;;
+  argon-oku)                  HEDEF=agy-oku; AGY_AILE=argon;;
+  hidrojen|hydra)             HEDEF=agy;     AGY_AILE=hydrogen;;
+  hidrojen-oku|hydra-oku)     HEDEF=agy-oku; AGY_AILE=hydrogen;;
 esac
+AGY_AILE="${AGY_AILE:-}"
 [ "$MODEL" = 1017 ] && MODEL="$DSK_1017"
 [ "$MODEL" = q4 ] && MODEL="$QWEN4"
 [ "$MODEL" = qmax ] && MODEL="$QWEN_MAX"
@@ -175,8 +191,8 @@ esac
 case "$EFOR" in ""|dusuk|orta|yuksek|xhigh|max) ;; *) echo "dagit: -e dusuk|orta|yuksek|xhigh|max olmalı" >&2; exit 64;; esac
 case "$EFOR" in
   xhigh|max)
-    case "$HEDEF" in oto|codex|codex-oku|sol|sol-oku) ;;
-      *) echo "dagit: -e xhigh|max yalnız oto-kod/oto/codex/codex-oku/sol/sol-oku hedeflerinde kullanılabilir" >&2; exit 64;;
+    case "$HEDEF" in oto|codex|codex-oku|sol|sol-oku|agy|agy-oku) ;;
+      *) echo "dagit: -e xhigh|max yalnız oto-kod/oto/codex/codex-oku/sol/sol-oku ve agy (neon/argon/hidrojen) hedeflerinde kullanılabilir" >&2; exit 64;;
     esac;;
 esac
 
@@ -282,7 +298,7 @@ PY
       MODEL=gpt-6-luna
     else SOL=1; fi;;
 esac
-case "$HEDEF" in kod|codex|sonnet|opus) dizin_kapisi "$HEDEF" || exit 64;; ara|kod-oku|codex-oku|sonnet-oku|haiku|opus-oku) ;; *) kullanim;; esac
+case "$HEDEF" in kod|codex|sonnet|opus|agy) dizin_kapisi "$HEDEF" || exit 64;; ara|kod-oku|codex-oku|sonnet-oku|haiku|opus-oku|agy-oku) ;; *) kullanim;; esac
 
 # Otomatik efor (28 Eyl, Ruflo "complexity" fikri): -e verilmediyse istemin karmaşıklığından seçilir.
 EFOR_OTO=""
@@ -450,6 +466,70 @@ PY
       else echo "dagit/codex: son mesaj yok" >&2; RC=3; fi
     fi
     ;;
+  agy|agy-oku)
+    # Antigravity başsız koşu. mdl = "gemini-4-<aile>" (efor eki burada eklenir) ya da -m ile verilen tam kimlik.
+    ef="${ef:-orta}"; local ae; case "$ef" in dusuk) ae=low;; orta) ae=medium;; yuksek) ae=high;; xhigh|max) ae=xhigh;; esac
+    case "$mdl" in *-argon) [ "$ae" = xhigh ] && ae=high;; esac   # Argon'da xhigh katmanı yok
+    case "$mdl" in *-low|*-medium|*-high|*-xhigh) ;; gemini-4-neon|gemini-4-argon|gemini-4-hydrogen) mdl="$mdl-$ae";; esac
+    MDL="$mdl"
+    local sure="${SURE:-1800}" ek izin=()
+    [ -x "$AGY_BIN" ] || { echo "dagit: agy komutu yok ($AGY_BIN). Antigravity'yi aç ya da DAGIT_AGY_BIN ver." >&2; RC=5; return; }
+    if [ "$arka" = agy ]; then
+      izin=(--dangerously-skip-permissions); ek="- Yazma iznin yalnız $DIZIN içindir. Bunun dışına yazma, dışındaki dosyayı değiştirme."
+    else
+      # Plan kipi dosya değişikliğini araç düzeyinde reddeder; başsız kipte izin sorulamadığı için yalnız aşağıdaki komutlar koşar.
+      izin=(--mode plan --settings '{"permissions":{"allow":["command(git log)","command(git diff)","command(git grep)","command(git status)","command(git show)","command(ls)"]}}')
+      ek="- SALT OKUNUR koşu: hiçbir dosyayı değiştirme, plan dosyası yazma, onay isteme. Yanıtın doğrudan bulgunun/raporun kendisi olsun."
+    fi
+    { printf '%s\n%s\n\n' "$CERCEVE" "$ek"; [ -s "$TMP/harita.md" ] && cat "$TMP/harita.md"; cat "$TMP/prompt.md"; } > "$TMP/girdi.md"
+    # Salt okunur koşuda ihlal bekçisi: git ağacının önce/sonra parmak izi karşılaştırılır (plan kipine ek güvence).
+    local once=""; [ "$arka" = agy-oku ] && once=$( { git -C "$DIZIN" rev-parse HEAD; git -C "$DIZIN" status --porcelain; git -C "$DIZIN" diff; } 2>/dev/null | shasum | cut -d' ' -f1 )
+    # İstem argv ile gider (agy stdin'den istem okumaz); sır içeren istem zaten istem-kontrol kapısında durur.
+    ( cd "$DIZIN" && $Y bekci --toplam "$sure" --ilk "$sure" --bos "$sure" --cikti "$TMP/cevap.json" --hata "$TMP/err" --neden "$TMP/neden" -- \
+        env -u CLOUDFLARE_API_TOKEN -u ANTHROPIC_API_KEY -u CLAUDE_CODE_MESSAGING_TOKEN -u CLAUDE_CODE_OAUTH_TOKEN -u GH_TOKEN -u GITHUB_TOKEN \
+            -u QWEN_TOKEN_PLAN_API_KEY -u DASHSCOPE_API_KEY -u OPENAI_API_KEY \
+        "$AGY_BIN" --model "$mdl" --output-format json "${izin[@]}" -p="$(cat "$TMP/girdi.md")" )
+    local arc=$?
+    if [ $arc -ge 124 ] && [ $arc -le 126 ]; then RC=6; echo "dagit/agy: bekçi durdurdu — $(cat "$TMP/neden" 2>/dev/null)" >&2
+    else
+    python3 - "$TMP" <<'PY'
+import json, sys, pathlib
+t = pathlib.Path(sys.argv[1])
+ham = (t/"cevap.json").read_text(encoding="utf-8", errors="replace") if (t/"cevap.json").exists() else ""
+err = (t/"err").read_text(errors="replace") if (t/"err").exists() else ""
+d = None
+for satir in reversed([x for x in ham.splitlines() if x.strip().startswith("{")]):
+    try: d = json.loads(satir); break
+    except Exception: continue
+def sinif(h):
+    h = h.lower()
+    if any(w in h for w in ("quota", "rate limit", "usage limit", "429", "resource_exhausted", "at capacity", "too many requests")): return 2
+    if any(w in h for w in ("not logged in", "login required", "unauthenticated", "unauthorized", "401", "sign in", "not recognized as a known model")): return 5
+    if any(w in h for w in ("timed out", "timeout", "connection", "unavailable", "overloaded", " 500", " 502", " 503", " 504")): return 6
+    return 3
+if d is None:
+    print("dagit/agy: yanıt ayrıştırılamadı " + (err or ham)[:200].replace("\n", " "), file=sys.stderr); sys.exit(sinif(err + " " + ham))
+u = d.get("usage") or {}
+(t/"tok").write_text(f"{u.get('input_tokens', 0)} {u.get('output_tokens', 0) + u.get('thinking_tokens', 0)}\n")
+m = (d.get("response") or "").strip()
+red = [x.get("display_name") or x.get("action") for x in (d.get("denied_actions") or [])]
+if red: print("dagit/agy: reddedilen araç çağrıları: " + ", ".join(map(str, red)), file=sys.stderr)
+if d.get("status") != "SUCCESS" or not m:
+    h = (d.get("error") or "") + " " + err
+    print("dagit/agy: " + (h.strip() or "boş yanıt")[:220].replace("\n", " "), file=sys.stderr)
+    sys.exit(sinif(h) if d.get("status") != "SUCCESS" else 3)
+(t/"son.txt").write_text(m + "\n", encoding="utf-8")
+PY
+    RC=$?
+    if [ "$RC" = 0 ] && [ -n "$once" ]; then
+      local sonra; sonra=$( { git -C "$DIZIN" rev-parse HEAD; git -C "$DIZIN" status --porcelain; git -C "$DIZIN" diff; } 2>/dev/null | shasum | cut -d' ' -f1 )
+      if [ "$once" != "$sonra" ]; then
+        RC=3; printf '\n--- dagit doğrulama: ⚠ SALT OKUNUR koşuda çalışma ağacı DEĞİŞTİ. Çıktıya güvenme; `git status` ile bak. ---\n' >> "$TMP/son.txt"
+        echo "dagit/agy: ⚠ salt okunur koşuda çalışma ağacı değişti — rc=3" >&2; cat "$TMP/son.txt"
+      fi
+    fi
+    fi
+    ;;
   sonnet|sonnet-oku|haiku|opus|opus-oku)
     ef="${ef:-orta}"; local ce; case "$ef" in dusuk) ce=low;; orta) ce=medium;; yuksek) ce=high;; esac
     local sure="${SURE:-1800}" izin ek efarg=()
@@ -530,6 +610,12 @@ case "$HEDEF" in
   haiku)     ZINCIR=("haiku|${MODEL:-claude-haiku-5-5}"); [ -z "$MODEL" ] && ZINCIR+=("haiku|haiku");;   # tam kimlik tanınmazsa takma ad; gerçek model stderr'e yazılır
   opus)      ZINCIR=("opus|${MODEL:-claude-opus-5-5}");;
   opus-oku)  ZINCIR=("opus-oku|${MODEL:-claude-opus-5-5}");;
+  agy)       ZINCIR=("agy|${MODEL:-gemini-4-$AGY_AILE}")
+             [ -z "$MODEL" ] && [ "$AGY_AILE" != neon ] && ZINCIR+=("agy|gemini-4-neon")
+             ZINCIR+=("codex|gpt-6-luna");;
+  agy-oku)   ZINCIR=("agy-oku|${MODEL:-gemini-4-$AGY_AILE}")
+             [ -z "$MODEL" ] && [ "$AGY_AILE" != neon ] && ZINCIR+=("agy-oku|gemini-4-neon")
+             ZINCIR+=("codex-oku|gpt-6-luna");;
 esac
 [ "${DAGIT_YEDEK:-1}" = 0 ] && ZINCIR=("${ZINCIR[0]}")
 
@@ -585,7 +671,7 @@ for adim in "${ZINCIR[@]}"; do
     echo "dagit: $ANAH atlandı — devre kesici kapalı ($neden, $((kalan / 60)) dk daha)" >&2
     NOT="yedek: $ANAH kapalıydı"; continue
   fi
-  case "$ARKA" in codex|opencode|sonnet|opus) dizin_kapisi "$ARKA" || { RC=64; break; };; esac
+  case "$ARKA" in codex|opencode|sonnet|opus|agy) dizin_kapisi "$ARKA" || { RC=64; break; };; esac
   RC_BEKCI=""; T0=$(date +%s); KOSAN=$((KOSAN + 1))
   # 25 Eki 2026: opencode koşularının bağımsız kaydı (olay akışı + dosya farkı + süreç izi; 0 jeton, 250 MB tavan).
   # İstem değişmez; kayıt hatası koşuyu durdurmaz. Kapat: DAGIT_KAYIT=0 · Rapor: python3 ds_kayit.py rapor
