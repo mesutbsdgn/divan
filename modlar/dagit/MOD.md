@@ -8,6 +8,8 @@
 
 Yedek aynı yeteneği ve yetki sınırını korusun: kaynaklı web araştırması aramasız `ara` hedefine, medya işi kod hedefine düşmez. `dagit.sh` içindeki altyapı yedeği yalnız `rc=2|5|6` için çalışır; işin niteliği veya çıktı kalitesi nedeniyle yeniden atamayı çağıran ajan yapar. Salt incelemede `-oku` kullan, yazma işini yalnız ilgili proje köküne ver. Kullanıcı belirli bir model istediyse `dagit.sh` çağrısında `DAGIT_YEDEK=0` kullan; model erişilemiyorsa sessizce başka modele geçmeden durumu bildir.
 
+> **Görev–model tablosu** (hangi iş hangi modelde; Haiku ve Gemini 4 dahil, fiyat ve askeri içerik izniyle): [references/gorev-model-tablosu.md](references/gorev-model-tablosu.md) · terminalde `divan hedefler` · maliyet tahmini `divan maliyet`.
+
 ## 1. Metin ve web araştırması
 
 | İş | İlk seçim | Yedek / ikinci görüş | Sınır |
@@ -65,7 +67,7 @@ claude_api "$D" opus-oku -d /mutlak/proje/yolu "Mimari ve riskleri salt okunur i
 
 `opus` hedefi Opus ile yalnız `-d` projesinde yazabilir; `opus-oku` salt okunurdur. `DAGIT_YEDEK=0`, API erişimi veya model hatasında başka sağlayıcıya sessiz geçişi kapatır. Claude Code `-p` çalışırken `ANTHROPIC_API_KEY` varsa abonelik yerine bu API anahtarını kullanır; bu çağrılar Anthropic API kullanımına yazılır. Anahtar değerini isteme, yazdırma veya dosyaya kaydetme. [Claude Code kimlik bilgisi belgesi](https://code.claude.com/docs/en/env-vars).
 
-`divan dagit rapor`, Claude API tahmini kullanımını da özetler. Claude hedefi `ANTHROPIC_API_KEY` ile çalıştırıldığında her deneme, `~/.local/state/yonlendir/anthropic-api-bakiye.tsv` içindeki yerel kayda yazılır ve kalan tutar başlangıçtaki **98,00 $** üzerinden güncellenir. Claude Code JSON çıktısında gerçek maliyet alanı varsa onu, yoksa güncel modelin milyon token başına temel fiyatıyla yaklaşık tutarı kullanır. Bu kayıt Console bakiyesi değildir; `dagit.sh` dışındaki API kullanımlarını içermez. Güncel kimlik/fiyatları [Anthropic model kataloğu](https://platform.claude.com/docs/en/models/overview) üzerinden kontrol et.
+`divan dagit rapor`, Claude API tahmini kullanımını da özetler. Claude hedefi `ANTHROPIC_API_KEY` ile çalıştırıldığında her deneme, `$DIVAN_DURUM/dagit/anthropic-api-bakiye.tsv (varsayılan ~/.local/state/divan/dagit/)` içindeki yerel kayda yazılır ve kalan tutar başlangıçtaki **98,00 $** üzerinden güncellenir. Claude Code JSON çıktısında gerçek maliyet alanı varsa onu, yoksa güncel modelin milyon token başına temel fiyatıyla yaklaşık tutarı kullanır. Bu kayıt Console bakiyesi değildir; `dagit.sh` dışındaki API kullanımlarını içermez. Güncel kimlik/fiyatları [Anthropic model kataloğu](https://platform.claude.com/docs/en/models/overview) üzerinden kontrol et.
 
 > DeepSeek V4.1 Flash 1017 (`deepseek-v4.1-flash-1017`, 20 Eki 2026): V4.1 Flash'ın küçük güncellemesi. Üretici bildirimine göre akıl yürütme, kod, ajan işi ve görsel kıyaslarda belirgin iyileşme; görev süresi ve çıktı uzunluğu kısalır, yani aynı iş daha hızlı ve daha ucuz biter, performans-maliyet dengesi birden çok ajan altyapısında öne geçer. Kendi ölçümümüz bitene kadar varsayılan V4.1 Flash'tır; 1017 ikinci görüş, denetim ve hız/maliyet duyarlı işte seçilir, altyapı hatasında V4.1 Flash'a düşer.
 

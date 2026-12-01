@@ -23,6 +23,9 @@ Divan, eskiden ayrı duran üç sistemin (`dagit`, `tur`, `skill-koru`) tek çat
 | 🩺 | **doktor** | `doctor` | Kurulumu, güvenlik kapılarını ve model araçlarını denetler; neden ve çözüm yazar | `divan doktor` |
 | 📋 | **isler** | `jobs` | Devredilen işleri izler; **düşen** işi yakalar | `divan isler` · `divan bekle ID` |
 | ⚖️ | **karar / hakem** | `decision` | Modeller çeliştiğinde kalıcı karar defteri | `divan karar ara profil` |
+| 🗺️ | **hedefler** | `targets` | Hangi iş hangi modelde: fiyat, askeri içerik izni, güçlü yönler (Haiku ve Gemini 4 dahil) | `divan hedefler` |
+| 💲 | **maliyet** | `cost` | Kayıtlardan API eşdeğeri maliyet; abonelik/kota işleri ayrı gösterilir | `divan maliyet --gun 30` |
+| ✅ | **sinav** | `test` | Tek test kapısı; ağaç tanımı `tests/agac.json` | `divan sinav --hizli` |
 | ⬆️ | **guncelle** | `update` | GitHub'da yeni sürüm olunca bildirir, tek komutla günceller | `divan guncelle` |
 
 > [!IMPORTANT]
@@ -54,6 +57,7 @@ divan dagit codex -d ~/proje -e yuksek "hatayı bul"    # GPT Luna
 divan dagit sol-oku -m gpt-6.2-sol -d . "kritik inceleme"   # GPT Sol 6.2, salt okunur
 divan dagit opus-oku -d . "mimari karar belgesi yaz"   # Claude Opus 5.5, salt okunur
 divan dagit neon-oku -d . "DX incelemesi"              # Gemini 4 Neon, salt okunur
+divan dagit carbon -d . "iş akışını otomatikleştir"   # Gemini 4 Carbon (iş akışı otomasyonu)
 
 divan isler                       # ✓ bitti · ✗ hata (nedenli) · ■ kesildi · ⚠ dustu
 divan bekle 20261201-101035-ab12 --sure 900      # bitince işin çıkış koduyla döner (124 süre, 125 düştü)
@@ -79,8 +83,11 @@ divan ─┬─ dagit  ──▶ içerik sınıfı (askeri?) ─▶ sır taramas
 ## ✅ Testler
 
 ```bash
-python3 -I -m pytest -q tests                          # başlatıcı, işler, güncelleme, doktor, yapı (41)
-(cd modlar/dagit && python3 -I -m pytest -q tests)     # dagit: yönlendirme, güvenlik kapıları, devre kesici (563)
+divan sinav --hizli       # ≈40 sn: çekirdek + güvenlik/katalog + kapı kiti + koru + doktor
+divan sinav               # hepsi (≈4 dk); divan sinav --modul dagit | --liste
+# tek tek:
+python3 -I -m pytest -q tests                          # başlatıcı, işler, güncelleme, doktor, ağaç bekçisi, kapı (63)
+(cd modlar/dagit && python3 -I -m pytest -q tests)     # dagit: yönlendirme, katalog, hata sınıfı, terimler, güvenlik kapıları (657)
 python3 -I modlar/dongu/kapilar/kapsam_test.py         # kapı kiti (40/40)
 divan dongu sinav --dongu                              # sahte projede döngü sınavı (74)
 divan koru oz-test                                     # zehirli örnekte prompt injection yakalanır
@@ -93,6 +100,7 @@ Gerçek modelle sınama kayıtları: [`tests/gercek-model-testi-20261201.md`](te
 ```
 divan, diwan, divan.cmd   başlatıcılar (bash / Windows)        SKILL.md, AGENTS.md   ajanların okuduğu belgeler
 lib/divan.py              Python arka ucu (doktor, işler…)     kararlar/             kalıcı karar defteri
+lib/sinav.py              `divan sinav` test kapısı            tests/agac.json       TÜM dosya ağacının tanımı + suitler
 modlar/dagit/             görev yönlendirme + güvenlik kapıları  modlar/dongu/          geliştirme döngüsü
 modlar/koru/              skill taraması (SkillSpector)         kur.sh, kur.ps1       kurulum
 ```

@@ -742,6 +742,22 @@ def doktor(a, cikis=True):
         r.ok("yönlendirme kuralları geçerli JSON")
     except Exception as e:  # noqa
         r.hata_("yönlendirme kuralları okunamadı", str(e)[:100], "git checkout -- modlar/dagit/references")
+    # Katalog tutarlılığı: kural JSON şeması + dagit.sh hedefleri, her hedefin modeli modeller.json'da çözülüyor mu
+    rc, out, err = calistir([sys.executable, "-I", str(ROOT / "modlar/dagit/references/yonlendirme_denetle.py")], zaman=20)
+    (r.ok("hedef kataloğu: kurallar dagit.sh ile uyumlu") if rc == 0 else
+     r.hata_("hedef kataloğu tutarsız", (out + err).strip().splitlines()[-1][:140] if (out + err).strip() else f"rc={rc}",
+             "modlar/dagit/references/yonlendirme_denetle.py çıktısına bak; dagit.sh ile yonlendirme-kurallari.json'u eşitle"))
+    try:
+        sys.path.insert(0, str(ROOT / "modlar/dagit"))
+        import katalog
+        kur = katalog.kurallar()
+        cozulmeyen = [ad for ad, k in kur["hedefler"].items() if k.get("tur") == "dagit" and not all(katalog.hedef_modelleri(k))]
+        (r.ok(f"model kataloğu: {len(kur['hedefler'])} hedefin modeli çözülüyor, askeri izinli {len(katalog.askeri_izinli_hedefler())} hedef")
+         if not cozulmeyen else r.hata_("modeli katalogda olmayan hedefler: " + ", ".join(cozulmeyen[:5]),
+                                         "fiyat/askeri içerik izni bilinemez; icerik kapısı bu hedefi KAPALI sayar",
+                                         "modlar/dagit/references/modeller.json içine ekle"))
+    except Exception as e:  # noqa
+        r.hata_("model kataloğu yüklenemedi", f"{type(e).__name__}: {e}", "git -C KÖK status; divan guncelle")
     rc, _, _ = calistir([sys.executable, str(ROOT / "modlar/dagit/dagit_yardim.py")], zaman=10)
     (r.ok("dagit_yardim.py çalışıyor") if rc in (0, 64) else r.hata_("dagit_yardim.py çalışmıyor", f"rc={rc}", "python3 modlar/dagit/dagit_yardim.py komutunu elle çalıştır"))
     arka = {"bl": ("Alibaba CLI (DeepSeek/Qwen hedefleri)", ["bl"]), "codex": ("GPT hedefleri (codex/sol)", ["codex-app", "codex"]),
@@ -763,6 +779,21 @@ def doktor(a, cikis=True):
             r.bilgi(f"{k} bu makinede yok → {ne} çalışmaz (başka hedefler etkilenmez)")
     if len(eksik) == len(arka):
         r.hata_("hiçbir model CLI'ı kurulu değil", "dagit hiçbir hedefe görev gönderemez", "en az birini kur: claude, codex, agy, opencode ya da bl")
+
+    agy_yolu = bul("agy")
+    if derin and agy_yolu:
+        rc, out, _ = calistir([agy_yolu, "models"], zaman=40)
+        if rc == 0:
+            for aile in ("neon", "carbon", "hydrogen", "argon"):
+                var = f"gemini-4-{aile}" in out
+                if not var and aile == "argon":   # bilinen durum (karar K3): Argon yok, dagit Neon'a düşer
+                    r.bilgi("agy: Gemini 4 Argon model listesinde yok (bilinen; divan dagit argon Neon'a düşer, karar K3)")
+                    continue
+                (r.ok(f"agy: Gemini 4 {aile.capitalize()} listede") if var else
+                 r.uyar(f"agy: Gemini 4 {aile.capitalize()} model listesinde yok", f"divan dagit {aile if aile != 'hydrogen' else 'hidrojen'} hedefi Neon'a düşer",
+                        "Antigravity'yi güncelle ya da bu hedefi kullanma"))
+        else:
+            r.bilgi(f"agy models çalışmadı (rc={rc}); Gemini model listesi denetlenemedi")
 
     r.bolum("dongu (geliştirme döngüsü)")
     tur = ROOT / "modlar/dongu/bin/tur"

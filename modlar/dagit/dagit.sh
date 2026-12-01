@@ -34,9 +34,10 @@
 #   opus-oku   Claude Opus 5.5, SALT OKUNUR — kritik inceleme ve ikinci görüş.
 #              Claude API kredisi için ANTHROPIC_API_KEY'i Keychain'den tek çağrılık ver; SKILL.md örneği.
 #   neon       Antigravity (agy) + Gemini 4 Neon — Antigravity'nin VARSAYILAN hedefi; `agy` aynı şeydir. Yazma yalnız -d içinde.
-#   argon      Antigravity (agy) + Gemini 4 Argon. Yazma yalnız -d içinde.
+#   argon      Antigravity (agy) + Gemini 4 Argon. Yazma yalnız -d içinde (agy model listesinde yoksa Neon'a düşer).
+#   carbon     Antigravity (agy) + Gemini 4 Carbon (low|medium|high; xhigh yok). İş akışı otomasyonunda önde (AutomationBench 53,9). Yazma yalnız -d içinde.
 #   hidrojen   Antigravity (agy) + Gemini 4 Hydrogen (`hydra` da olur). Yazma yalnız -d içinde.
-#   neon-oku / argon-oku / hidrojen-oku   aynı modeller, SALT OKUNUR (agy plan kipi + yalnız git log/diff/grep/status, ls).
+#   neon-oku / argon-oku / carbon-oku / hidrojen-oku   aynı modeller, SALT OKUNUR (agy plan kipi + yalnız git log/diff/grep/status, ls).
 #              Efor model adına eklenir (-e dusuk|orta|yuksek|xhigh → -low|-medium|-high|-xhigh; Argon'da en çok high).
 #              Kota Google hesabındandır (Claude/GPT/Alibaba'dan ayrı). Yedek: Neon, sonra Luna.
 #   glm|kimi|k3 İKİNCİL (Ollama kotası düşük): kod hedefi + OpenCode + Ollama Cloud modeli —
@@ -74,13 +75,12 @@ VARSAYILAN_DSK="qwen-token-plan/deepseek-v4.1-flash"
 # çıktı ve daha kısa koşu süresi (üretici bildirimi). Kendi ölçümümüz gelene kadar varsayılan değil,
 # kod17 / kod17-oku hedefleri ya da -m 1017 ile seçilir; altyapı hatasında V4.1 Flash'a düşer.
 DSK_1017="qwen-token-plan/deepseek-v4.1-flash-1017"
-# 12 Kas 2026: Alibaba Token Plan'a iki Qwen amiral modeli. Sınandı (HTTP 200, OpenCode + OpenClaw):
-# metin + görsel + araç çağrısı. qwen4-max-preview yalnız Token Plan'da ve ÖNİZLEME: 25 Kas 2026 24:00
-# (UTC+8) sonra emekliye ayrılır (alibabacloud.com/help/en/model-studio/qwen4-max-preview); o tarihten
-# sonra q4 kendiliğinden qwen3.8-max'e döner. Varsayılan değiller: q4 / qmax hedefleri ya da -m q4|qmax.
+# 12 Kas 2026: Alibaba Token Plan'a Qwen amiral modelleri eklendi. qwen4-max-preview ÖNİZLEMESİ 25 Kas 2026'da emekli oldu:
+# q4 hedefi/-m q4 ve eski qwen4-max-preview adı artık qwen3.8-max'e gider (eski ad kabul edilir, uyarı verir).
+# Varsayılan değiller: q4 / qmax hedefleri ya da -m q4|qmax.
 QWEN_MAX="qwen-token-plan/qwen3.8-max"
-QWEN4_ON="qwen-token-plan/qwen4-max-preview"
-if [ "$(TZ=Asia/Shanghai date +%Y%m%d)" -gt 20261125 ]; then QWEN4="$QWEN_MAX"; else QWEN4="$QWEN4_ON"; fi
+QWEN4_ESKI="qwen-token-plan/qwen4-max-preview"
+QWEN4="$QWEN_MAX"
 # tr_TR yerel ayarında GNU grep/sed'in [a-z] aralığı 'i'yi kapsamaz; sıralamayı C'ye al (UTF-8 kalır).
 [ -z "${LC_ALL:-}" ] && export LC_COLLATE=C.UTF-8
 
@@ -197,6 +197,8 @@ case "$HEDEF" in
   agy-oku|neon-oku)           HEDEF=agy-oku; AGY_AILE=neon;;
   argon)                      HEDEF=agy;     AGY_AILE=argon;;
   argon-oku)                  HEDEF=agy-oku; AGY_AILE=argon;;
+  carbon)                     HEDEF=agy;     AGY_AILE=carbon;;
+  carbon-oku)                 HEDEF=agy-oku; AGY_AILE=carbon;;
   hidrojen|hydra)             HEDEF=agy;     AGY_AILE=hydrogen;;
   hidrojen-oku|hydra-oku)     HEDEF=agy-oku; AGY_AILE=hydrogen;;
 esac
@@ -204,12 +206,12 @@ AGY_AILE="${AGY_AILE:-}"
 [ "$MODEL" = 1017 ] && MODEL="$DSK_1017"
 [ "$MODEL" = q4 ] && MODEL="$QWEN4"
 [ "$MODEL" = qmax ] && MODEL="$QWEN_MAX"
-[ "$MODEL" = "$QWEN4_ON" ] && [ "$QWEN4" != "$QWEN4_ON" ] && { echo "dagit: qwen4-max-preview önizlemesi bitti (25 Kas 2026) → qwen3.8-max" >&2; MODEL="$QWEN_MAX"; }
+[ "$MODEL" = "$QWEN4_ESKI" ] && { echo "dagit: qwen4-max-preview önizlemesi bitti (25 Kas 2026) → qwen3.8-max" >&2; MODEL="$QWEN_MAX"; }
 case "$EFOR" in ""|dusuk|orta|yuksek|xhigh|max) ;; *) echo "dagit: -e dusuk|orta|yuksek|xhigh|max olmalı" >&2; exit 64;; esac
 case "$EFOR" in
   xhigh|max)
     case "$HEDEF" in oto|codex|codex-oku|sol|sol-oku|agy|agy-oku) ;;
-      *) echo "dagit: -e xhigh|max yalnız oto-kod/oto/codex/codex-oku/sol/sol-oku ve agy (neon/argon/hidrojen) hedeflerinde kullanılabilir" >&2; exit 64;;
+      *) echo "dagit: -e xhigh|max yalnız oto-kod/oto/codex/codex-oku/sol/sol-oku ve agy (neon/argon/carbon/hidrojen) hedeflerinde kullanılabilir" >&2; exit 64;;
     esac;;
 esac
 
@@ -394,26 +396,22 @@ kos(){
     local brc=$?
     if [ $brc -ge 124 ] && [ $brc -le 126 ]; then RC=6; else
     grep -vE '^\[(diagnostic|model-fallback)' "$TMP/ham.txt" | sed -n '/^{/,$p' > "$TMP/cevap.json"
-    python3 - "$TMP" <<'PY'
-import json, sys, pathlib, re
+    DAGIT_KOK="$KOK" python3 - "$TMP" <<'PY'
+import json, os, sys, pathlib, re
+sys.path.insert(0, os.environ["DAGIT_KOK"])
+from hata_sinifi import siniflandir, dis_kod
 t = pathlib.Path(sys.argv[1])
 try: d = json.loads((t/"cevap.json").read_text(encoding="utf-8"))
 except Exception as e:
     h = (t/"err").read_text(errors="replace").lower() if (t/"err").exists() else ""
     print(f"dagit/ara: ayrıştırılamadı ({e})", file=sys.stderr)
-    if any(w in h for w in ("econnrefused", "gateway", "timed out", "timeout")): sys.exit(6)
-    sys.exit(3)
+    sys.exit(dis_kod(siniflandir(h)) if siniflandir(h) != 3 else 3)
 meta = d.get("result", {}).get("meta", {})
 if "incomplete_turn" in json.dumps(meta) or "timeoutPhase" in json.dumps(meta): sys.exit(6)
 if d.get("status") not in ("ok", "completed"):
     h = json.dumps(d.get("error", d)).lower()
     print(f"dagit/ara: status={d.get('status')!r} {h[:200]}", file=sys.stderr)
-    if "timeout" in h or "timed out" in h or "econnrefused" in h: sys.exit(6)
-    if re.search(r'(?<!\d)529(?!\d)', h) or "overloaded_error" in h: sys.exit(6)
-    if re.search(r'(?<!\d)(?:500|502|503|504)(?!\d)', h): sys.exit(6)
-    if any(w in h for w in ("quota", "rate limit", "usage limit", "429", "insufficient", "at capacity")): sys.exit(2)
-    if any(w in h for w in ("unauthorized", "authenticate", "api key", "401", "403")): sys.exit(5)
-    sys.exit(3)
+    sys.exit(dis_kod(siniflandir(h)))
 metin = "\n".join(p.get("text", "") for p in d["result"].get("payloads", []) if p.get("text")).strip()
 if not metin: print("dagit/ara: boş yanıt", file=sys.stderr); sys.exit(3)
 (t/"son.txt").write_text(metin + "\n", encoding="utf-8")
@@ -442,8 +440,10 @@ PY
       RC=6; [ $orc = 125 ] && RC_BEKCI=125; [ $orc = 126 ] && RC_BEKCI=126
       echo "dagit/kod: bekçi durdurdu — $(cat "$TMP/neden" 2>/dev/null); son adım: $(grep -o 'message=[^ ]*\( [a-z.]*=[^ ]*\)\{0,1\}' "$TMP/err" | tail -1)" >&2
     else
-    ORC=$orc python3 - "$TMP" <<'PY'
+    ORC=$orc DAGIT_KOK="$KOK" python3 - "$TMP" <<'PY'
 import json, os, sys, pathlib, re
+sys.path.insert(0, os.environ["DAGIT_KOK"])
+from hata_sinifi import siniflandir, dis_kod
 t = pathlib.Path(sys.argv[1]); metin, hatalar, gir, cik = [], [], 0, 0
 for s in open(t/"olay.jsonl", encoding="utf-8", errors="replace"):
     s = s.strip()
@@ -459,11 +459,7 @@ for s in open(t/"olay.jsonl", encoding="utf-8", errors="replace"):
 (t/"tok").write_text(f"{gir} {cik}\n")
 if hatalar:
     h = " ".join(hatalar).lower(); print("dagit/kod: " + hatalar[0][:200], file=sys.stderr)
-    if re.search(r'(?<!\d)529(?!\d)', h) or "overloaded_error" in h: sys.exit(6)
-    if re.search(r'(?<!\d)(?:500|502|503|504)(?!\d)', h) or any(w in h for w in ("timeout", "timed out", "econnreset", "socket hang up")): sys.exit(6)
-    if any(w in h for w in ("quota", "rate limit", "usage limit", "429", "insufficient", "at capacity")): sys.exit(2)
-    if any(w in h for w in ("api key", "api-key", "401", "403", "unauthorized")): sys.exit(5)
-    sys.exit(3)
+    sys.exit(dis_kod(siniflandir(h)))
 m = "\n".join(metin).strip()
 if not m:
     print("dagit/kod: ajan son mesaj üretmedi — değişiklikleri git status/diff ile kontrol et", file=sys.stderr); sys.exit(3)
@@ -506,11 +502,7 @@ PY
       local olay m; olay=$(grep -aE '^\{"type":"(error|turn\.failed)"' "$TMP/olay.jsonl" | tail -2)
       if [ "$orc" != 0 ] || [ -n "$olay" ]; then
         m="$olay $(grep -aiE 'error|fail' "$TMP/err" | grep -v codex_memories | tail -3)"
-        if printf '%s' "$m" | grep -qiE '(^|[^0-9])529([^0-9]|$)|overloaded_error|overloaded'; then RC=6
-        elif printf '%s' "$m" | grep -qiE 'usage limit|rate.?limit|quota|429|too many requests|at capacity'; then RC=2
-        elif printf '%s' "$m" | grep -qiE 'not logged in|login required|unauthorized|401|refresh token'; then RC=5
-        elif printf '%s' "$m" | grep -qiE 'stream disconnected|timed out|timeout|connection|(^|[^0-9])(500|502|503|504)([^0-9]|$)'; then RC=6
-        else RC=3; fi
+        RC=$(printf '%s' "$m" | python3 "$KOK/hata_sinifi.py" --dis)
         echo "dagit/codex: $(printf '%s' "$m" | tr '\n' ' ' | cut -c1-250)" >&2
       elif [ -s "$TMP/son.txt" ]; then RC=0
       else echo "dagit/codex: son mesaj yok" >&2; RC=3; fi
@@ -519,8 +511,8 @@ PY
   agy|agy-oku)
     # Antigravity başsız koşu. mdl = "gemini-4-<aile>" (efor eki burada eklenir) ya da -m ile verilen tam kimlik.
     ef="${ef:-orta}"; local ae; case "$ef" in dusuk) ae=low;; orta) ae=medium;; yuksek) ae=high;; xhigh|max) ae=xhigh;; esac
-    case "$mdl" in *-argon) [ "$ae" = xhigh ] && ae=high;; esac   # Argon'da xhigh katmanı yok
-    case "$mdl" in *-low|*-medium|*-high|*-xhigh) ;; gemini-4-neon|gemini-4-argon|gemini-4-hydrogen) mdl="$mdl-$ae";; esac
+    case "$mdl" in *-argon|*-carbon) [ "$ae" = xhigh ] && ae=high;; esac   # Argon ve Carbon'da xhigh katmanı yok (agy models: low|medium|high)
+    case "$mdl" in *-low|*-medium|*-high|*-xhigh) ;; gemini-4-neon|gemini-4-argon|gemini-4-carbon|gemini-4-hydrogen) mdl="$mdl-$ae";; esac
     MDL="$mdl"
     local sure="${SURE:-1800}" ek izin=()
     [ -x "$AGY_BIN" ] || { echo "dagit: agy komutu yok ($AGY_BIN). Antigravity'yi aç ya da DAGIT_AGY_BIN ver." >&2; RC=5; return; }
@@ -542,8 +534,10 @@ PY
     local arc=$?
     if [ $arc -ge 124 ] && [ $arc -le 126 ]; then RC=6; echo "dagit/agy: bekçi durdurdu — $(cat "$TMP/neden" 2>/dev/null)" >&2
     else
-    python3 - "$TMP" <<'PY'
-import json, sys, pathlib
+    DAGIT_KOK="$KOK" python3 - "$TMP" <<'PY'
+import json, os, sys, pathlib
+sys.path.insert(0, os.environ["DAGIT_KOK"])
+from hata_sinifi import siniflandir, dis_kod
 t = pathlib.Path(sys.argv[1])
 ham = (t/"cevap.json").read_text(encoding="utf-8", errors="replace") if (t/"cevap.json").exists() else ""
 err = (t/"err").read_text(errors="replace") if (t/"err").exists() else ""
@@ -552,11 +546,7 @@ for satir in reversed([x for x in ham.splitlines() if x.strip().startswith("{")]
     try: d = json.loads(satir); break
     except Exception: continue
 def sinif(h):
-    h = h.lower()
-    if any(w in h for w in ("quota", "rate limit", "usage limit", "429", "resource_exhausted", "at capacity", "too many requests")): return 2
-    if any(w in h for w in ("not logged in", "login required", "unauthenticated", "unauthorized", "401", "sign in", "not recognized as a known model")): return 5
-    if any(w in h for w in ("timed out", "timeout", "connection", "unavailable", "overloaded", " 500", " 502", " 503", " 504")): return 6
-    return 3
+    return dis_kod(siniflandir(h))
 if d is None:
     print("dagit/agy: yanıt ayrıştırılamadı " + (err or ham)[:200].replace("\n", " "), file=sys.stderr); sys.exit(sinif(err + " " + ham))
 u = d.get("usage") or {}
@@ -645,11 +635,9 @@ case "$HEDEF" in
              [ -z "$MODEL" ] && ZINCIR+=("openclaw|qwen-ek-saglayici/deepseek-v4.1-flash" "openclaw|qwen-token-plan/qwen3.8-flash");;
   kod)       ZINCIR=("opencode|${MODEL:-$VARSAYILAN_DSK}")
              [ "${MODEL:-}" = "$DSK_1017" ] && ZINCIR+=("opencode|$VARSAYILAN_DSK")
-             [ "${MODEL:-}" = "$QWEN4_ON" ] && ZINCIR+=("opencode|$QWEN_MAX")
              ZINCIR+=("codex|gpt-6-luna");;
   kod-oku)   ZINCIR=("opencode-oku|${MODEL:-$VARSAYILAN_DSK}")
              [ "${MODEL:-}" = "$DSK_1017" ] && ZINCIR+=("opencode-oku|$VARSAYILAN_DSK")
-             [ "${MODEL:-}" = "$QWEN4_ON" ] && ZINCIR+=("opencode-oku|$QWEN_MAX")
              ZINCIR+=("codex-oku|gpt-6-luna");;
   codex)     if [ "$SOL" = 1 ]; then ZINCIR=("codex|${MODEL:-gpt-6.1-sol}" "codex|gpt-6-luna" "opencode|$VARSAYILAN_DSK")
              else ZINCIR=("codex|${MODEL:-gpt-6-luna}" "opencode|$VARSAYILAN_DSK"); fi;;

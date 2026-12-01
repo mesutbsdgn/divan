@@ -23,6 +23,9 @@ Diwan merges three formerly separate systems (`dagit`, `tur`, `skill-koru`) into
 | 🩺 | **doctor** | `doktor` | Checks install, security gates and model CLIs; prints cause and fix | `diwan doctor` |
 | 📋 | **jobs** | `isler` | Tracks delegated jobs and catches **dropped** ones | `diwan jobs` · `diwan wait ID` |
 | ⚖️ | **decision / arbiter** | `karar / hakem` | Permanent decision ledger when models contradict each other | `diwan decision ...` |
+| 🗺️ | **targets** | `hedefler` | Which job suits which model: price, military-content permission, strengths (Haiku and Gemini 4 included) | `diwan targets` |
+| 💲 | **cost** | `maliyet` | API-equivalent cost from the job records; subscription/quota work is shown separately | `diwan cost --gun 30` |
+| ✅ | **test** | `sinav` | One test gate; the whole file tree is defined in `tests/agac.json` | `diwan test --hizli` |
 | ⬆️ | **update** | `guncelle` | Notifies you of a new GitHub release and updates in one command | `diwan update` |
 
 > [!IMPORTANT]
@@ -54,6 +57,7 @@ diwan route codex -d ~/project -e yuksek "find the bug"    # GPT Luna
 diwan route sol-oku -m gpt-6.2-sol -d . "critical review"  # GPT Sol 6.2, read-only
 diwan route opus-oku -d . "write an architecture decision" # Claude Opus 5.5, read-only
 diwan route neon-oku -d . "DX review"                      # Gemini 4 Neon, read-only
+diwan route carbon -d . "automate this workflow"           # Gemini 4 Carbon (workflow automation)
 
 diwan jobs                         # ✓ done · ✗ failed (with reason) · ■ interrupted · ⚠ dropped
 diwan wait 20261201-101035-ab12 --sure 900   # returns the job's exit code (124 timeout, 125 dropped)
@@ -79,8 +83,11 @@ divan ─┬─ route ──▶ content class (military?) ─▶ secret scan (fa
 ## ✅ Tests
 
 ```bash
-python3 -I -m pytest -q tests                          # launcher, jobs, update, doctor, structure (41)
-(cd modlar/dagit && python3 -I -m pytest -q tests)     # route: routing, security gates, circuit breaker (563)
+diwan test --hizli       # ~40 s: core + security/catalog + gate kit + guard + doctor
+diwan test               # everything (~4 min); diwan test --modul dagit | --liste
+# one by one:
+python3 -I -m pytest -q tests                          # launcher, jobs, update, doctor, tree guard, gate (63)
+(cd modlar/dagit && python3 -I -m pytest -q tests)     # route: routing, catalog, error classes, terms, security gates (657)
 python3 -I modlar/dongu/kapilar/kapsam_test.py         # gate kit (40/40)
 diwan loop test --dongu                               # loop exam on a fake project (74)
 diwan guard oz-test                                    # poisoned sample must be caught
@@ -93,6 +100,7 @@ Real-model test records: [`tests/gercek-model-testi-20261201.md`](tests/gercek-m
 ```
 divan, diwan, divan.cmd   launchers (bash / Windows)          SKILL.md, AGENTS.md   documents agents read
 lib/divan.py              Python backend (doctor, jobs…)       kararlar/             permanent decision ledger
+lib/sinav.py              `diwan test` gate                    tests/agac.json       definition of the WHOLE file tree + suites
 modlar/dagit/             routing + security gates              modlar/dongu/          development loop
 modlar/koru/              skill scanner (SkillSpector)          kur.sh, kur.ps1       installers
 ```

@@ -36,24 +36,9 @@ NEDEN = {2: "kota", 5: "kimlik/oturum", 6: "süre aşımı", 121: "model kimliğ
 
 # ----------------------------------------------------------------- Claude hata sınıflandırması
 def siniflandir_claude(metin):
-    """Claude CLI/API hata metnini heredoc çıkış koduna çevirir (tek kaynak).
-    Dönüş: 8 = API bakiyesi bitti (divan dagit rc 2 + devre kodu 122), 6 = altyapı/aşırı yük,
-    2 = kota/hız sınırı, 5 = kimlik/oturum, 7 = model kimliği CLI'da tanınmadı (rc 5 + devre kodu 121,
-    yalnız 10 dk kapanır), 3 = görev hatası. Sıra önemli: 'unrecognized_model' uyarısı her çağrının
-    stderr'inde bulunabilir; bu yüzden gerçek hata sözcükleri önce, tanınmama en sonda aranır."""
-    h = (metin or "").lower()
-    if any(w in h for w in ("credit balance", "insufficient credit", "insufficient_quota", "billing")):
-        return 8
-    if re.search(r'(?<!\d)(?:500|502|503|504|529)(?!\d)', h) or "overloaded" in h or "econnreset" in h:
-        return 6
-    if any(w in h for w in ("rate limit", "usage limit", "quota", "429", "at capacity")):
-        return 2
-    if any(w in h for w in ("login", "unauthorized", "401", "403", "permission_error", "api key",
-                            "oauth", "authenticate", "session expired")):
-        return 5
-    if "unrecognized_model" in h:
-        return 7
-    return 3
+    """Geriye dönük ad: tek sınıflandırıcıya (hata_sinifi) devreder. 8 bakiye, 7 model tanınmadı, 6 geçici, 5 kimlik, 2 kota, 3 görev."""
+    import hata_sinifi
+    return hata_sinifi.siniflandir(metin)
 
 
 def _grubu_durdur(pr):

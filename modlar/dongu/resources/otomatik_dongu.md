@@ -59,7 +59,7 @@ profilini taşır; başlatıcı profili yükler.
 ```bash
 divan dongu baslat --liste              # tanımlı projeler ve worktree durumları
 divan dongu baslat ORNEK_PROJE 2        # adıyla, 2 tur
-tur-baslat 2                    # bulunduğun dizinden projeyi tespit eder
+divan dongu baslat 2          # bulunduğun dizinden projeyi tespit eder
 divan dongu baslat --kontrol ORNEK_PROJE # profili doğrula, döngüyü BAŞLATMA
 ```
 

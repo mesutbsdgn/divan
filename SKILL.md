@@ -9,7 +9,7 @@ description: >-
   EN: One command to delegate work to the right model (route), run the unattended multi-agent dev loop (loop) and scan
   skills for malware/prompt injection (guard). Works from any AI agent. Use when work should be handed to a cheaper or
   better-suited model, or a second opinion is needed.
-version: "0.2.1"
+version: "0.3.0"
 metadata:
   author: mesutbsdgn
   tags: [routing, delegation, multi-agent, loop, security, divan, diwan]
@@ -26,7 +26,7 @@ Tek giriş: **`divan <mod> …`** (`diwan` aynı komuttur). Eski adlar (`dagit`,
 | **dongu** | loop | Çok ajanlı geliştirme döngüsü (uygulayıcı + inceleyici, faz kapıları, proje profilleri) | `divan dongu liste` · `divan dongu baslat PROJE` · `divan dongu doktor` |
 | **koru** | guard | Skill/eklenti güvenlik taraması (NVIDIA SkillSpector, yalıtılmış) | `divan koru tara [YOL…]` · `divan koru tek YOL` · `divan koru oz-test` |
 
-Yönetim: `divan doktor` · `divan isler` · `divan izle ID` · `divan bekle ID` · `divan karar …` · `divan hakem …` · `divan guncelle` · `divan kur` · `divan yardim`. Her moda `--help` verilebilir.
+Yönetim: `divan doktor` · `divan isler` · `divan izle ID` · `divan bekle ID` · `divan karar …` · `divan hakem …` · `divan hedefler` (hangi iş hangi modelde, fiyat, askeri izin) · `divan maliyet` · `divan sinav` · `divan guncelle` · `divan kur` · `divan yardim`. Her moda `--help` verilebilir.
 Model seçimi tabloları ve efor kuralları: `modlar/dagit/MOD.md`, hedef ayrıntısı `modlar/dagit/references/targets.md`; döngü: `modlar/dongu/MOD.md`.
 
 ## DEĞİŞMEZ KURALLAR

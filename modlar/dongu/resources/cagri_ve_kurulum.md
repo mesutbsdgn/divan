@@ -139,7 +139,7 @@ Varsayılan inceleyici 5.35.0'dan beri `claude-inceleyici.sh` (eskiden dosya yaz
 `openclaw.sh`); doktor `openclaw.sh` inceleyiciyi ve envanterde olmayan modeli **HATA** sayar.
 
 Ek bayraklar olduğu gibi geçer: `--arkaplan` · `--dk <dk>` · `--kontrol` · `--zorla`.
-Eski adlar (`tur-baslat`, `tur-doktor`) çalışmaya devam eder.
+Eski adlar (`tur`, `tur-baslat`, `tur-doktor`) KALDIRILDI; tek giriş `divan dongu …`.
 
 > [!WARNING]
 > Bir ajanın **sohbetine** `divan dongu baslat` yazmak ile o ajanın **kabuğunda** çalıştırmak farklıdır.

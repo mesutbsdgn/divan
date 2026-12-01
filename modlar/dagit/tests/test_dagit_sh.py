@@ -16,7 +16,8 @@ import sys
 import pytest
 
 KOK = pathlib.Path(__file__).resolve().parent.parent
-KAYNAKLAR = ("dagit.sh", "dagit_yardim.py", "sir_tara.py", "icerik_sinifi.py")
+KAYNAKLAR = ("dagit.sh", "dagit_yardim.py", "sir_tara.py", "icerik_sinifi.py", "hata_sinifi.py", "katalog.py")
+REFERANSLAR = ("yonlendirme-kurallari.json", "modeller.json")
 
 # dagit_yardim.py YENI_BASLIK ile birebir aynı olmalı (kayit-gocu bozulmasın).
 YENI_BASLIK = ["tarih", "hedef", "model", "dizin", "sure_sn", "rc",
@@ -208,6 +209,9 @@ class Ortam:
             d.mkdir(parents=True, exist_ok=True)
         for ad in KAYNAKLAR:
             shutil.copy2(KOK / ad, self.repo / ad)
+        (self.repo / "references").mkdir(exist_ok=True)
+        for ad in REFERANSLAR:
+            shutil.copy2(KOK / "references" / ad, self.repo / "references" / ad)
         self.fake = self.bin / "_sahte.py"
         self.fake.write_text(SAHTE_KAYNAK, encoding="utf-8")
         self.fake.chmod(0o755)

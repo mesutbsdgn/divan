@@ -4,7 +4,7 @@
 #   divan dagit  …   (route)  görevi uygun modele yönlendir/devret
 #   divan dongu  …   (loop)   çok ajanlı geliştirme döngüsü
 #   divan koru   …   (guard)  skill/eklenti güvenlik taraması
-#   divan doktor | isler | izle | bekle | karar | hakem | guncelle | kur | surum | yardim
+#   divan doktor | isler | izle | bekle | karar | hakem | hedefler | maliyet | sinav | guncelle | kur | surum | yardim
 #
 # Eski adlar (dagit, tur, tur-baslat, skill-koru) KALDIRILDI; tek giriş budur.
 set -uo pipefail
@@ -57,6 +57,9 @@ YÖNETİM
   divan hakem DOSYA… [--model opus-oku]     model çıktıları arasındaki çelişkileri çalışma kâğıdına döker
   divan guncelle [--kontrol]                GitHub'daki son sürüme güncelle
   divan kur [--kuru] [--eski-sil]           ajan uygulamalarına ve PATH'e bağla
+  divan hedefler [--md]                     hedef ve model tablosu (fiyat, askeri içerik izni, güçlü yönler; Haiku ve Gemini 4 dahil)
+  divan maliyet [--gun N] [--hedef H]       kayıtlardan API eşdeğeri maliyet · divan maliyet --tahmin GİRDİ ÇIKTI
+  divan sinav [--hizli|--modul M|--liste]   tek test kapısı (tests/agac.json: ağaç + suitler)
   divan yollar | surum | yardim
 
 Her moda -h/--help verilebilir (ör. divan dagit --help). diwan = divan; mod adları İngilizce de olur:
@@ -118,11 +121,14 @@ case "$mode" in
   guncelle|update)  exec "$PY" "$LIB" guncelle "$@" ;;
   kur|install)      exec "$PY" "$LIB" kur "$@" ;;
   yollar|paths)     exec "$PY" "$LIB" yollar "$@" ;;
+  hedefler|targets) exec "$PY" "$ROOT/modlar/dagit/katalog.py" hedefler "$@" ;;
+  maliyet|cost)     exec "$PY" "$ROOT/modlar/dagit/katalog.py" maliyet "$@" ;;
+  sinav|test)       exec "$PY" "$ROOT/lib/sinav.py" "$@" ;;
   surum|version|--version) echo "divan $VERSION" ;;
   yardim|help|-h|--help) usage ;;
   dagit.sh|tur|tur-baslat|tur-doktor|skill-koru|yonlendir)
     echo "divan: '$mode' eski bir addır ve kaldırıldı. Kullan: divan dagit | dongu | koru (bkz. divan yardim)" >&2; exit 2 ;;
   *)
-    echo "divan: bilinmeyen mod '$mode'. Modlar: dagit (route) | dongu (loop) | koru (guard); yönetim: doktor isler izle bekle karar hakem guncelle kur" >&2
+    echo "divan: bilinmeyen mod '$mode'. Modlar: dagit (route) | dongu (loop) | koru (guard); yönetim: doktor isler izle bekle karar hakem hedefler maliyet sinav guncelle kur" >&2
     usage >&2; exit 2 ;;
 esac

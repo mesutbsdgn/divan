@@ -216,6 +216,20 @@
       "dagit_yedek_zinciri": ["agy-oku|gemini-4-argon", "agy-oku|gemini-4-neon", "codex-oku|gpt-6-luna"], "yasakli_is_turleri": [],
       "uyari": "Gemini 4 Argon: xhigh katmanı yok, -e xhigh/max high olarak koşar. Efor model adına eklenir (-low|-medium|-high|-xhigh). Salt okunurluk agy plan kipine ve koşu sonrası git ağacı karşılaştırmasına dayanır."
     },
+    "carbon": {
+      "tur": "dagit", "dagit_hedefi": "carbon", "model": "gemini-4-carbon", "yol": "cli",
+      "komut": "dagit.sh carbon -d PROJE", "salt_okunur": false, "yazma_kapsami": "-d proje kökü", "faturalama": "google-antigravity",
+      "kota_maliyet": "Google Antigravity hesabının kotası; Claude, GPT ve Alibaba kotalarından ayrıdır.",
+      "dagit_yedek_zinciri": ["agy|gemini-4-carbon", "agy|gemini-4-neon", "codex|gpt-6-luna"], "yasakli_is_turleri": [],
+      "uyari": "Gemini 4 Carbon: agy listesinde low|medium|high var, xhigh yok (-e xhigh/max high olarak koşar). İş akışı otomasyonunda önde (AutomationBench 53,9; Fable 5.2 çizelgesi, üretici bildirimi). Efor model adına eklenir (-low|-medium|-high|-xhigh). Koşu --dangerously-skip-permissions ile başsız çalışır: komut çalıştırabilir; çıktı git diff ve testle doğrulanır."
+    },
+    "carbon-oku": {
+      "tur": "dagit", "dagit_hedefi": "carbon-oku", "model": "gemini-4-carbon", "yol": "cli",
+      "komut": "dagit.sh carbon-oku -d PROJE", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "google-antigravity",
+      "kota_maliyet": "Google Antigravity hesabının kotası; Claude, GPT ve Alibaba kotalarından ayrıdır.",
+      "dagit_yedek_zinciri": ["agy-oku|gemini-4-carbon", "agy-oku|gemini-4-neon", "codex-oku|gpt-6-luna"], "yasakli_is_turleri": [],
+      "uyari": "Gemini 4 Carbon: agy listesinde low|medium|high var, xhigh yok (-e xhigh/max high olarak koşar). İş akışı otomasyonunda önde (AutomationBench 53,9; Fable 5.2 çizelgesi, üretici bildirimi). Efor model adına eklenir (-low|-medium|-high|-xhigh). Salt okunurluk agy plan kipine ve koşu sonrası git ağacı karşılaştırmasına dayanır."
+    },
     "hidrojen": {
       "tur": "dagit", "dagit_hedefi": "hidrojen", "model": "gemini-4-hydrogen", "yol": "cli",
       "komut": "dagit.sh hidrojen -d PROJE", "salt_okunur": false, "yazma_kapsami": "-d proje kökü", "faturalama": "google-antigravity",

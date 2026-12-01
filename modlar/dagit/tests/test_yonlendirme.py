@@ -40,7 +40,7 @@ def test_dagit_hedef_listesi_gercek(adlar):
     beklenen = {"ara", "kod", "kod17", "kod-oku", "kod17-oku", "codex", "codex-oku", "sol", "sol-oku",
                 "sonnet", "sonnet-oku", "haiku", "opus", "opus-oku", "glm", "kimi", "k3", "oto", "oto-kod",
                 "q4", "q4-oku", "qmax", "qmax-oku",
-                "agy", "agy-oku", "neon", "neon-oku", "argon", "argon-oku",
+                "agy", "agy-oku", "neon", "neon-oku", "argon", "argon-oku", "carbon", "carbon-oku",
                 "hidrojen", "hidrojen-oku", "hydra", "hydra-oku"}
     assert adlar == beklenen
 
