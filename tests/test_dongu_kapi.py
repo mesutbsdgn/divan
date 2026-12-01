@@ -16,7 +16,7 @@ def proje(tmp_path):
 
 
 def kapi(proje, *args, env=None):
-    e = {k: v for k, v in os.environ.items() if not k.startswith(("TUR_", "DAGIT_"))}
+    e = {k: v for k, v in os.environ.items() if not k.startswith(("TUR_", "DAGIT_", "DIVAN_"))}
     e.update(env or {})
     return subprocess.run([sys.executable, "-I", KAPI, "kapi", "--kok", str(proje), *args],
                           capture_output=True, text=True, env=e, timeout=60)
@@ -91,7 +91,7 @@ def kur_dongu(tmp_path, runner_uyg, runner_inc, sinif, istem="Swift hatasını d
     iz = tmp_path / "iz"
     for ad in (runner_uyg, runner_inc):
         f = tmp_path / ad; f.write_text(f'#!/bin/bash\necho cagrildi >> "{iz}"\nexit 1\n'); f.chmod(0o755)
-    e = {k: v for k, v in os.environ.items() if not k.startswith(("TUR_", "DAGIT_"))}
+    e = {k: v for k, v in os.environ.items() if not k.startswith(("TUR_", "DAGIT_", "DIVAN_"))}
     e.update({"TUR_KOK": str(p), "TUR_PROJE": "T", "TUR_IZINLI_YOLLAR": "src", "TUR_UYGULAYICI_RUNNER": str(tmp_path / runner_uyg),
               "TUR_INCELEYICI_RUNNER": str(tmp_path / runner_inc), "TUR_ICERIK_SINIFI": sinif, "TUR_MAX": "1"})
     r = subprocess.run(["bash", TUR_DONGU], cwd=p, capture_output=True, text=True, env=e, timeout=90)

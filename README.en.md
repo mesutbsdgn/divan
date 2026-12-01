@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo-256.png" alt="Divan logo" width="128"/></p>
+
 <p align="center"><img src="assets/banner.svg" alt="Divan (Diwan)" width="100%"/></p>
 
 <p align="center">
@@ -87,7 +89,7 @@ diwan test --hizli       # ~40 s: core + security/catalog + gate kit + guard + d
 diwan test               # everything (~4 min); diwan test --modul dagit | --liste
 # one by one:
 python3 -I -m pytest -q tests                          # launcher, jobs, update, doctor, tree guard, gate (63)
-(cd modlar/dagit && python3 -I -m pytest -q tests)     # route: routing, catalog, error classes, terms, security gates (657)
+(cd modlar/dagit && python3 -I -m pytest -q tests)     # route: routing, catalog, error classes, terms, security gates (658)
 python3 -I modlar/dongu/kapilar/kapsam_test.py         # gate kit (40/40)
 diwan loop test --dongu                               # loop exam on a fake project (74)
 diwan guard oz-test                                    # poisoned sample must be caught

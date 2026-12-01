@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo-256.png" alt="Divan logo" width="128"/></p>
+
 <p align="center"><img src="assets/banner.svg" alt="Divan (Diwan)" width="100%"/></p>
 
 <p align="center">
@@ -87,7 +89,7 @@ divan sinav --hizli       # ≈40 sn: çekirdek + güvenlik/katalog + kapı kiti
 divan sinav               # hepsi (≈4 dk); divan sinav --modul dagit | --liste
 # tek tek:
 python3 -I -m pytest -q tests                          # başlatıcı, işler, güncelleme, doktor, ağaç bekçisi, kapı (63)
-(cd modlar/dagit && python3 -I -m pytest -q tests)     # dagit: yönlendirme, katalog, hata sınıfı, terimler, güvenlik kapıları (657)
+(cd modlar/dagit && python3 -I -m pytest -q tests)     # dagit: yönlendirme, katalog, hata sınıfı, terimler, güvenlik kapıları (658)
 python3 -I modlar/dongu/kapilar/kapsam_test.py         # kapı kiti (40/40)
 divan dongu sinav --dongu                              # sahte projede döngü sınavı (74)
 divan koru oz-test                                     # zehirli örnekte prompt injection yakalanır
