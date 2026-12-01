@@ -6,7 +6,7 @@
 
 ## Komut
 ```bash
-~/.agents/skills/yonlendir/dagit.sh HEDEF [-d DİZİN] [-e dusuk|orta|yuksek|xhigh|max] [-t SANİYE] [-o ÇIKTI] (PROMPT_DOSYASI | "metin")
+~/.agents/skills/divan/modlar/dagit/dagit.sh HEDEF [-d DİZİN] [-e dusuk|orta|yuksek|xhigh|max] [-t SANİYE] [-o ÇIKTI] (PROMPT_DOSYASI | "metin")
 ```
 Hedefler: `ara` · `kod` · `codex` / `codex-oku` (Luna) · `sol` / `sol-oku` · `sonnet` / `sonnet-oku` · `haiku` · `opus` / `opus-oku` · `oto-kod` · `glm|kimi|k3` (ikincil). `-oku` ile biten hedefler **salt okunurdur**. Yardımcılar: `dagit.sh saglik`, `durum`, `rapor`, `harita`, `sir-tara`.
 
@@ -19,11 +19,11 @@ Claude API çağrıları için `SKILL.md` içindeki Keychain komut önekini kull
 
 ## Doğrulama
 ```bash
-bash ~/.agents/skills/yonlendir/sir_test.sh      # sır/PII tarayıcı testi
-~/.agents/skills/yonlendir/dagit.sh saglik       # arka uçları yoklar (token harcamaz)
+bash ~/.agents/skills/divan/modlar/dagit/sir_test.sh      # sır/PII tarayıcı testi
+~/.agents/skills/divan/modlar/dagit/dagit.sh saglik       # arka uçları yoklar (token harcamaz)
 ```
 
 ## Hangi ajanda kayıtlı
-Claude · Codex (GPT) · OpenCode · OpenClaw · Antigravity (`~/.gemini/antigravity/skills`, `~/.gemini/config/skills`) — hepsi `~/.agents/skills/yonlendir`'e symlink. Eski yol `~/.agents/skills/dagit` uyumluluk linki olarak duruyor.
+Claude · Codex (GPT) · OpenCode · OpenClaw · Antigravity (`~/.gemini/antigravity/skills`, `~/.gemini/config/skills`) — hepsi `~/.agents/skills/divan/modlar/dagit`'e symlink. Eski yol `~/.agents/skills/divan/modlar/dagit` uyumluluk linki olarak duruyor.
 
 _Son gözden geçirme: 27 Eki 2026. Yeniden adlandırma: dagit → yonlendir (17 Eki 2026); komut adı `dagit.sh` korundu._

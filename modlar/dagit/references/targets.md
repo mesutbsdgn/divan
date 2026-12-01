@@ -27,7 +27,7 @@ Bu dosyayı özel model, kota veya alternatif arka uç seçerken oku. İlk göre
 - API kredisi kullanmak için aşağıdaki tek çağrılık Keychain önekini ekle; Claude Code `-p` ortamda `ANTHROPIC_API_KEY` bulduğunda API anahtarını aboneliğe tercih eder:
 
   ```bash
-  claude_api ~/.agents/skills/yonlendir/dagit.sh opus-oku -d /mutlak/proje/yolu "Mimariyi salt okunur incele."
+  claude_api ~/.agents/skills/divan/modlar/dagit/dagit.sh opus-oku -d /mutlak/proje/yolu "Mimariyi salt okunur incele."
   ```
 
 - Fable 5.2 (`Agent` model `fable` veya `claude -p --model claude-fable-5-2`; 5.1'in (`claude-fable-5-1`) yerini aldı, fiyat $8 / $40 MTok, 1M bağlam) turlarca çözülemeyen iş, tersine mühendislik ve hipotez/deney döngüsü içindir. API anahtarını bu çağrıya da ortamdan verirsen API kredisi kullanılır. Temiz oda projelerinde yasak kaynakları ve yalnız gözleme dayalı hipotez kuralını isteme ekle; erişim kaydına modeli yaz. Güvenlik, ürün/mimari kararı ve son doğrulama çağıran ajanda kalır.

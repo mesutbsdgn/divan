@@ -66,7 +66,7 @@ tur-baslat --kontrol ORNEK_PROJE # profili doğrula, döngüyü BAŞLATMA
 Yeni proje eklemek:
 
 ```bash
-cd ~/.agents/skills/tur/profiller
+cd ~/.agents/skills/divan/modlar/dongu/profiller
 cp ORNEK.env.sablon YENI_PROJE.env && $EDITOR YENI_PROJE.env
 ```
 

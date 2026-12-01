@@ -1,6 +1,6 @@
 ## 1d. Proje Kartı — Projenin İçinde Duran Kullanım Kılavuzu
 
-Skill, sürücü, profiller ve komutlar `~/.agents/skills/tur/` altında yaşar. Proje
+Skill, sürücü, profiller ve komutlar `~/.agents/skills/divan/modlar/dongu/` altında yaşar. Proje
 dizininde ise yalnız köprü dosyaları vardır. Bu bir boşluk üretir: **projeye bakan
 biri (ya da yeni bir sohbet) yol haritasının nerede olduğunu, nasıl güncellendiğini
 ve hangi komutu çalıştıracağını göremez.**

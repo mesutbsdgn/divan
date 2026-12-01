@@ -75,13 +75,13 @@ hem otomatik tek komutu hem de elle tek tur yapmayı tarif eder.
 
 | ajan | nereden görür | koşturabilir mi |
 |---|---|---|
-| Claude Code | `~/.claude/skills/tur` | evet — `claude-arastirmaci.sh` |
-| OpenCode | `~/.config/opencode/skills/tur` | evet — `opencode-arastirmaci.sh` |
-| OpenClaw | `~/.openclaw/skills/tur` | evet — `openclaw-arastirmaci.sh` |
-| ChatGPT / Codex | `~/.codex/skills/tur` → kanonik dizin | skill'i doğrudan görür; elle biçim |
-| Antigravity / Gemini | `~/.gemini/config/skills/tur` → kanonik dizin | skill'i doğrudan görür; elle biçim |
+| Claude Code | `~/.claude/skills/divan/modlar/dongu` | evet — `claude-arastirmaci.sh` |
+| OpenCode | `~/.config/opencode/skills/divan/modlar/dongu` | evet — `opencode-arastirmaci.sh` |
+| OpenClaw | `~/.openclaw/skills/divan/modlar/dongu` | evet — `openclaw-arastirmaci.sh` |
+| ChatGPT / Codex | `~/.codex/skills/divan/modlar/dongu` → kanonik dizin | skill'i doğrudan görür; elle biçim |
+| Antigravity / Gemini | `~/.gemini/config/skills/divan/modlar/dongu` → kanonik dizin | skill'i doğrudan görür; elle biçim |
 
-Beş uygulama yolu aynı fiziksel `~/.agents/skills/tur` dizinine bağlıdır. Claude
+Beş uygulama yolu aynı fiziksel `~/.agents/skills/divan/modlar/dongu` dizinine bağlıdır. Claude
 üzerinden bir dosyanın içini güncellemek diğer uygulamalara anında yansır; ayrıca
 "şunu da güncelle" demek gerekmez. `tur kayit` bağlantıları salt-okunur denetler.
 Otomatik `tur arastir` için varsayılan araştırmacı Claude Code'dur; diğer adaptörler

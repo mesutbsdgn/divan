@@ -7,9 +7,9 @@ inceleyicide tasarruf, döngünün gözünü kör eder.
 Profilde iki satır çifti bunu belirler:
 
 ```bash
-TUR_UYGULAYICI_RUNNER="$HOME/.agents/skills/tur/runners/opencode.sh"
+TUR_UYGULAYICI_RUNNER="$HOME/.agents/skills/divan/modlar/dongu/runners/opencode.sh"
 TUR_UYGULAYICI_MODEL="ollama/glm-5.3-flash:cloud"
-TUR_INCELEYICI_RUNNER="$HOME/.agents/skills/tur/runners/claude-inceleyici.sh"
+TUR_INCELEYICI_RUNNER="$HOME/.agents/skills/divan/modlar/dongu/runners/claude-inceleyici.sh"
 TUR_INCELEYICI_MODEL_CLAUDE="opus"
 ```
 

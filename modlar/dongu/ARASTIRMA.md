@@ -5,7 +5,7 @@
 > dosyayı okuyup işi yapabilirsin. Sistem dosya tabanlı bir köprüdür; hiçbir YZ
 > sağlayıcısına bağlı değildir.
 
-Kanonik ve fiziksel kopya: `~/.agents/skills/tur/ARASTIRMA.md`.
+Kanonik ve fiziksel kopya: `~/.agents/skills/divan/modlar/dongu/ARASTIRMA.md`.
 Claude Code, Codex/GPT, Antigravity/Gemini, OpenCode ve OpenClaw dizinleri bu tek
 kaynağa sembolik bağlıdır. Bir uygulama üzerinden dosyanın içini güncellediğinde
 diğerlerine ayrıca kopyalama yapılmaz. Bağları `tur kayit` ile doğrula.
@@ -163,7 +163,7 @@ Commit: `feat(f48): …`
 Her zaman betik yapar:
 
 ```bash
-~/.agents/skills/tur/scripts/arastirma-birlestir.py \
+~/.agents/skills/divan/modlar/dongu/scripts/arastirma-birlestir.py \
   --harita <YOL_HARITASI.md> --yeni <yeni-fazlar.md> \
   --yedek <yedek.md> --sonraki F48
 ```
@@ -241,7 +241,7 @@ Ajan, **kendi çıktı dosyasını prompt içinde adı geçen yola kendisi yazar
 
 Çıkış kodları: `0` tamam · `2` kota doldu · `3` hata · `5` kimlik doğrulama.
 
-Mevcut adaptörler `~/.agents/skills/tur/runners/` altında:
+Mevcut adaptörler `~/.agents/skills/divan/modlar/dongu/runners/` altında:
 
 | dosya | ajan |
 |---|---|
@@ -252,7 +252,7 @@ Mevcut adaptörler `~/.agents/skills/tur/runners/` altında:
 Kullanımı:
 
 ```bash
-TUR_ARASTIRMA_RUNNER=~/.agents/skills/tur/runners/opencode-arastirmaci.sh \
+TUR_ARASTIRMA_RUNNER=~/.agents/skills/divan/modlar/dongu/runners/opencode-arastirmaci.sh \
 TUR_ARASTIRMA_MODEL=<saglayici/model> tur arastir PROJEC --eksen guvenlik
 ```
 

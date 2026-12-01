@@ -50,7 +50,7 @@ Sen bu döngüde KOD YAZMAZSIN. İki temel sorumluluğun vardır:
 Bu skill Claude Code'da kuruludur, ama **hiçbir Claude özelliğine bağımlı değildir** — düz
 Markdown'dır. Başka bir ajanda kullanmak için üç yol:
 
-1. **Dosyayı göster:** ajana `~/.agents/skills/tur/SKILL.md` yolunu ver, "bu kılavuza
+1. **Dosyayı göster:** ajana `~/.agents/skills/divan/modlar/dongu/SKILL.md` yolunu ver, "bu kılavuza
    göre sıradaki promptu üret" de. (Codex, OpenCode, OpenClaw gibi dosya okuyabilen ajanlar.)
 2. **Yapıştır:** dosya erişimi yoksa SKILL.md'nin Bölüm 0-7 arasını sohbete yapıştır.
 3. **Kısa çağrı:** köprü zaten kuruluysa tek cümle yeter —
@@ -105,7 +105,7 @@ bir betik yoktur — skill'i güncellemek komutu da günceller.
 Kod yolları `TUR_BECERI_KOK` ile çözülür; verilmezse betik kendi dosyasının üst dizinini
 kullanır ve kökü alt süreçlere aktarır. `TUR_SKILL`, onu destekleyen eski girişlerde uyumluluk
 seçeneğidir. Yeni kartlar ve profil blokları bu kurulum kökünü kullanır; mevcut
-`profiller/*.env` değerleri kendiliğinden değiştirilmez. `~/.agents/skills/tur` uyumluluk
+`profiller/*.env` değerleri kendiliğinden değiştirilmez. `~/.agents/skills/divan/modlar/dongu` uyumluluk
 symlink'i eski profiller ve dış kancalar için **kalır**.
 
 Profiller `.` ile yüklenen **güvenilir yerel kabuk kodudur**. Yükleyiciler farklı sahip,

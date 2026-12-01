@@ -35,7 +35,7 @@ Uygulayıcı raporu commit durumunu beyan etmez; commit sürücü tarafından at
 `git show --stat HEAD`, `git diff HEAD~1 --stat` ve ilgili dosyalara bakarak.
 Doğrulanamayan iddiayı **açıkça yaz** ve sonraki turda kanıt iste.
 
-> Kabul kapısını bağımsız ölçerken (tam süit, mutasyon, köprü modu, mühür) ayrıntılı hijyen kuralları: `~/.agents/skills/dongu/resources/kabul_kapisi_olcum_hijyeni.md` — yük ölçmeden, kirli koşumdan hüküm çıkarma.
+> Kabul kapısını bağımsız ölçerken (tam süit, mutasyon, köprü modu, mühür) ayrıntılı hijyen kuralları: `~/.agents/skills/divan/modlar/dongu/resources/kabul_kapisi_olcum_hijyeni.md` — yük ölçmeden, kirli koşumdan hüküm çıkarma.
 
 ### 1b. 🔴 FAZ MÜHRÜNÜ ENGELLEYEN BULGULAR (17 Eyl 2026 · Gemini dersleri)
 
@@ -208,7 +208,7 @@ Yazdığın promptun "Atomik İşler" bölümünden önce şu blok **aynen** yer
 4. Aynı dosyayı iki kez okuma; ilk okuduğunu hatırla.
 5. İş bitince dur. "Bir de şunu kontrol edeyim" adımları maliyeti katlar.
 6. Fazı yol haritasında ARAMA — tek komutla oku:
-   `python3 ~/.agents/skills/tur/scripts/yol-haritasi.py --dosya {YOL_HARITASI} goster {FAZ_ID} --bagimli`
+   `python3 ~/.agents/skills/divan/modlar/dongu/scripts/yol-haritasi.py --dosya {YOL_HARITASI} goster {FAZ_ID} --bagimli`
    Çıktı fazın tam bloğu + bağımlı fazların durumudur. `grep -A`, `grep -n` ve üst üste
    binen `sed -n 'X,Yp'` pencereleriyle blok avlamak YASAK (ölçüldü 23 Eyl 2026: tur başına
    5-8 deneme-yanılma çağrısı, oysa blok 2,6 KB ve tek çağrıda gelir).

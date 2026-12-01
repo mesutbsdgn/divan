@@ -63,8 +63,8 @@ Döngü durur, sana ne yapacağını söyler, sen uygulamada işi yaparsın, dos
 kaydedersin, döngü kaldığı yerden devam eder:
 
 ```
-TUR_UYGULAYICI_RUNNER="$HOME/.agents/skills/tur/runners/bekle.sh"
-TUR_INCELEYICI_RUNNER="$HOME/.agents/skills/tur/runners/bekle-inceleyici.sh"
+TUR_UYGULAYICI_RUNNER="$HOME/.agents/skills/divan/modlar/dongu/runners/bekle.sh"
+TUR_INCELEYICI_RUNNER="$HOME/.agents/skills/divan/modlar/dongu/runners/bekle-inceleyici.sh"
 TUR_BEKLE_ETIKET="ChatGPT"     # kutuda görünecek ad
 TUR_BEKLE_DK=45                # bu kadar beklenir, sonra temiz durur
 ```

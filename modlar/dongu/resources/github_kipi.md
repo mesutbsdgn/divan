@@ -23,7 +23,7 @@ TUR_GITHUB=1
 TUR_GITHUB_UZAK=github                 # GitHub'ı gösteren git uzağı
 TUR_GITHUB_BIRLESTIR=otomatik          # otomatik | bekle
 TUR_GITHUB_IZINLI_KIRMIZI="Ön yüz — kalite (copy:check + eslint)"   # birleştirmeyi durdurmayan iş adları (| ile)
-TUR_MUHUR_OLCUM_KOMUTU="bash $HOME/.agents/skills/tur/scripts/tur-github.sh olc"
+TUR_MUHUR_OLCUM_KOMUTU="bash $HOME/.agents/skills/divan/modlar/dongu/scripts/tur-github.sh olc"
 TUR_MUHUR_TAM_PAKET_DOSYASI="reports/olcum_github.md"
 ```
 

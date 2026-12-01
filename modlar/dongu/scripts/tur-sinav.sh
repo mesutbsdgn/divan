@@ -525,7 +525,7 @@ m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 # Modül ortam kökünü devralmasın: KOK'u bu deneyin fiziksel kopyasına sabitle.
 m.KOK = yeni
 blok = m.blok_uret({}, ("claude", "sonnet"), ("claude", "sonnet"))
-assert str(yeni) in blok and "$HOME/.agents/skills/tur" not in blok
+assert str(yeni) in blok and "$HOME/.agents/skills/divan/modlar/dongu" not in blok
 PYKOK
 then ok "taşınmış kök ve symlink girişleri doğru profili buldu"
 else no "kurulum kökü sözleşmesi kırıldı"; fi

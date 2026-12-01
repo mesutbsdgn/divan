@@ -1,5 +1,5 @@
 ---
-name: dongu
+name: divan-dongu
 description: >
   (Eski ad: tur; komut hâlâ `tur`.) Çok-ajanlı geliştirme döngüsü. İKİ BİÇİMDE kullanılır.
   (1) ELLE: kullanıcı bir kodlama ajanının (Claude Code, Codex, OpenClaw, OpenCode, Gemini,

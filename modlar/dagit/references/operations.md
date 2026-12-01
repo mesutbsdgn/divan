@@ -5,7 +5,7 @@ Bu dosyayı komut kurarken, kota/kimlik/süre hatası çözerken veya önbellek/
 ## Komutlar
 
 ```bash
-D=~/.agents/skills/dagit/dagit.sh
+D=~/.agents/skills/divan/modlar/dagit/dagit.sh
 $D HEDEF [-d DİZİN] [-e dusuk|orta|yuksek|xhigh|max] [-t SANİYE] [-m MODEL] [-o ÇIKTI] [-H] (PROMPT_DOSYASI | - | "metin")
 $D oto-kod -d PROJE "Yalnız orta kod için eski DeepSeek/Luna seçimi..."
 $D harita -d PROJE [--yenile]

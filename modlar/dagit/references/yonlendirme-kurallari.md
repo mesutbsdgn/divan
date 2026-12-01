@@ -5,8 +5,8 @@
 Denetim (yalnız standart kütüphane; ağ yok):
 
 ```bash
-python3 -I ~/.agents/skills/yonlendir/references/yonlendirme_denetle.py          # 0 geçerli · 1 ihlal · 2 okunamadı
-python3 -I ~/.agents/skills/yonlendir/references/yonlendirme_denetle.py --json   # {"gecerli", "hatalar", "uyarilar"}
+python3 -I ~/.agents/skills/divan/modlar/dagit/references/yonlendirme_denetle.py          # 0 geçerli · 1 ihlal · 2 okunamadı
+python3 -I ~/.agents/skills/divan/modlar/dagit/references/yonlendirme_denetle.py --json   # {"gecerli", "hatalar", "uyarilar"}
 ```
 
 Denetleyici, hedef adlarını `dagit.sh` içindeki gerçek `case "$HEDEF" in` etiketleriyle karşılaştırır. `dagit.sh`'a yeni bir hedef eklenip burada tanımlanmazsa uyarı verir.

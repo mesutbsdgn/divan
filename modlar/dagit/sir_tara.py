@@ -178,7 +178,7 @@ def main(argv=None):
     p.add_argument("--hafiza", action="store_true")
     p.add_argument("yollar", nargs="*")
     o = p.parse_args(argv)
-    defaults = ["~/.claude/projects/-/memory", "~/.agents/skills/dagit/kayit.tsv", "~/.agents/skills/tur/profiller"]
+    defaults = ["~/.claude/projects/-/memory", "~/.agents/skills/divan/modlar/dagit/kayit.tsv", "~/.agents/skills/divan/modlar/dongu/profiller"]
     paths = o.yollar or defaults
     memory_root = pathlib.Path(o.yollar[0]).expanduser() if o.hafiza and o.yollar else pathlib.Path("~/.claude/projects/-/memory").expanduser()
     if o.hafiza and not o.yollar:

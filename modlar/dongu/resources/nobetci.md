@@ -85,8 +85,8 @@ oturumu geneline** bakar ve koşu sebebinden bağımsız çalışır:
 > iki aşaması da abonelik/kota. Yanlış güven veriyordu, 0'a çekildi.
 
 > [!CAUTION]
-> **`~/.gemini/config/skills/tur` bir SEMBOLİK BAĞDIR**, ayrı kopya değil —
-> `~/.agents/skills/tur`'u gösterir, inode'lar aynıdır. PROJEF o yoldan
+> **`~/.gemini/config/skills/divan/modlar/dongu` bir SEMBOLİK BAĞDIR**, ayrı kopya değil —
+> `~/.agents/skills/divan/modlar/dongu`'u gösterir, inode'lar aynıdır. PROJEF o yoldan
 > koşar ama dosya tektir; bir kez düzeltmek yeter.
 >
 > **Tuzak (20 Eyl 2026'da yaşandı):** "iki kopya var" varsayıp iki yol üzerinde

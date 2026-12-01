@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tur-kayit — ortak tur skill'inin bütün ajan uygulamalarında aynı kaynağa bağlı
+# tur-kayit — ortak Divan skill'inin bütün ajan uygulamalarında aynı kaynağa bağlı
 # olduğunu salt-okunur biçimde doğrular.
 set -uo pipefail
 _TUR_KAYNAK="${BASH_SOURCE[0]}"
@@ -10,7 +10,8 @@ while [ -L "$_TUR_KAYNAK" ]; do
 done
 export TUR_BECERI_KOK="${TUR_BECERI_KOK:-$(cd "$(dirname "$_TUR_KAYNAK")/.." && pwd -P)}"
 
-KANONIK="${TUR_SKILL:-$TUR_BECERI_KOK}"
+# Divan: kanonik kök modların üstündeki klasördür (modlar/dongu → ../..)
+KANONIK="${TUR_SKILL:-$(cd "$TUR_BECERI_KOK/../.." && pwd -P)}"
 [ -d "$KANONIK" ] || { echo "kanonik skill dizini yok: $KANONIK" >&2; exit 1; }
 KANONIK_GERCEK=$(cd "$KANONIK" && pwd -P)
 
@@ -35,11 +36,11 @@ denetle(){
 }
 
 echo "kanonik: $KANONIK_GERCEK"
-denetle "Claude"       "$HOME/.claude/skills/tur"
-denetle "Codex/GPT"    "$HOME/.codex/skills/tur"
-denetle "Antigravity"  "$HOME/.gemini/config/skills/tur"
-denetle "OpenCode"     "$HOME/.config/opencode/skills/tur"
-denetle "OpenClaw"     "$HOME/.openclaw/skills/tur"
+denetle "Claude"       "$HOME/.claude/skills/divan"
+denetle "Codex/GPT"    "$HOME/.codex/skills/divan"
+denetle "Antigravity"  "$HOME/.gemini/config/skills/divan"
+denetle "OpenCode"     "$HOME/.config/opencode/skills/divan"
+denetle "OpenClaw"     "$HOME/.openclaw/skills/divan"
 
 [ "$HATA" -eq 0 ] || { echo "$HATA bağlantı hatalı." >&2; exit 1; }
 echo "Tek kaynak doğrulandı: bir uygulamadaki içerik değişikliği hepsinde görünür."

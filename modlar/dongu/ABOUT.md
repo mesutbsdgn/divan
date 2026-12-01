@@ -828,15 +828,15 @@ Yedeği: `Skill-Pront/tur-promptu_1eyl-surumu-yedek.tar.gz`.
 Diskte **tek gerçek kopya** vardır; geri kalan her yol ona symlink'tir:
 
 ```
-~/.gemini/config/skills/tur/                   ← kanonik (tek gerçek kopya)
-├── ~/.gemini/skills/tur                       ├── ~/.openclaw/skills/tur
-├── ~/.claude/skills/tur                       ├── ~/.config/opencode/skills/tur
-├── ~/.agents/skills/tur                       └── ~/.codex/skills/tur
+~/.gemini/config/skills/divan/modlar/dongu/                   ← kanonik (tek gerçek kopya)
+├── ~/.gemini/skills/divan/modlar/dongu                       ├── ~/.openclaw/skills/divan/modlar/dongu
+├── ~/.claude/skills/divan/modlar/dongu                       ├── ~/.config/opencode/skills/divan/modlar/dongu
+├── ~/.agents/skills/divan/modlar/dongu                       └── ~/.codex/skills/divan/modlar/dongu
 └── ~/.gemini/config/skills/tur-promptu        ← eski ad, geriye uyum symlink'i
 
-~/.local/bin/tur          → skills/tur/bin/tur              (tek giriş noktası)
-~/.local/bin/tur-baslat   → skills/tur/bin/tur-baslat       (eski ad)
-~/.local/bin/tur-doktor   → skills/tur/scripts/tur-doktor.sh (eski ad)
+~/.local/bin/tur          → skills/divan/modlar/dongu/bin/tur              (tek giriş noktası)
+~/.local/bin/tur-baslat   → skills/divan/modlar/dongu/bin/tur-baslat       (eski ad)
+~/.local/bin/tur-doktor   → skills/divan/modlar/dongu/scripts/tur-doktor.sh (eski ad)
 ```
 
 Komutlar artık skill'in **içinden** gelir; `~/.local/bin` altındakiler symlink'tir.

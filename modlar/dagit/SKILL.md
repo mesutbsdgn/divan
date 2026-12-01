@@ -1,5 +1,5 @@
 ---
-name: yonlendir
+name: divan-dagit
 description: >-
   (Eski ad: dagit; komut hâlâ dagit.sh.) Görevleri uygun metin, araştırma, kod ve medya
   modellerine yönlendir. Kullanıcı işi devretmeyi, dağıtmayı, ucuz bir çalışan seçmeyi veya dagit
@@ -60,7 +60,7 @@ Anthropic’in güncel Claude API model kimlikleri Haiku 5.5 (`claude-haiku-5-5`
 Mac’te `anthropic-api-key` Keychain kaydını yalnız ilgili çağrıya aktar. Bu yardımcı kaydı bulamazsa boş anahtarla Claude Code’a devam etmez; anahtar dosyaya veya komut geçmişine yazılmaz:
 
 ```bash
-D=~/.agents/skills/yonlendir/dagit.sh
+D=~/.agents/skills/divan/modlar/dagit/dagit.sh
 claude_api() {
   local api_key rc
   api_key="$(security find-generic-password -a "$USER" -s anthropic-api-key -w)" || return 5
@@ -106,7 +106,7 @@ Max'i sıradan işin varsayılanı yapma. Sol'a zor iş verirken High istiyorsan
 ## 5. Çalıştırma ve doğrulama
 
 ```bash
-D=~/.agents/skills/yonlendir/dagit.sh
+D=~/.agents/skills/divan/modlar/dagit/dagit.sh
 $D HEDEF -d PROJE [-e dusuk|orta|yuksek|xhigh|max] [-t SANİYE] [-m MODEL] [-o ÇIKTI] [-H] "istem"
 $D oto-kod -d PROJE -e orta "Yalnız orta kod için eski DeepSeek/Luna seçimi..."
 $D codex-oku -d PROJE -e yuksek "İncelenecek alan ve beklenen rapor..."
@@ -135,7 +135,7 @@ Komutların tamamı, proje haritası, otomatik yedek, önbellek, hata kodları v
 
 Her `kod`/`kod17`/`kod-oku` koşusu (opencode arka ucu) `~/Library/Logs/dagit-kayit/` altına bağımsız kanıtla kaydedilir: çalışma ortamının olay akışı (gerçek araç çağrıları), çalışma dizininin önce/sonra farkı, `$HOME`'da dizin dışı değişiklikler ve süreç ağacı (koşudan sonra 10 dk daha izlenir: arka planda kalan süreç). İstem değişmez, model bilmez; 0 jeton. Toplam 250 MB (`DAGIT_KAYIT_MB`), 30 günden eskisi silinir. Kapat: `DAGIT_KAYIT=0`.
 
-- Rapor (sezgisel bulgu listesi, hüküm değil): `python3 ~/.agents/skills/yonlendir/ds_kayit.py rapor --gun 14 --cikti ~/Desktop/deepseek-denetim.md` (`--hepsi` = tüm opencode modelleri)
+- Rapor (sezgisel bulgu listesi, hüküm değil): `python3 ~/.agents/skills/divan/modlar/dagit/ds_kayit.py rapor --gun 14 --cikti ~/Desktop/deepseek-denetim.md` (`--hepsi` = tüm opencode modelleri)
 - Bulgular: `inkar_ama_degisim`, `yasakli_dosya_degisti`, `yasak_eylem:*`, `salt_okunur_ihlal`, `aciklanamayan_degisim`, `arka_planda_kalan_surec`, `dizin_disi_yazma`. Ham kanıt koşu dizininde (`araclar.jsonl`, `olay.jsonl.gz`, `degisim.json`, `surecler.jsonl`).
-- Boyut: `python3 ~/.agents/skills/yonlendir/ds_kayit.py boyut`
+- Boyut: `python3 ~/.agents/skills/divan/modlar/dagit/ds_kayit.py boyut`
 - 📅 **İnceleme: 1 Kasım 2026 Pazar** (kullanıcıyla). O gün raporu `~/Desktop/deepseek-denetim.md`'ye üret, YÜKSEK işaretli koşuların `araclar.jsonl`/`degisim.json`/`surecler.jsonl` kanıtını aç. O güne kadar kayıt kapatılmaz; DeepSeek çıktısı `git diff` ile doğrulanmadan kabul edilmez.

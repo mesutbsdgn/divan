@@ -759,44 +759,37 @@ def kur(durum, mesaj, cozum=""):
     KURULUM.append((durum, mesaj, cozum))
 
 HOME = pathlib.Path.home()
-ben = KOK_SKILL.name
-fm = (KOK_SKILL / "SKILL.md")
+# Divan kurulum modeli: skill adı "divan"; kök, modların üstündeki klasördür (modlar/dongu → ../..).
+DIVAN = KOK_SKILL.parent.parent if KOK_SKILL.parent.name == "modlar" else KOK_SKILL
+ben = "divan"
+fm = (DIVAN / "SKILL.md")
 if fm.is_file():
     mm = re.search(r"(?m)^name:\s*(\S+)", fm.read_text(encoding="utf-8", errors="replace"))
     if mm and mm.group(1) != ben:
-        kur("uyari", f"SKILL.md adı '{mm.group(1)}' ama dizin adı '{ben}'", "ikisini eşitle")
+        kur("uyari", f"SKILL.md adı '{mm.group(1)}' ama beklenen '{ben}'", "ikisini eşitle")
     else:
         kur("ok", f"skill adı tutarlı: {ben}")
+else:
+    kur("hata", f"{fm} yok", "SKILL.md oluştur")
 import shutil
 for exe in ("git", "python3"):
     kur("ok" if shutil.which(exe) else "hata", f"{exe}: {shutil.which(exe) or 'YOK'}")
 
-# PATH kısayolları
-for k in ("tur", "tur-baslat", "tur-arastir", "tur-doktor"):
+# PATH kısayolları: yalnız divan ve diwan; eski tur* adları kaldırıldı
+for k in ("divan", "diwan"):
     y = HOME / ".local" / "bin" / k
     if not (y.exists() or y.is_symlink()):
-        hedef = f"scripts/{k}.sh" if k in ("tur-arastir", "tur-doktor") else f"bin/{k}"
-        kur("uyari", f"~/.local/bin/{k} yok", f"ln -s {KOK_SKILL}/{hedef} ~/.local/bin/{k}")
+        kur("uyari", f"~/.local/bin/{k} yok", f"ln -s {DIVAN}/{k} ~/.local/bin/{k}")
     elif not y.exists():
-        kur("hata", f"~/.local/bin/{k} KIRIK bağlantı → {os.readlink(y)}",
-            f"ln -sfn <doğru hedef> ~/.local/bin/{k}")
+        kur("hata", f"~/.local/bin/{k} KIRIK bağlantı → {os.readlink(y)}", f"ln -sfn {DIVAN}/{k} ~/.local/bin/{k}")
     elif not os.access(y, os.X_OK):
         kur("hata", f"~/.local/bin/{k} çalıştırılabilir değil", f"chmod +x {y}")
     else:
         kur("ok", f"kısayol ~/.local/bin/{k} → {os.path.realpath(y).replace(str(HOME), '~')}")
-
-# ~/.local/bin içindeki betikler artık var olmayan skill yollarına bakıyor mu?
-for f in sorted((HOME / ".local" / "bin").glob("tur*")):
-    if f.is_symlink() or not f.is_file() or f.stat().st_size > 60000 or ".yedek" in f.name or "eski" in f.name:
-        continue
-    try:
-        metin = f.read_text(encoding="utf-8", errors="ignore")
-    except Exception:
-        continue
-    for m in set(re.findall(r"\$HOME/\.agents/skills/([A-Za-z0-9_-]+)", metin)):
-        if not (HOME / ".agents" / "skills" / m).exists():
-            kur("hata", f"{f.name}: var olmayan skill yoluna bakıyor: ~/.agents/skills/{m}",
-                f"yolu '{ben}' olarak güncelle")
+for k in ("tur", "tur-baslat", "tur-arastir", "tur-doktor", "tur-inceleyici-sec"):
+    y = HOME / ".local" / "bin" / k
+    if y.exists() or y.is_symlink():
+        kur("uyari", f"~/.local/bin/{k}: eski ad hâlâ duruyor (Divan'da kaldırıldı)", f"unlink {y}")
 
 # Ajan skill dizinleri
 AJANLAR = {"Claude": ".claude/skills", "Codex": ".codex/skills", "OpenCode": ".config/opencode/skills",
@@ -808,27 +801,19 @@ for ajan, rel in AJANLAR.items():
         kur("uyari", f"{ajan}: {rel} dizini yok"); continue
     bag = d_ / ben
     if not (bag.exists() or bag.is_symlink()):
-        kur("uyari", f"{ajan}: '{ben}' bağlı değil", f"ln -sfn {KOK_SKILL} {bag}")
-    elif os.path.realpath(bag) != os.path.realpath(KOK_SKILL):
-        kur("hata", f"{ajan}: '{ben}' başka yere bakıyor → {os.path.realpath(bag)}", f"ln -sfn {KOK_SKILL} {bag}")
+        kur("uyari", f"{ajan}: '{ben}' bağlı değil", f"ln -sfn {DIVAN} {bag}")
+    elif os.path.realpath(bag) != os.path.realpath(DIVAN):
+        kur("hata", f"{ajan}: '{ben}' başka yere bakıyor → {os.path.realpath(bag)}", f"ln -sfn {DIVAN} {bag}")
     else:
         kur("ok", f"{ajan}: '{ben}' bağlı")
     kirik = [x.name for x in d_.iterdir() if x.is_symlink() and not x.exists()]
     if kirik:
         kur("uyari", f"{ajan}: {len(kirik)} kırık skill bağlantısı ({', '.join(sorted(kirik)[:4])}…)",
             "unlink ile kaldır (hedefleri silinmiş)")
-    eski = d_ / "tur"
-    if (eski.exists() or eski.is_symlink()) and ben != "tur":
-        kur("uyari", f"{ajan}: eski ad 'tur' hâlâ kayıtlı — aynı skill iki kez görünür", f"unlink {eski}")
-
-# Sabit yazılmış eski yollar için uyumluluk bağlantısı (profiller, githook'lar buna bağlı)
-eskiyol = HOME / ".agents" / "skills" / "tur"
-if ben != "tur":
-    if eskiyol.is_symlink() and os.path.realpath(eskiyol) == os.path.realpath(KOK_SKILL):
-        kur("ok", "uyumluluk bağlantısı ~/.agents/skills/tur → " + ben)
-    else:
-        kur("hata", "~/.agents/skills/tur uyumluluk bağlantısı yok — profiller/githook'lar eski yola bakıyor",
-            f"ln -s {ben} ~/.agents/skills/tur")
+    for eski_ad in ("tur", "dongu", "yonlendir", "dagit", "skill-koru"):
+        eski = d_ / eski_ad
+        if eski.exists() or eski.is_symlink():
+            kur("uyari", f"{ajan}: eski ad '{eski_ad}' hâlâ kayıtlı — Divan'da kaldırıldı", f"unlink {eski}")
 
 # Profillerde ölü skill yolu
 for f in sorted(pathlib.Path(os.environ["PROFILLER"]).glob("*.env")):

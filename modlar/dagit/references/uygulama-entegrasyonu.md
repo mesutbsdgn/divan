@@ -32,7 +32,7 @@ Uygulama `Process` ile kabuk kullanmadan çağırır: argümanlar dizi olarak ve
 
 | İş | Komut |
 |---|---|
-| dagit hedefi | `~/.agents/skills/yonlendir/dagit.sh HEDEF -d PROJE [-e …] -` (istem stdin'den). Çıkış kodu §6'daki tabloya göre yorumlanır (SKILL.md). |
+| dagit hedefi | `~/.agents/skills/divan/modlar/dagit/dagit.sh HEDEF -d PROJE [-e …] -` (istem stdin'den). Çıkış kodu §6'daki tabloya göre yorumlanır (SKILL.md). |
 | Claude | `claude -p --output-format stream-json --verbose --model MODEL --permission-mode default --allowedTools …` Salt okunur işte `--disallowedTools Edit Write NotebookEdit`. Olaylar satır satır JSON okunur; son `result` olayındaki `is_error`, `usage` ve `total_cost_usd` alınır. |
 | Codex | `codex exec --json -m MODEL --sandbox read-only|workspace-write -C PROJE -o SON.txt -` Olay türleri `turn.completed`, `error`, `turn.failed`. Kota ya da oturum yalnız Codex'in kendi hata olayında sayılır, komut çıktısındaki "429" sayılmaz. |
 
@@ -60,7 +60,7 @@ Durulaç için yazılan `SkillSync.swift` tasarımı aynen uygulanır:
 - **Beceri doğrulaması:** Tek üst klasör olmalı, `SKILL.md` içindeki `name:` alanı `yonlendir` olmalı ve gövde boş olmamalı. Ek olarak `yonlendirme_denetle.py` geçmelidir; geçmezse yeni sürüm kurulmaz.
 - **Kayıt ve bildirim:** Her dosyanın SHA-256 değeri `lock.json`'a yazılır ve değişen dosyalar kullanıcıya listelenir.
 - **Geri alma:** Eski sürüm `.previous/` altına taşınır. Tek tıkla geri dönülür ve geri dönülen SHA otomatik olarak yeniden kurulmaz.
-- **Hiçbir betik çalıştırılmaz.** İndirme, açma ve doğrulama yalnız veri okur. Senkronlanan kopya Application Support altında durur. `~/.agents/skills/yonlendir` (kullanıcının canlı aracı) senkronla üzerine yazılmaz.
+- **Hiçbir betik çalıştırılmaz.** İndirme, açma ve doğrulama yalnız veri okur. Senkronlanan kopya Application Support altında durur. `~/.agents/skills/divan/modlar/dagit` (kullanıcının canlı aracı) senkronla üzerine yazılmaz.
 
 Depoda yalnız izlenen dosyalar yayımlanır. `kayit.tsv`, `durum.json`, `onbellek/`, `haritalar/` ve `*.yedek-*` dosyaları `.gitignore` ile dışarıda kalır; bu dosyalar yerel yol ve istem özeti içerir.
 

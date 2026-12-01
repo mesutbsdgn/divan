@@ -102,7 +102,7 @@ Commit: feat(f01): …
 
 Şu komutu çalıştır ve çıktısını rapor et:
 
-    ~/.agents/skills/tur/scripts/yol-haritasi.py --dosya [DİZİN]/YOL_HARITASI.md dogrula
+    ~/.agents/skills/divan/modlar/dongu/scripts/yol-haritasi.py --dosya [DİZİN]/YOL_HARITASI.md dogrula
 
 Denetim hata verirse düzelt ve tekrar çalıştır. Temiz çıkana kadar bitirme.
 

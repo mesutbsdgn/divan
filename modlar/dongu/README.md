@@ -3,7 +3,7 @@
 `dongu`, uygulayıcı ile bağımsız inceleyiciyi dosya köprüsü üzerinden sırayla çalıştırır.
 Her turda raporu, açık sorunları ve sonraki promptu taşır. Otomatik koşuda tur, süre,
 token ve maliyet tavanlarıyla durur; izinli yolları ve proje kapılarını kullanır.
-`tur` komutu ve eski `~/.agents/skills/tur` bağlantısı korunur.
+`tur` komutu ve eski `~/.agents/skills/divan/modlar/dongu` bağlantısı korunur.
 
 İki biçimi vardır:
 
@@ -160,16 +160,16 @@ mühürledi, bağımsız 29 maddelik doğrulayıcı 29/29 verdi. Araç kuralı e
 
 ## Ajan kayıtları
 
-18 Ekim 2026'da aşağıdaki `dongu` bağlantıları `~/.agents/skills/dongu` köküne bağlı
+18 Ekim 2026'da aşağıdaki `dongu` bağlantıları `~/.agents/skills/divan/modlar/dongu` köküne bağlı
 olarak doğrulandı. Güncel kontrol: `tur doktor --kurulum`.
 
 | Ajan | Skill bağlantısı |
 |---|---|
-| Claude | `~/.claude/skills/dongu` |
-| Codex | `~/.codex/skills/dongu` |
-| OpenCode | `~/.config/opencode/skills/dongu` |
-| OpenClaw | `~/.openclaw/skills/dongu` |
-| Antigravity | `~/.gemini/antigravity/skills/dongu` |
+| Claude | `~/.claude/skills/divan/modlar/dongu` |
+| Codex | `~/.codex/skills/divan/modlar/dongu` |
+| OpenCode | `~/.config/opencode/skills/divan/modlar/dongu` |
+| OpenClaw | `~/.openclaw/skills/divan/modlar/dongu` |
+| Antigravity | `~/.gemini/antigravity/skills/divan/modlar/dongu` |
 
 Kanonik kılavuz [SKILL.md](SKILL.md), künye ve sürüm geçmişi [ABOUT.md](ABOUT.md),
 çalışan sürüm [VERSION](VERSION) dosyasındadır.

@@ -2,7 +2,7 @@
 """TUR KAPI KİTİ — evrensel önleme kapıları (tur becerisi · kit sürümü aşağıda).
 
 Kit + üretilmeden kopyalanan faz_kimlik.py, yalnız standart kütüphane, Python ≥ 3.8. Kanonik kopya
-`~/.agents/skills/tur/kapilar/tur_kapilari.py`; projeye `tools/tur_kapilari.py` olarak
+`~/.agents/skills/divan/modlar/dongu/kapilar/tur_kapilari.py`; projeye `tools/tur_kapilari.py` olarak
 KOPYALANIR (CI ve kancalar becerinin dizinini göremez). Sürüm kayması `tur tani`da görünür.
 
 NİÇİN VAR — 10–17 Eyl 2026'da gözetimsiz tur döngülerinde ÖLÇÜLEN vakalar:
@@ -1395,7 +1395,7 @@ def tur_sonu(ayar, aralik: str) -> int:
 # ───────────────────────────── kurulum ─────────────────────────────
 
 SHIM = """#!/bin/sh
-# tur kapı kiti — {ad} (kanonik: ~/.agents/skills/tur/kapilar/) · kurulum: python3 {kit} kur
+# tur kapı kiti — {ad} (kanonik: ~/.agents/skills/divan/modlar/dongu/kapilar/) · kurulum: python3 {kit} kur
 # ⚠️ Bu kanca bir KATMANDIR, tek kapı değil: `--no-verify` onu atlar. Aynı hükümleri
 # döngü sürücüsü her turdan sonra (tur-sonu) ve varsa CI yeniden koşturur.
 kok="$(git rev-parse --show-toplevel)"
