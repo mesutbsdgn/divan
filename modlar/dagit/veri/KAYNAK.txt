@@ -1,0 +1,1 @@
+Kaynak: github.com/f/prompts.chat prompts.csv (CC0), 03.10.2026 kopyası. Yalnız yerel grep için; hiçbir yere gönderilmez.

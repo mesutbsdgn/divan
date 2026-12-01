@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.DS_Store
+*.yedek-*
+# yerel durum/kayıt
+durum.json
+durum.lock
+kayit.tsv
+haritalar/
+onbellek/

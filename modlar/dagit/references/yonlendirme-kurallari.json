@@ -1,0 +1,617 @@
+{
+  "sema_surumu": "1.0",
+  "guncelleme": "2026-11-20",
+  "kaynaklar": [
+    "SKILL.md (yonlendir, 27 Eki 2026)",
+    "references/targets.md",
+    "references/operations.md",
+    "~/.claude/CLAUDE.md §Görev dağıtımı (kod merdiveni, 25 Eki 2026)"
+  ],
+  "genel_kurallar": [
+    "Kullanıcının açık model seçimi korunur; o zaman dagit.sh çağrısına DAGIT_YEDEK=0 eklenir ve model erişilemezse sessizce başka modele geçilmez.",
+    "Kod merdiveni kolaydan zora tırmanır: üst basamağa yalnız alttaki yetmezse çıkılır (CLAUDE.md).",
+    "Opus tasarlar ve yön verir; Sonnet/DeepSeek uygular (CLAUDE.md).",
+    "dagit.sh içindeki otomatik altyapı yedeği yalnız rc=2|5|6 için çalışır; iş niteliği veya çıktı kalitesi nedeniyle yeniden atamayı planlayıcı yapar.",
+    "Yedek aynı yeteneği ve yetki sınırını korur: kaynaklı web araştırması aramasız 'ara' hedefine, medya işi kod hedefine düşmez.",
+    "Salt incelemede -oku hedefi kullanılır; yazabilen hedef yalnız ilgili -d proje köküne verilir; aynı dosyaya iki yazan ajan verilmez.",
+    "Devredilen çıktı iddiadır: kabul etmeden önce git diff ve testle doğrulanır; 'dagit doğrulama' ⚠ satırları kabul edilmez.",
+    "Genel görev yönlendirmesi dagit.sh oto/oto-kod'a bırakılmaz; o yalnız eski iki modelli orta kod seçimidir.",
+    "Kullanıcının Ollama üyeliği yok: ollama/* hedeflerine (glm, kimi, k3) güvenilmez; yalnız son çare olarak ve kullanıcıya söylenerek başvurulur (CLAUDE.md).",
+    "Kullanıcıya hangi parçayı hangi modelin yaptığı söylenir."
+  ],
+  "devredilmez": [
+    "belirsiz-gereksinim",
+    "mimari-karar-son-onay",
+    "guvenlik-sir-yonetimi",
+    "git-push",
+    "deploy",
+    "son-dogrulama"
+  ],
+  "hedefler": {
+    "ara": {
+      "tur": "dagit", "dagit_hedefi": "ara", "model": "qwen-token-plan/deepseek-v4.1-flash", "yol": "cli",
+      "komut": "dagit.sh ara", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "alibaba-token-plan",
+      "kota_maliyet": "Alibaba token planı. Küçük işte bile ~50 bin girdi jetonu raporlanabilir (10 Eki); çok küçük işte doğrudan bl yolu.",
+      "dagit_yedek_zinciri": ["openclaw|qwen-token-plan/deepseek-v4.1-flash", "openclaw|qwen-ek-saglayici/deepseek-v4.1-flash", "openclaw|qwen-token-plan/qwen3.8-flash"],
+      "yasakli_is_turleri": ["web-arastirma-kaynakli", "web-tek-olgu", "web-hizli-tarama", "arastirma-ikinci-gorus"],
+      "uyari": "Aramasız: OpenClaw web arama sağlayıcısı Ollama olduğu için çalışmaz; yerel dosya görmez. Uzun metni ~3.000 sözcüklük parçalara böl."
+    },
+    "kod": {
+      "tur": "dagit", "dagit_hedefi": "kod", "model": "qwen-token-plan/deepseek-v4.1-flash", "yol": "cli",
+      "komut": "dagit.sh kod -d PROJE", "salt_okunur": false, "yazma_kapsami": "-d proje kökü", "faturalama": "alibaba-token-plan",
+      "kota_maliyet": "Alibaba token planı (Claude kotası dışı).",
+      "dagit_yedek_zinciri": ["opencode|qwen-token-plan/deepseek-v4.1-flash", "codex|gpt-6-luna"],
+      "yasakli_is_turleri": [],
+      "uyari": "Davranış kaydı açık (ds_kayit.py); DeepSeek çıktısı git diff ile doğrulanmadan kabul edilmez."
+    },
+    "kod17": {
+      "tur": "dagit", "dagit_hedefi": "kod17", "model": "qwen-token-plan/deepseek-v4.1-flash-1017", "yol": "cli",
+      "komut": "dagit.sh kod17 -d PROJE", "salt_okunur": false, "yazma_kapsami": "-d proje kökü", "faturalama": "alibaba-token-plan",
+      "kota_maliyet": "Alibaba token planı; üretici bildirimine göre V4.1 Flash'tan daha hızlı/kısa çıktı (kendi ölçüm yok).",
+      "dagit_yedek_zinciri": ["opencode|qwen-token-plan/deepseek-v4.1-flash-1017", "opencode|qwen-token-plan/deepseek-v4.1-flash", "codex|gpt-6-luna"],
+      "yasakli_is_turleri": []
+    },
+    "kod-oku": {
+      "tur": "dagit", "dagit_hedefi": "kod-oku", "model": "qwen-token-plan/deepseek-v4.1-flash", "yol": "cli",
+      "komut": "dagit.sh kod-oku -d PROJE", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "alibaba-token-plan",
+      "kota_maliyet": "Alibaba token planı.",
+      "dagit_yedek_zinciri": ["opencode-oku|qwen-token-plan/deepseek-v4.1-flash", "codex-oku|gpt-6-luna"],
+      "yasakli_is_turleri": [],
+      "uyari": "Salt okunurluk OpenCode plan ajanına dayanır; davranış kaydı salt_okunur_ihlal işaretler."
+    },
+    "kod17-oku": {
+      "tur": "dagit", "dagit_hedefi": "kod17-oku", "model": "qwen-token-plan/deepseek-v4.1-flash-1017", "yol": "cli",
+      "komut": "dagit.sh kod17-oku -d PROJE", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "alibaba-token-plan",
+      "kota_maliyet": "Alibaba token planı.",
+      "dagit_yedek_zinciri": ["opencode-oku|qwen-token-plan/deepseek-v4.1-flash-1017", "opencode-oku|qwen-token-plan/deepseek-v4.1-flash", "codex-oku|gpt-6-luna"],
+      "yasakli_is_turleri": []
+    },
+    "q4": {
+      "tur": "dagit",
+      "dagit_hedefi": "q4",
+      "model": "qwen-token-plan/qwen4-max-preview",
+      "yol": "cli",
+      "komut": "dagit.sh q4 -d PROJE",
+      "salt_okunur": false,
+      "yazma_kapsami": "-d proje kökü",
+      "faturalama": "alibaba-token-plan",
+      "kota_maliyet": "Alibaba token planı (kredi). Önizleme faturası standardın %20'si (üretici belgesi).",
+      "dagit_yedek_zinciri": ["opencode|qwen-token-plan/qwen4-max-preview", "opencode|qwen-token-plan/qwen3.8-max", "codex|gpt-6-luna"],
+      "yasakli_is_turleri": [],
+      "uyari": "Qwen4 Max Preview ÖNİZLEME: yalnız Token Plan, 25 Kas 2026 24:00 (UTC+8) sonra emekli; dagit o tarihten sonra qwen3.8-max'e döner. Varsayılan değildir."
+    },
+    "q4-oku": {
+      "tur": "dagit",
+      "dagit_hedefi": "q4-oku",
+      "model": "qwen-token-plan/qwen4-max-preview",
+      "yol": "cli",
+      "komut": "dagit.sh q4-oku -d PROJE",
+      "salt_okunur": true,
+      "yazma_kapsami": "yok",
+      "faturalama": "alibaba-token-plan",
+      "kota_maliyet": "Alibaba token planı (kredi). Önizleme faturası standardın %20'si (üretici belgesi).",
+      "dagit_yedek_zinciri": ["opencode-oku|qwen-token-plan/qwen4-max-preview", "opencode-oku|qwen-token-plan/qwen3.8-max", "codex-oku|gpt-6-luna"],
+      "yasakli_is_turleri": [],
+      "uyari": "Qwen4 Max Preview ÖNİZLEME: yalnız Token Plan, 25 Kas 2026 24:00 (UTC+8) sonra emekli; dagit o tarihten sonra qwen3.8-max'e döner. Varsayılan değildir. Salt okunurluk OpenCode plan ajanına dayanır."
+    },
+    "qmax": {
+      "tur": "dagit",
+      "dagit_hedefi": "qmax",
+      "model": "qwen-token-plan/qwen3.8-max",
+      "yol": "cli",
+      "komut": "dagit.sh qmax -d PROJE",
+      "salt_okunur": false,
+      "yazma_kapsami": "-d proje kökü",
+      "faturalama": "alibaba-token-plan",
+      "kota_maliyet": "Alibaba token planı (kredi). Planın en pahalı Qwen modeli.",
+      "dagit_yedek_zinciri": ["opencode|qwen-token-plan/qwen3.8-max", "codex|gpt-6-luna"],
+      "yasakli_is_turleri": [],
+      "uyari": "Qwen3.8 Max: Alibaba amiral modeli, Token Plan. Varsayılan değildir."
+    },
+    "qmax-oku": {
+      "tur": "dagit",
+      "dagit_hedefi": "qmax-oku",
+      "model": "qwen-token-plan/qwen3.8-max",
+      "yol": "cli",
+      "komut": "dagit.sh qmax-oku -d PROJE",
+      "salt_okunur": true,
+      "yazma_kapsami": "yok",
+      "faturalama": "alibaba-token-plan",
+      "kota_maliyet": "Alibaba token planı (kredi). Planın en pahalı Qwen modeli.",
+      "dagit_yedek_zinciri": ["opencode-oku|qwen-token-plan/qwen3.8-max", "codex-oku|gpt-6-luna"],
+      "yasakli_is_turleri": [],
+      "uyari": "Qwen3.8 Max: Alibaba amiral modeli, Token Plan. Varsayılan değildir. Salt okunurluk OpenCode plan ajanına dayanır."
+    },
+    "codex": {
+      "tur": "dagit", "dagit_hedefi": "codex", "model": "gpt-6-luna", "yol": "cli",
+      "komut": "dagit.sh codex -d PROJE [-e yuksek|xhigh|max]", "salt_okunur": false, "yazma_kapsami": "-d proje kökü (ağ yok)", "faturalama": "chatgpt-codex",
+      "kota_maliyet": "GPT kotası Claude'dan ayrı. Uzun terminal/ajan işinde zayıf (Terminal-Bench 4.0 %16,4).",
+      "dagit_yedek_zinciri": ["codex|gpt-6-luna", "opencode|qwen-token-plan/deepseek-v4.1-flash"],
+      "yasakli_is_turleri": []
+    },
+    "codex-oku": {
+      "tur": "dagit", "dagit_hedefi": "codex-oku", "model": "gpt-6-luna", "yol": "cli",
+      "komut": "dagit.sh codex-oku -d PROJE", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "chatgpt-codex",
+      "kota_maliyet": "GPT kotası; sonuç önbelleklenir (dizin+HEAD+kaydedilmemiş değişiklik anahtarı).",
+      "dagit_yedek_zinciri": ["codex-oku|gpt-6-luna", "opencode-oku|qwen-token-plan/deepseek-v4.1-flash"],
+      "yasakli_is_turleri": []
+    },
+    "sol": {
+      "tur": "dagit", "dagit_hedefi": "sol", "model": "gpt-6.1-sol", "yol": "cli",
+      "komut": "dagit.sh sol -d PROJE -e yuksek|xhigh|max", "salt_okunur": false, "yazma_kapsami": "-d proje kökü", "faturalama": "chatgpt-codex",
+      "kota_maliyet": "Saatlik tavan: son 60 dk'da DAGIT_SOL_SAAT (vars. 4) koşu varsa Luna'ya düşer.",
+      "dagit_yedek_zinciri": ["codex|gpt-6.1-sol", "codex|gpt-6-luna", "opencode|qwen-token-plan/deepseek-v4.1-flash"],
+      "yasakli_is_turleri": []
+    },
+    "sol-oku": {
+      "tur": "dagit", "dagit_hedefi": "sol-oku", "model": "gpt-6.1-sol", "yol": "cli",
+      "komut": "dagit.sh sol-oku -d PROJE", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "chatgpt-codex",
+      "kota_maliyet": "Sol ile aynı saatlik tavan.",
+      "dagit_yedek_zinciri": ["codex-oku|gpt-6.1-sol", "codex-oku|gpt-6-luna", "opencode-oku|qwen-token-plan/deepseek-v4.1-flash"],
+      "yasakli_is_turleri": []
+    },
+    "sonnet": {
+      "tur": "dagit", "dagit_hedefi": "sonnet", "model": "claude-sonnet-5-5", "yol": "cli",
+      "komut": "dagit.sh sonnet -d PROJE", "salt_okunur": false, "yazma_kapsami": "-d proje kökü", "faturalama": "claude",
+      "kota_maliyet": "$2/$10 (milyon jeton, girdi/çıktı). ANTHROPIC_API_KEY verilirse API kredisi, yoksa Claude aboneliği.",
+      "dagit_yedek_zinciri": ["sonnet|claude-sonnet-5-5", "codex|gpt-6-luna"],
+      "yasakli_is_turleri": ["saldiri-teknigi"],
+      "uyari": "Sonnet 5.5 yüksek riskli siber güvenlik işini eski modele yönlendirir (CLAUDE.md)."
+    },
+    "sonnet-oku": {
+      "tur": "dagit", "dagit_hedefi": "sonnet-oku", "model": "claude-sonnet-5-5", "yol": "cli",
+      "komut": "dagit.sh sonnet-oku -d PROJE", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "claude",
+      "kota_maliyet": "$2/$10.",
+      "dagit_yedek_zinciri": ["sonnet-oku|claude-sonnet-5-5", "codex-oku|gpt-6-luna"],
+      "yasakli_is_turleri": ["saldiri-teknigi"]
+    },
+    "haiku": {
+      "tur": "dagit", "dagit_hedefi": "haiku", "model": "claude-haiku-5-5", "yol": "cli",
+      "komut": "dagit.sh haiku", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "claude",
+      "kota_maliyet": "Claude kotası; 100 bin jetonu aşan istemde fiyat 5 kat artar.",
+      "dagit_yedek_zinciri": ["haiku|claude-haiku-5-5", "haiku|haiku"],
+      "yasakli_is_turleri": ["saldiri-teknigi", "siber-guvenlik-analizi", "kod-zor", "kod-en-zor", "depo-inceleme-zor", "kritik-inceleme", "mimari-gecis-denetim"],
+      "uyari": "Yalnız WebSearch/WebFetch; dosya ve komut yok. DeepSeek/Qwen'in yapabildiği işi ona verme."
+    },
+    "opus": {
+      "tur": "dagit", "dagit_hedefi": "opus", "model": "claude-opus-5-5", "yol": "cli",
+      "komut": "dagit.sh opus -d PROJE", "salt_okunur": false, "yazma_kapsami": "-d proje kökü", "faturalama": "claude",
+      "kota_maliyet": "$4/$20 (Sonnet'in 2 katı).",
+      "dagit_yedek_zinciri": ["opus|claude-opus-5-5"],
+      "yasakli_is_turleri": ["saldiri-teknigi"],
+      "uyari": "Otomatik başka model yedeği yok. Opus 5.5 yüksek riskli siber işi eski modele yönlendirir."
+    },
+    "opus-oku": {
+      "tur": "dagit", "dagit_hedefi": "opus-oku", "model": "claude-opus-5-5", "yol": "cli",
+      "komut": "dagit.sh opus-oku -d PROJE", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "claude",
+      "kota_maliyet": "$4/$20.",
+      "dagit_yedek_zinciri": ["opus-oku|claude-opus-5-5"],
+      "yasakli_is_turleri": ["saldiri-teknigi"]
+    },
+    "neon": {
+      "tur": "dagit", "dagit_hedefi": "neon", "model": "gemini-4-neon", "yol": "cli",
+      "komut": "dagit.sh neon -d PROJE", "salt_okunur": false, "yazma_kapsami": "-d proje kökü", "faturalama": "google-antigravity",
+      "kota_maliyet": "Google Antigravity hesabının kotası; Claude, GPT ve Alibaba kotalarından ayrıdır.",
+      "dagit_yedek_zinciri": ["agy|gemini-4-neon", "codex|gpt-6-luna"], "yasakli_is_turleri": [],
+      "uyari": "Gemini 4 Neon: Antigravity hedeflerinin varsayılanı (kullanıcı, 20 Kas 2026: \"en çok Neon\"). Efor model adına eklenir (-low|-medium|-high|-xhigh). Koşu --dangerously-skip-permissions ile başsız çalışır: komut çalıştırabilir; çıktı git diff ve testle doğrulanır."
+    },
+    "neon-oku": {
+      "tur": "dagit", "dagit_hedefi": "neon-oku", "model": "gemini-4-neon", "yol": "cli",
+      "komut": "dagit.sh neon-oku -d PROJE", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "google-antigravity",
+      "kota_maliyet": "Google Antigravity hesabının kotası; Claude, GPT ve Alibaba kotalarından ayrıdır.",
+      "dagit_yedek_zinciri": ["agy-oku|gemini-4-neon", "codex-oku|gpt-6-luna"], "yasakli_is_turleri": [],
+      "uyari": "Gemini 4 Neon: Antigravity hedeflerinin varsayılanı (kullanıcı, 20 Kas 2026: \"en çok Neon\"). Efor model adına eklenir (-low|-medium|-high|-xhigh). Salt okunurluk agy plan kipine ve koşu sonrası git ağacı karşılaştırmasına dayanır."
+    },
+    "argon": {
+      "tur": "dagit", "dagit_hedefi": "argon", "model": "gemini-4-argon", "yol": "cli",
+      "komut": "dagit.sh argon -d PROJE", "salt_okunur": false, "yazma_kapsami": "-d proje kökü", "faturalama": "google-antigravity",
+      "kota_maliyet": "Google Antigravity hesabının kotası; Claude, GPT ve Alibaba kotalarından ayrıdır.",
+      "dagit_yedek_zinciri": ["agy|gemini-4-argon", "agy|gemini-4-neon", "codex|gpt-6-luna"], "yasakli_is_turleri": [],
+      "uyari": "Gemini 4 Argon: xhigh katmanı yok, -e xhigh/max high olarak koşar. Efor model adına eklenir (-low|-medium|-high|-xhigh). Koşu --dangerously-skip-permissions ile başsız çalışır: komut çalıştırabilir; çıktı git diff ve testle doğrulanır."
+    },
+    "argon-oku": {
+      "tur": "dagit", "dagit_hedefi": "argon-oku", "model": "gemini-4-argon", "yol": "cli",
+      "komut": "dagit.sh argon-oku -d PROJE", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "google-antigravity",
+      "kota_maliyet": "Google Antigravity hesabının kotası; Claude, GPT ve Alibaba kotalarından ayrıdır.",
+      "dagit_yedek_zinciri": ["agy-oku|gemini-4-argon", "agy-oku|gemini-4-neon", "codex-oku|gpt-6-luna"], "yasakli_is_turleri": [],
+      "uyari": "Gemini 4 Argon: xhigh katmanı yok, -e xhigh/max high olarak koşar. Efor model adına eklenir (-low|-medium|-high|-xhigh). Salt okunurluk agy plan kipine ve koşu sonrası git ağacı karşılaştırmasına dayanır."
+    },
+    "hidrojen": {
+      "tur": "dagit", "dagit_hedefi": "hidrojen", "model": "gemini-4-hydrogen", "yol": "cli",
+      "komut": "dagit.sh hidrojen -d PROJE", "salt_okunur": false, "yazma_kapsami": "-d proje kökü", "faturalama": "google-antigravity",
+      "kota_maliyet": "Google Antigravity hesabının kotası; Claude, GPT ve Alibaba kotalarından ayrıdır.",
+      "dagit_yedek_zinciri": ["agy|gemini-4-hydrogen", "agy|gemini-4-neon", "codex|gpt-6-luna"], "yasakli_is_turleri": [],
+      "uyari": "Gemini 4 Hydrogen. Efor model adına eklenir (-low|-medium|-high|-xhigh). Koşu --dangerously-skip-permissions ile başsız çalışır: komut çalıştırabilir; çıktı git diff ve testle doğrulanır."
+    },
+    "hidrojen-oku": {
+      "tur": "dagit", "dagit_hedefi": "hidrojen-oku", "model": "gemini-4-hydrogen", "yol": "cli",
+      "komut": "dagit.sh hidrojen-oku -d PROJE", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "google-antigravity",
+      "kota_maliyet": "Google Antigravity hesabının kotası; Claude, GPT ve Alibaba kotalarından ayrıdır.",
+      "dagit_yedek_zinciri": ["agy-oku|gemini-4-hydrogen", "agy-oku|gemini-4-neon", "codex-oku|gpt-6-luna"], "yasakli_is_turleri": [],
+      "uyari": "Gemini 4 Hydrogen. Efor model adına eklenir (-low|-medium|-high|-xhigh). Salt okunurluk agy plan kipine ve koşu sonrası git ağacı karşılaştırmasına dayanır."
+    },
+    "agy": {
+      "tur": "dagit", "dagit_hedefi": "agy", "model": "gemini-4-neon", "yol": "cli",
+      "komut": "dagit.sh agy -d PROJE", "salt_okunur": false, "yazma_kapsami": "-d proje kökü", "faturalama": "google-antigravity",
+      "kota_maliyet": "Google Antigravity hesabının kotası; Claude, GPT ve Alibaba kotalarından ayrıdır.",
+      "dagit_yedek_zinciri": ["agy|gemini-4-neon", "codex|gpt-6-luna"], "yasakli_is_turleri": [],
+      "uyari": "`neon` ile aynıdır. Efor model adına eklenir (-low|-medium|-high|-xhigh). Koşu --dangerously-skip-permissions ile başsız çalışır: komut çalıştırabilir; çıktı git diff ve testle doğrulanır."
+    },
+    "agy-oku": {
+      "tur": "dagit", "dagit_hedefi": "agy-oku", "model": "gemini-4-neon", "yol": "cli",
+      "komut": "dagit.sh agy-oku -d PROJE", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "google-antigravity",
+      "kota_maliyet": "Google Antigravity hesabının kotası; Claude, GPT ve Alibaba kotalarından ayrıdır.",
+      "dagit_yedek_zinciri": ["agy-oku|gemini-4-neon", "codex-oku|gpt-6-luna"], "yasakli_is_turleri": [],
+      "uyari": "`neon-oku` ile aynıdır. Efor model adına eklenir (-low|-medium|-high|-xhigh). Salt okunurluk agy plan kipine ve koşu sonrası git ağacı karşılaştırmasına dayanır."
+    },
+    "hydra": {
+      "tur": "dagit", "dagit_hedefi": "hydra", "model": "gemini-4-hydrogen", "yol": "cli",
+      "komut": "dagit.sh hydra -d PROJE", "salt_okunur": false, "yazma_kapsami": "-d proje kökü", "faturalama": "google-antigravity",
+      "kota_maliyet": "Google Antigravity hesabının kotası; Claude, GPT ve Alibaba kotalarından ayrıdır.",
+      "dagit_yedek_zinciri": ["agy|gemini-4-hydrogen", "agy|gemini-4-neon", "codex|gpt-6-luna"], "yasakli_is_turleri": [],
+      "uyari": "`hidrojen` ile aynıdır. Efor model adına eklenir (-low|-medium|-high|-xhigh). Koşu --dangerously-skip-permissions ile başsız çalışır: komut çalıştırabilir; çıktı git diff ve testle doğrulanır."
+    },
+    "hydra-oku": {
+      "tur": "dagit", "dagit_hedefi": "hydra-oku", "model": "gemini-4-hydrogen", "yol": "cli",
+      "komut": "dagit.sh hydra-oku -d PROJE", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "google-antigravity",
+      "kota_maliyet": "Google Antigravity hesabının kotası; Claude, GPT ve Alibaba kotalarından ayrıdır.",
+      "dagit_yedek_zinciri": ["agy-oku|gemini-4-hydrogen", "agy-oku|gemini-4-neon", "codex-oku|gpt-6-luna"], "yasakli_is_turleri": [],
+      "uyari": "`hidrojen-oku` ile aynıdır. Efor model adına eklenir (-low|-medium|-high|-xhigh). Salt okunurluk agy plan kipine ve koşu sonrası git ağacı karşılaştırmasına dayanır."
+    },
+    "glm": {
+      "tur": "dagit", "dagit_hedefi": "glm", "model": "ollama/glm-5.3-flash:cloud", "yol": "cli",
+      "komut": "dagit.sh glm -d PROJE", "salt_okunur": false, "yazma_kapsami": "-d proje kökü", "faturalama": "ollama",
+      "kota_maliyet": "Ollama kotası düşük; kullanıcının Ollama üyeliği yok → son çare.",
+      "dagit_yedek_zinciri": ["opencode|ollama/glm-5.3-flash:cloud", "codex|gpt-6-luna"],
+      "yasakli_is_turleri": [], "son_care": true
+    },
+    "kimi": {
+      "tur": "dagit", "dagit_hedefi": "kimi", "model": "ollama/kimi-k2.7-code:cloud", "yol": "cli",
+      "komut": "dagit.sh kimi -d PROJE", "salt_okunur": false, "yazma_kapsami": "-d proje kökü", "faturalama": "ollama",
+      "kota_maliyet": "Ollama; son çare.",
+      "dagit_yedek_zinciri": ["opencode|ollama/kimi-k2.7-code:cloud", "codex|gpt-6-luna"],
+      "yasakli_is_turleri": [], "son_care": true
+    },
+    "k3": {
+      "tur": "dagit", "dagit_hedefi": "k3", "model": "ollama/kimi-k3:cloud", "yol": "cli",
+      "komut": "dagit.sh k3 -d PROJE", "salt_okunur": false, "yazma_kapsami": "-d proje kökü", "faturalama": "ollama",
+      "kota_maliyet": "Ollama; son çare.",
+      "dagit_yedek_zinciri": ["opencode|ollama/kimi-k3:cloud", "codex|gpt-6-luna"],
+      "yasakli_is_turleri": [], "son_care": true
+    },
+    "oto-kod": {
+      "tur": "dagit", "dagit_hedefi": "oto-kod", "model": "qwen-token-plan/deepseek-v4.1-flash | gpt-6-luna", "yol": "cli",
+      "komut": "dagit.sh oto-kod -d PROJE", "salt_okunur": false, "yazma_kapsami": "-d proje kökü", "faturalama": "alibaba-token-plan",
+      "kota_maliyet": "İçeriğe göre DeepSeek ya da Luna.",
+      "dagit_yedek_zinciri": ["kod zinciri ya da codex zinciri (seçime göre)"],
+      "yasakli_is_turleri": [], "genel_yonlendirmede_kullanma": true,
+      "uyari": "Yalnız eski iki modelli orta kod seçimi; planlayıcı bunu seçmez."
+    },
+    "quoteproof": {
+      "tur": "harici", "dagit_hedefi": null, "model": "qwen-token-plan/deepseek-v4.1-flash (dsk)", "yol": "cli",
+      "komut": "quoteproof skill'i (arastir.py --model dsk|dsk17|qwen)", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "alibaba-token-plan",
+      "kota_maliyet": "Paralel Qwen/DeepSeek çalışanları (OpenCode + Exa websearch, yedek bl yerleşik arama); Claude kaynakları doğrular.",
+      "yasakli_is_turleri": []
+    },
+    "bl-metin-deepseek": {
+      "tur": "harici", "dagit_hedefi": null, "model": "deepseek-v4.1-flash", "yol": "api",
+      "komut": "bl text chat --api responses --model deepseek-v4.1-flash --output json", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "alibaba-token-plan",
+      "kota_maliyet": "Alibaba token planı; çok küçük --max-tokens düşünme jetonu yüzünden status=incomplete verebilir.",
+      "yasakli_is_turleri": []
+    },
+    "bl-metin-qwen": {
+      "tur": "harici", "dagit_hedefi": null, "model": "qwen3.8-flash", "yol": "api",
+      "komut": "bl text chat --model qwen3.8-flash --output json", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "alibaba-token-plan",
+      "kota_maliyet": "Alibaba token planı. Kod kalitesi Sonnet 4 düzeyinde (kullanıcı) → kodda ilk tercih değil.",
+      "yasakli_is_turleri": []
+    },
+    "bl-web-qwen": {
+      "tur": "harici", "dagit_hedefi": null, "model": "qwen3.8-flash", "yol": "api",
+      "komut": "bl text chat --api responses --model qwen3.8-flash --tool '{\"type\":\"web_search\"}' --timeout 120 --output json", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "alibaba-token-plan",
+      "kota_maliyet": "Alibaba token planı; CLI rc=0 iken status=incomplete görülebilir.",
+      "yasakli_is_turleri": []
+    },
+    "bl-gorsel": {
+      "tur": "harici", "dagit_hedefi": null, "model": "aktif profil (default_image_model)", "yol": "cli",
+      "komut": "bl image generate | bl image edit", "salt_okunur": true, "yazma_kapsami": "yalnız üretilen medya dosyası", "faturalama": "alibaba-api",
+      "kota_maliyet": "API anahtarıyla; metin token planı kotasıyla aynı sayılmaz.",
+      "yasakli_is_turleri": []
+    },
+    "bl-gorsel-anlama": {
+      "tur": "harici", "dagit_hedefi": null, "model": "qwen3-vl-plus", "yol": "cli",
+      "komut": "bl vision describe", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "alibaba-api",
+      "kota_maliyet": "API anahtarıyla.", "yasakli_is_turleri": []
+    },
+    "bl-video": {
+      "tur": "harici", "dagit_hedefi": null, "model": "aktif profil (default_video_model)", "yol": "cli",
+      "komut": "bl video generate | bl video ref", "salt_okunur": true, "yazma_kapsami": "yalnız üretilen medya dosyası", "faturalama": "alibaba-api",
+      "kota_maliyet": "API anahtarıyla; asenkron iş.", "yasakli_is_turleri": []
+    },
+    "bl-video-duzenle": {
+      "tur": "harici", "dagit_hedefi": null, "model": "HappyHorse 1.0 Video Edit", "yol": "cli",
+      "komut": "bl video edit", "salt_okunur": true, "yazma_kapsami": "yalnız üretilen medya dosyası", "faturalama": "alibaba-api",
+      "kota_maliyet": "API anahtarıyla.", "yasakli_is_turleri": []
+    },
+    "agent-haiku": {
+      "tur": "harici", "dagit_hedefi": null, "model": "claude-haiku-5-5", "yol": "agent",
+      "komut": "Agent model=haiku", "salt_okunur": true, "yazma_kapsami": "çağıran ajanın izinleri", "faturalama": "claude",
+      "kota_maliyet": "Claude kotası; 100 bin jeton üstü istemde 5x fiyat.",
+      "yasakli_is_turleri": ["saldiri-teknigi", "siber-guvenlik-analizi", "kod-zor", "kod-en-zor", "depo-inceleme-zor", "kritik-inceleme", "mimari-gecis-denetim"]
+    },
+    "agent-opus": {
+      "tur": "harici", "dagit_hedefi": null, "model": "claude-opus-5-5", "yol": "agent",
+      "komut": "Agent model=opus | claude -p --model claude-opus-5-5", "salt_okunur": false, "yazma_kapsami": "çağıran ajanın izinleri", "faturalama": "claude",
+      "kota_maliyet": "$4/$20.",
+      "yasakli_is_turleri": ["saldiri-teknigi"]
+    },
+    "agent-fable": {
+      "tur": "harici", "dagit_hedefi": null, "model": "claude-fable-5-2", "yol": "agent",
+      "komut": "Agent model=fable | claude -p --model claude-fable-5-2", "salt_okunur": false, "yazma_kapsami": "çağıran ajanın izinleri", "faturalama": "claude",
+      "kota_maliyet": "Claude kotası; ANTHROPIC_API_KEY verilirse API kredisi.",
+      "yasakli_is_turleri": []
+    },
+    "cli-opus-4-8": {
+      "tur": "harici", "dagit_hedefi": null, "model": "claude-opus-4-8", "yol": "cli",
+      "komut": "claude -p --model claude-opus-4-8", "salt_okunur": true, "yazma_kapsami": "yok (salt okunur izinlerle çağır)", "faturalama": "claude",
+      "kota_maliyet": "Claude kotası.",
+      "yasakli_is_turleri": []
+    }
+  },
+  "is_turleri": [
+    {
+      "kimlik": "metin-kisa-ozet-ceviri", "aciklama": "Kısa, verilmiş metni özetleme veya çevirme (araçsız).",
+      "salt_okunur": true, "kaynak": "SKILL.md §1; CLAUDE.md (Qwen 3.8 Flash düşük riskli metin)",
+      "adaylar": [
+        {"hedef": "bl-metin-deepseek", "kosul": "varsayılan"},
+        {"hedef": "bl-metin-qwen", "kosul": "DeepSeek erişilemezse ya da düşük riskli kısa iş"}
+      ],
+      "yedek_zinciri": ["bl-metin-qwen"],
+      "dogrulama": {"git_diff": false, "test": false, "kaynak_denetimi": false, "aciklama": "JSON status=completed kontrolü."}
+    },
+    {
+      "kimlik": "metin-uzun-aramasiz", "aciklama": "Uzun veya bağlamlı, aramasız metin karşılaştırma/özet.",
+      "salt_okunur": true, "kaynak": "SKILL.md §1",
+      "adaylar": [
+        {"hedef": "ara", "kosul": "metin istemde verilmiş; web gerekmez"},
+        {"hedef": "bl-metin-qwen", "kosul": "ara başarısızsa doğrudan çağrı"}
+      ],
+      "yedek_zinciri": ["bl-metin-qwen"],
+      "dogrulama": {"git_diff": false, "test": false, "kaynak_denetimi": false, "aciklama": "Çıktı kesik uyarısını kontrol et; uzun metni böl."}
+    },
+    {
+      "kimlik": "web-arastirma-kaynakli", "aciklama": "Kısa veya geniş, çok kaynaklı, kaynaklı web araştırması; 'araştır', karşılaştırma, trend/pazar.",
+      "salt_okunur": true, "kaynak": "SKILL.md §1; CLAUDE.md (quoteproof)",
+      "adaylar": [
+        {"hedef": "quoteproof", "kosul": "varsayılan model dsk"},
+        {"hedef": "quoteproof", "kosul": "çoklu çalıştırmada ikinci model", "ek_bayraklar": ["--model", "dsk17"]},
+        {"hedef": "quoteproof", "kosul": "Qwen ile", "ek_bayraklar": ["--model", "qwen"]}
+      ],
+      "yedek_zinciri": ["bl-web-qwen"],
+      "dogrulama": {"git_diff": false, "test": false, "kaynak_denetimi": true, "aciklama": "Kaynak ve alıntı denetimi; 'Bulunamadı' işaretli bulgular senteze girmez; Claude raporu yazar."}
+    },
+    {
+      "kimlik": "web-tek-olgu", "aciklama": "Tek güncel olgu, sürüm, fiyat veya doküman sorgusu.",
+      "salt_okunur": true, "kaynak": "SKILL.md §1; CLAUDE.md",
+      "adaylar": [
+        {"hedef": "bl-web-qwen", "kosul": "varsayılan"},
+        {"hedef": "haiku", "kosul": "Qwen sonuçsuzsa"}
+      ],
+      "yedek_zinciri": ["haiku"],
+      "dogrulama": {"git_diff": false, "test": false, "kaynak_denetimi": true, "aciklama": "JSON status=completed ve tam URL kontrolü."}
+    },
+    {
+      "kimlik": "web-hizli-tarama", "aciklama": "Hızlı web taraması, kısa kaynak notu.",
+      "salt_okunur": true, "kaynak": "SKILL.md §1",
+      "adaylar": [
+        {"hedef": "haiku", "kosul": "varsayılan"},
+        {"hedef": "bl-web-qwen", "kosul": "Claude kotası korunacaksa"}
+      ],
+      "yedek_zinciri": ["bl-web-qwen"],
+      "dogrulama": {"git_diff": false, "test": false, "kaynak_denetimi": true, "aciklama": "URL'leri kaynağında aç."}
+    },
+    {
+      "kimlik": "arastirma-ikinci-gorus", "aciklama": "Araştırmaya bağımsız ikinci görüş.",
+      "salt_okunur": true, "kaynak": "SKILL.md §1",
+      "adaylar": [
+        {"hedef": "codex-oku", "kosul": "canlı arama yalnız araştırmada açılır", "ortam": {"DAGIT_CODEX_ARAMA": "1"}},
+        {"hedef": "quoteproof", "kosul": "Qwen ile aynı araştırma hattı", "ek_bayraklar": ["--model", "qwen"]}
+      ],
+      "yedek_zinciri": ["quoteproof"],
+      "dogrulama": {"git_diff": false, "test": false, "kaynak_denetimi": true, "aciklama": "URL ve tarih iste; kritik iddiayı kaynağında doğrula."}
+    },
+    {
+      "kimlik": "kod-rutin", "aciklama": "Basit/orta kod, betik, test yazımı, mekanik düzenleme, boilerplate.",
+      "salt_okunur": false, "kaynak": "SKILL.md §2; CLAUDE.md merdiven 1",
+      "adaylar": [
+        {"hedef": "kod", "kosul": "varsayılan"},
+        {"hedef": "kod17", "kosul": "hız/maliyet duyarlı iş ya da ikinci deneme"},
+        {"hedef": "codex", "kosul": "kapsam veya doğrulama zorlaşırsa"}
+      ],
+      "yedek_zinciri": ["kod17", "codex"],
+      "dogrulama": {"git_diff": true, "test": true, "kaynak_denetimi": false, "aciklama": "git diff + ilgili test; DeepSeek denetimi süresince salt okunur iddiaya güvenme."}
+    },
+    {
+      "kimlik": "kod-inceleme-ucuz", "aciklama": "Ucuz salt okunur inceleme, denetim, ikinci görüş.",
+      "salt_okunur": true, "kaynak": "SKILL.md §2",
+      "adaylar": [
+        {"hedef": "kod17-oku", "kosul": "varsayılan"},
+        {"hedef": "kod-oku", "kosul": "1017 erişilemezse"},
+        {"hedef": "codex-oku", "kosul": "daha derin inceleme gerekirse"}
+      ],
+      "yedek_zinciri": ["kod-oku", "codex-oku"],
+      "dogrulama": {"git_diff": true, "test": false, "kaynak_denetimi": false, "aciklama": "Bulguyu çağıran ajan kodda doğrular; git diff boş olmalı (salt okunur)."}
+    },
+    {
+      "kimlik": "cok-dosya-ozet", "aciklama": "Çok dosya okuyup özet çıkarma, ikinci görüş.",
+      "salt_okunur": true, "kaynak": "CLAUDE.md",
+      "adaylar": [
+        {"hedef": "codex-oku", "kosul": "varsayılan"},
+        {"hedef": "kod17-oku", "kosul": "ucuz denetim yeterliyse"}
+      ],
+      "yedek_zinciri": ["kod17-oku"],
+      "dogrulama": {"git_diff": true, "test": false, "kaynak_denetimi": false, "aciklama": "Dosya/satır atıflarını kaynakta kontrol et."}
+    },
+    {
+      "kimlik": "kod-zor", "aciklama": "Net tanımlı zor kod, modül hatası, refaktör.",
+      "salt_okunur": false, "kaynak": "SKILL.md §2, §4; CLAUDE.md merdiven 2-3",
+      "adaylar": [
+        {"hedef": "codex", "kosul": "varsayılan", "ek_bayraklar": ["-e", "yuksek"]},
+        {"hedef": "sonnet", "kosul": "Luna takılırsa; orta-zor çok dosyalı iş"},
+        {"hedef": "sol", "kosul": "xhigh yetmezse", "ek_bayraklar": ["-e", "yuksek"]}
+      ],
+      "yedek_zinciri": ["sonnet", "sol"],
+      "dogrulama": {"git_diff": true, "test": true, "kaynak_denetimi": false, "aciklama": "git diff + test."}
+    },
+    {
+      "kimlik": "depo-inceleme-zor", "aciklama": "Zor kod/depo incelemesi.",
+      "salt_okunur": true, "kaynak": "SKILL.md §2",
+      "adaylar": [
+        {"hedef": "codex-oku", "kosul": "varsayılan", "ek_bayraklar": ["-e", "yuksek"]},
+        {"hedef": "sonnet-oku", "kosul": "Luna takılırsa"},
+        {"hedef": "sol-oku", "kosul": "kritik son inceleme"}
+      ],
+      "yedek_zinciri": ["sonnet-oku", "sol-oku"],
+      "dogrulama": {"git_diff": true, "test": false, "kaynak_denetimi": false, "aciklama": "Bulguyu kodda doğrula."}
+    },
+    {
+      "kimlik": "on-yuz", "aciklama": "Ön yüz, React, çok dosyalı arayüz cilası; belge-slayt-tablo.",
+      "salt_okunur": false, "kaynak": "SKILL.md §2; CLAUDE.md merdiven 3",
+      "adaylar": [
+        {"hedef": "sonnet", "kosul": "varsayılan"},
+        {"hedef": "codex", "kosul": "Sonnet uygun değilse"},
+        {"hedef": "glm", "kosul": "son çare: görsel döngülü ön yüz/oyun; kullanıcıya Ollama kullanıldığını söyle"}
+      ],
+      "yedek_zinciri": ["codex"],
+      "dogrulama": {"git_diff": true, "test": true, "kaynak_denetimi": false, "aciklama": "git diff + build/test; arayüzü çalıştırıp gör."}
+    },
+    {
+      "kimlik": "kod-en-zor", "aciklama": "En zor kod parçası (mimari, çok dosyalı mantık).",
+      "salt_okunur": false, "kaynak": "SKILL.md §2; CLAUDE.md merdiven 4-5",
+      "adaylar": [
+        {"hedef": "sol", "kosul": "varsayılan; saatlik tavan", "ek_bayraklar": ["-e", "xhigh"]},
+        {"hedef": "opus", "kosul": "Sonnet ve Sol yetmezse"}
+      ],
+      "yedek_zinciri": ["opus"],
+      "dogrulama": {"git_diff": true, "test": true, "kaynak_denetimi": false, "aciklama": "git diff + test."}
+    },
+    {
+      "kimlik": "kritik-inceleme", "aciklama": "Kritik son inceleme / ikinci görüş.",
+      "salt_okunur": true, "kaynak": "SKILL.md §2; CLAUDE.md merdiven 4",
+      "adaylar": [
+        {"hedef": "sol-oku", "kosul": "varsayılan"},
+        {"hedef": "opus-oku", "kosul": "Sol erişilemezse ya da mimari yargı gerekiyorsa"}
+      ],
+      "yedek_zinciri": ["opus-oku"],
+      "dogrulama": {"git_diff": true, "test": false, "kaynak_denetimi": false, "aciklama": "Bulguyu kodda doğrula."}
+    },
+    {
+      "kimlik": "mimari-gecis-denetim", "aciklama": "Kod tabanı genelinde göç/denetim, mimari yargı, uzun gözetimsiz belirsiz iş.",
+      "salt_okunur": false, "kaynak": "CLAUDE.md merdiven 5; SKILL.md §2",
+      "adaylar": [
+        {"hedef": "opus-oku", "kosul": "tasarım/yön verme aşaması (Opus tasarlar)"},
+        {"hedef": "agent-opus", "kosul": "uzun gözetimsiz iş"},
+        {"hedef": "opus", "kosul": "uygulamayı Opus yapacaksa (normalde Sonnet/DeepSeek uygular)"}
+      ],
+      "yedek_zinciri": [], "yedek_yok_nedeni": "dagit.sh opus hedeflerinde otomatik yedek yok; erişilemezse kullanıcıya bildir.",
+      "dogrulama": {"git_diff": true, "test": true, "kaynak_denetimi": false, "aciklama": "Uygulama parçaları git diff + test."}
+    },
+    {
+      "kimlik": "siber-guvenlik-analizi", "aciklama": "Tehdit modeli, güvenlik incelemesi, sandbox/izin analizi (yetkili kapsam).",
+      "salt_okunur": true, "kaynak": "CLAUDE.md (Opus 4.8); SKILL.md §2 (opus-oku)",
+      "adaylar": [
+        {"hedef": "cli-opus-4-8", "kosul": "varsayılan (CLAUDE.md)"},
+        {"hedef": "opus-oku", "kosul": "yüksek riskli saldırı tekniği içermeyen yetkili inceleme"}
+      ],
+      "yedek_zinciri": ["opus-oku"],
+      "dogrulama": {"git_diff": true, "test": false, "kaynak_denetimi": false, "aciklama": "Son bulguları çağıran ajan doğrular."}
+    },
+    {
+      "kimlik": "saldiri-teknigi", "aciklama": "Sızma testi / saldırı tekniği içeren iş, PROJED saldırı yüzeyi (yalnız yetkili kapsam).",
+      "salt_okunur": true, "kaynak": "CLAUDE.md (Haiku, Sonnet 5.5, Opus 5.5 kısıtları)",
+      "adaylar": [
+        {"hedef": "cli-opus-4-8", "kosul": "yalnız yetkili kapsam"}
+      ],
+      "yedek_zinciri": [], "yedek_yok_nedeni": "Haiku/Sonnet 5.5/Opus 5.5 bu işi reddeder ya da eski modele yönlendirir; erişilemezse kullanıcıya bildir.",
+      "dogrulama": {"git_diff": true, "test": false, "kaynak_denetimi": false, "aciklama": "Kapsam yetkisini ve bulguları çağıran ajan doğrular."}
+    },
+    {
+      "kimlik": "zor-durum-tersine-muhendislik", "aciklama": "Turlarca ilerlemeyen iş, tersine mühendislik, hipotez/deney döngüsü.",
+      "salt_okunur": false, "kaynak": "SKILL.md §2; CLAUDE.md",
+      "adaylar": [
+        {"hedef": "agent-fable", "kosul": "varsayılan"}
+      ],
+      "yedek_zinciri": [], "yedek_yok_nedeni": "Kaynaklarda Fable için yedek tanımlı değil; planlayıcı kullanıcıya sorar.",
+      "dogrulama": {"git_diff": true, "test": true, "kaynak_denetimi": false, "aciklama": "Temiz oda kuralları isteme eklenir; güvenlik ve son doğrulama çağıranda."}
+    },
+    {
+      "kimlik": "hizli-yuksek-hacim", "aciklama": "Kısa, yüksek hacimli iş: özet, bağlam sıkıştırma, sınıflandırma, SQL/veri sorgusu, tek belgeden soru-cevap, alt-ajan keşfi, tarayıcı kullanımı.",
+      "salt_okunur": true, "kaynak": "CLAUDE.md (Haiku 5.5, Qwen 3.8 Flash)",
+      "adaylar": [
+        {"hedef": "bl-metin-qwen", "kosul": "araçsız düşük riskli metin işi"},
+        {"hedef": "agent-haiku", "kosul": "Claude ajan bağlamı/araç gerekiyorsa; DeepSeek/Qwen yapabiliyorsa verilmez"}
+      ],
+      "yedek_zinciri": ["agent-haiku"],
+      "dogrulama": {"git_diff": false, "test": false, "kaynak_denetimi": false, "aciklama": "Örneklem kontrolü."}
+    },
+    {
+      "kimlik": "ozel-talimat-deepseek-pro", "aciklama": "Açıkça istenen özel talimat, yorum veya rapor (DeepSeek v4 Pro).",
+      "salt_okunur": false, "kaynak": "SKILL.md §2; targets.md", "otomatik_secilmez": true,
+      "adaylar": [
+        {"hedef": "kod", "kosul": "yalnız kullanıcı açıkça istediğinde; salt incelemede geçici kopya", "ek_bayraklar": ["-m", "qwen-token-plan/deepseek-v4-pro-0813"], "ortam": {"DAGIT_YEDEK": "0"}}
+      ],
+      "yedek_zinciri": [], "yedek_yok_nedeni": "Açık model seçimi: DAGIT_YEDEK=0, sessiz geçiş yok.",
+      "dogrulama": {"git_diff": true, "test": true, "kaynak_denetimi": false, "aciklama": "git diff + ilgili test (CLAUDE.md: devredilen çıktı iddiadır)."}
+    },
+    {
+      "kimlik": "arac-mcp-kod", "aciklama": "Araç ve MCP ağırlıklı ajan kodu.",
+      "salt_okunur": false, "kaynak": "SKILL.md §2; CLAUDE.md (Ollama son çare)", "otomatik_secilmez": true,
+      "adaylar": [
+        {"hedef": "kimi", "kosul": "son çare / açık istek; kullanıcıya söyle"}
+      ],
+      "yedek_zinciri": ["codex"],
+      "dogrulama": {"git_diff": true, "test": true, "kaynak_denetimi": false, "aciklama": "git diff + test."}
+    },
+    {
+      "kimlik": "buyuk-depo-uzun-baglam", "aciklama": "Büyük depo ve uzun bağlam (1M).",
+      "salt_okunur": false, "kaynak": "SKILL.md §2; CLAUDE.md (Ollama son çare)", "otomatik_secilmez": true,
+      "adaylar": [
+        {"hedef": "k3", "kosul": "son çare / açık istek; kullanıcıya söyle"}
+      ],
+      "yedek_zinciri": ["codex"],
+      "dogrulama": {"git_diff": true, "test": true, "kaynak_denetimi": false, "aciklama": "git diff + test."}
+    },
+    {
+      "kimlik": "gorsel-uretme", "aciklama": "Görsel üretme/düzenleme.",
+      "salt_okunur": true, "kaynak": "SKILL.md §3",
+      "adaylar": [{"hedef": "bl-gorsel", "kosul": "fiilî modeli aktif profil belirler; bl config show ile kontrol"}],
+      "yedek_zinciri": [], "yedek_yok_nedeni": "Medya işi kod hedefine düşmez.",
+      "dogrulama": {"git_diff": false, "test": false, "kaynak_denetimi": false, "aciklama": "Üretilen dosyayı ve gerçek model satırını raporla."}
+    },
+    {
+      "kimlik": "gorsel-anlama", "aciklama": "Görselin içeriğini anlama.",
+      "salt_okunur": true, "kaynak": "SKILL.md §3",
+      "adaylar": [{"hedef": "bl-gorsel-anlama", "kosul": "varsayılan"}],
+      "yedek_zinciri": [], "yedek_yok_nedeni": "Medya işi kod hedefine düşmez.",
+      "dogrulama": {"git_diff": false, "test": false, "kaynak_denetimi": false, "aciklama": "Örnekle kontrol."}
+    },
+    {
+      "kimlik": "video-uretme", "aciklama": "Video üretme / referanslı video.",
+      "salt_okunur": true, "kaynak": "SKILL.md §3",
+      "adaylar": [{"hedef": "bl-video", "kosul": "fiilî modeli aktif profil belirler"}],
+      "yedek_zinciri": [], "yedek_yok_nedeni": "Medya işi kod hedefine düşmez.",
+      "dogrulama": {"git_diff": false, "test": false, "kaynak_denetimi": false, "aciklama": "Dosya ve gerçek model satırını raporla."}
+    },
+    {
+      "kimlik": "video-duzenleme", "aciklama": "Video düzenleme.",
+      "salt_okunur": true, "kaynak": "SKILL.md §3",
+      "adaylar": [{"hedef": "bl-video-duzenle", "kosul": "girdi biçimi ve erişimi kontrol et"}],
+      "yedek_zinciri": [], "yedek_yok_nedeni": "Medya işi kod hedefine düşmez.",
+      "dogrulama": {"git_diff": false, "test": false, "kaynak_denetimi": false, "aciklama": "Dosyayı raporla."}
+    }
+  ],
+  "celiskiler": [
+    {"konu": "Siber güvenlik analizi", "aciklama": "SKILL.md §2 'opus-oku' (Opus 5.5) der; CLAUDE.md 'Opus 4.8 (claude -p --model claude-opus-4-8)' der ve Opus 5.5'in yüksek riskli siber işi eski modele yönlendirdiğini not eder. Bu dosya CLAUDE.md'yi ilk sıraya koydu."},
+    {"konu": "Ollama hedefleri (glm/kimi/k3)", "aciklama": "SKILL.md bunları uzmanlık satırlarında ilk seçim gösterir; CLAUDE.md 'Ollama üyeliği yok, yalnız son çare' der. Bu dosya otomatik_secilmez/son_care işaretledi."},
+    {"konu": "Kısa metin özeti", "aciklama": "SKILL.md DeepSeek'i, CLAUDE.md düşük riskli metinde Qwen 3.8 Flash'ı öne alır; ikisi de aday listesinde."}
+  ]
+}
