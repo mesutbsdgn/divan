@@ -176,6 +176,10 @@ while getopts "d:t:m:o:e:H" o; do
              e) EFOR="$OPTARG";; H) HARITA_KAPALI=1;; *) kullanim;; esac
 done
 shift $((OPTIND-1))
+# Model adı: yalnız güvenli karakterler. Satır sonu/boşluk/| içeren değer yedek zincirine denetlenmemiş adım sokabilirdi.
+if [ -n "$MODEL" ] && [[ ! "$MODEL" =~ ^[A-Za-z0-9._:/@+-]+$ ]]; then
+  echo "dagit: -m model adı geçersiz karakter içeriyor (yalnız harf, rakam ve . _ : / @ + - kullanılabilir)" >&2; exit 64
+fi
 # Genel görev seçimi skill tablosundadır; eski iki modelli oto yalnız kod için korunur.
 [ "$HEDEF" = oto-kod ] && HEDEF=oto
 # 30 Eyl: Ollama Cloud kısayolları — ikincil; ana ağırlık DeepSeek/Qwen (Alibaba) ve GPT'de kalır.
@@ -359,6 +363,11 @@ fi
 # Harita sonradan eklendiği için ilk tarama onu görmez (Sol incelemesi B2); bulgu varsa harita atılmaz, sevk durur.
 if [ -s "$TMP/harita.md" ] && [ -z "$HARITA_MODU" ]; then
   cat "$TMP/prompt.md" "$TMP/harita.md" > "$TMP/tam.md"
+  # Haritadaki içerik de sınıflandırılır: normal bir istem askeri içerikli bir haritayla birleşirse kapalı hedef/yedek durur.
+  $Y icerik-sinifi "$TMP/tam.md" "$DIZIN" "$HEDEF" "$MODEL" > "$TMP/icerik2.out" 2> "$TMP/icerik2.err"; IRC2=$?
+  [ -s "$TMP/icerik2.err" ] && cat "$TMP/icerik2.err" >&2
+  [ "$IRC2" != 0 ] && exit "$IRC2"
+  [ "$(cut -f1 "$TMP/icerik2.out")" = askeri ] && ICERIK_SINIF=askeri
   $Y istem-kontrol "$TMP/tam.md" "$HEDEF" --sessiz --yalniz-sir; hrc=$?
   case "$hrc" in
     0) ;;

@@ -6,9 +6,9 @@ benzeri modellere, açık model seçimi ya da yedek zinciri dahil, gönderilmez.
 İçerik filtresine takılan metni başka bir etiketle (ör. kurmaca) sağlayıcı denetimini atlatmak için
 yeniden sınıflandırmak YASAKTIR.
 
-Sınıf nasıl belirlenir (ilk eşleşen kazanır):
-  1. DAGIT_ICERIK=askeri|normal ortam değişkeni (açık beyan);
-  2. çalışma dizininde ya da üst dizinlerinde `.divan-icerik` dosyası (ilk satır: askeri | normal);
+Sınıf nasıl belirlenir (HERHANGİ biri askeri derse askeridir; "normal" hiçbir askeri sinyali geçersiz kılmaz):
+  1. DAGIT_ICERIK=askeri ortam değişkeni (açık beyan);
+  2. çalışma dizininde ya da üst dizinlerinde `.divan-icerik` dosyası (ilk satır: askeri);
   3. istem metnindeki terimler: 1 güçlü terim ya da 3 zayıf terim → askeri.
 Sınıflandırıcı çalışamazsa çağıran DURUR (fail-closed); sessizce "normal" varsayılmaz.
 """
@@ -45,27 +45,35 @@ def _norm(s):
 
 
 def sinifla(metin, dizin=None, ortam=None):
-    """(sinif, neden) döndürür: sinif 'askeri' | 'normal'."""
+    """(sinif, neden) döndürür: sinif 'askeri' | 'normal'.
+
+    KURAL: HERHANGİ bir askeri sinyal yeter (açık beyan, dizin işareti, istem terimleri). "normal" beyanı/işareti
+    askeri bir sinyali ASLA geçersiz kılmaz; yalnız hiç sinyal yokken bilgi olarak anılır (Sol incelemesi B3)."""
     ortam = os.environ if ortam is None else ortam
+    nedenler = []
     acik = (ortam.get("DAGIT_ICERIK") or "").strip().lower()
-    if acik in ("askeri", "normal"):
-        return acik, f"açık beyan (DAGIT_ICERIK={acik})"
+    if acik == "askeri":
+        nedenler.append("açık beyan (DAGIT_ICERIK=askeri)")
     if dizin:
         p = pathlib.Path(dizin).expanduser().resolve()
         for d in [p, *p.parents][:12]:
             f = d / ".divan-icerik"
             if f.is_file():
                 ilk = f.read_text(encoding="utf-8", errors="replace").strip().split("\n", 1)[0].strip().lower()
-                if ilk in ("askeri", "normal"):
-                    return ilk, f"{f} ({ilk})"
+                if ilk == "askeri":
+                    nedenler.append(f"{f} (askeri)")
+                    break
     t = _norm(metin)
     g = sorted({m.group(0).lower() for m in _G.finditer(t)})
     if g:
-        return "askeri", "güçlü terim: " + ", ".join(g[:5])
-    z = sorted({m.group(0).lower() for m in _Z.finditer(t)})
-    if len(z) >= 3:
-        return "askeri", "zayıf terimler: " + ", ".join(z[:6])
-    return "normal", "terim eşleşmesi yok"
+        nedenler.append("güçlü terim: " + ", ".join(g[:5]))
+    else:
+        z = sorted({m.group(0).lower() for m in _Z.finditer(t)})
+        if len(z) >= 3:
+            nedenler.append("zayıf terimler: " + ", ".join(z[:6]))
+    if nedenler:
+        return "askeri", "; ".join(nedenler)
+    return "normal", "askeri sinyal yok" + (" (normal beyanı geçerli)" if acik == "normal" else "")
 
 
 def hedef_izinli(hedef, model=""):

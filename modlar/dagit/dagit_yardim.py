@@ -14,7 +14,11 @@ Tasarım notları (25 Eyl 2026 ölçümleri):
   ilk olay gelmezse ya da çıktı uzun süre büyümezse süreç grubu önce SIGTERM, sonra SIGKILL ile durdurulur.
 - Eski `perl alarm` SIGALRM ile anında öldürüyordu (temizlik şansı yok).
 """
-import fcntl, json, os, shutil, re, signal, stat, subprocess, sys, time, pathlib, datetime
+import json, os, shutil, re, signal, stat, subprocess, sys, time, pathlib, datetime
+try:
+    import fcntl          # Windows'ta yok: kilitler yalnız tek süreçli kullanımda no-op olur
+except ImportError:
+    fcntl = None
 
 KOK = pathlib.Path(__file__).resolve().parent
 # Durum KOD klasörüne değil DIVAN_DURUM/dagit altına yazılır (yoksa eski davranış: kod klasörü).
@@ -157,7 +161,8 @@ def bekci(a):
 def _durum_ac(yaz):
     """Kilit ayrı dosyada tutulur; yazım geçici dosya + os.replace ile atomiktir."""
     kilit = open(DURUM_KOK / "durum.lock", "a")
-    fcntl.flock(kilit, fcntl.LOCK_EX if yaz else fcntl.LOCK_SH)
+    if fcntl:
+        fcntl.flock(kilit, fcntl.LOCK_EX if yaz else fcntl.LOCK_SH)
     try:
         d = json.loads(DURUM.read_text(encoding="utf-8") or "{}") if DURUM.exists() else {}
     except json.JSONDecodeError:
@@ -651,6 +656,9 @@ def _buyuk_girdi_uyari(metin, hedef):
     return None
 
 
+KISISEL_ETIKETLER = {"tr-tc-kimlik", "credit-card", "tr-iban", "tr-mobile"}
+
+
 def istem_kontrol(a):
     """istem-kontrol DOSYA|- HEDEF [--sessiz] — devredilen istemin eksiklerini yerelde yoklar (0 token, engellemez)."""
     sessiz = "--sessiz" in a
@@ -673,8 +681,9 @@ def istem_kontrol(a):
     if re.search(r"\$\{[^}]+\}|\[[^\]]*(buraya|here|doldur)[^\]]*\]", t, re.I):
         uyari.append("doldurulmamış yer tutucu var (${…} / [… buraya])")
     sir_bulundu = False
+    anahtar_bulundu = False   # API anahtarı/parola/belirteç türü: HİÇBİR ortam değişkeniyle aşılamaz
     try:
-        import sir_tara
+        import sir_tara       # içe aktarma hatası da dahil HER arıza fail-closed (rc=66); sessiz yedek yok
         eslesmeler = sir_tara.tara(t, izin_isareti=False)
         if eslesmeler:
             sayilar = {}
@@ -683,11 +692,8 @@ def istem_kontrol(a):
             uyari.append("istemde gizli/kişisel veri görünüyor: " + ", ".join(
                 f"{etiket}×{adet}" for etiket, adet in sorted(sayilar.items())) + " — çıkar")
             sir_bulundu = True
-    except ImportError:
-        if re.search(r"sk-[A-Za-z0-9]{16,}|AKIA[0-9A-Z]{12,}|(?i:password|parola|api[_-]?key)\s*[:=]\s*\S{6,}", t):
-            uyari.append("istemde anahtar/parola benzeri değer görünüyor — çıkar")
-            sir_bulundu = True   # --sessiz modunda da yedek dalın sır uyarısı yutulmasın
-    except Exception as e:  # tarayıcı çalışamadı: SESSİZCE GEÇME, sevki durdur (fail-closed)
+            anahtar_bulundu = any(e not in KISISEL_ETIKETLER for e in sayilar)
+    except Exception as e:  # tarayıcı çalışamadı (ImportError dahil): SESSİZCE GEÇME, sevki durdur
         print(f"dagit/istem-kontrol: DURDURULDU → sır tarayıcısı çalışamadı ({type(e).__name__}: {e}); "
               "istem denetlenemeden modele gönderilmez.", file=sys.stderr)
         sys.exit(66)
@@ -709,8 +715,13 @@ def istem_kontrol(a):
     if eksik: print(pre + "eksik olabilir → " + "; ".join(eksik), file=out)
     for u in uyari: print(pre + "uyarı → " + u, file=out)
     # 18 Kas 2026: sır/kişisel veri içeren istem dış modele GİTMEZ; bilinçli atlama DAGIT_SIR_IZIN=1.
+    # Anahtar/parola/belirteç bulunursa koşulsuz durur. DAGIT_SIR_IZIN=1 yalnız KİŞİSEL VERİ türleri (TC, kart, IBAN,
+    # telefon) için geçerlidir; kullanıcı kendi belgesini bilerek işletiyorsa.
+    if anahtar_bulundu:
+        print("dagit/istem-kontrol: DURDURULDU → istemde anahtar/parola/belirteç var; değeri çıkar (bu bulgu hiçbir ayarla aşılamaz).", file=sys.stderr)
+        sys.exit(65)
     if sir_bulundu and os.environ.get("DAGIT_SIR_IZIN") != "1":
-        print("dagit/istem-kontrol: DURDURULDU → istemde gizli/kişisel veri var; değeri çıkar "
+        print("dagit/istem-kontrol: DURDURULDU → istemde kişisel veri var; değeri çıkar "
               "ya da bilerek göndermek için DAGIT_SIR_IZIN=1 kullan.", file=sys.stderr)
         sys.exit(65)
 
@@ -832,7 +843,8 @@ def api_bakiye(a):
 
     with kilit.open("a", encoding="utf-8") as lf:
         os.chmod(kilit, 0o600)
-        fcntl.flock(lf, fcntl.LOCK_EX)
+        if fcntl:
+            fcntl.flock(lf, fcntl.LOCK_EX)
         ilk_satir()
         start, spent, kalan, calls = oku()
 

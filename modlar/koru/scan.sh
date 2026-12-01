@@ -52,7 +52,7 @@ sort -u "$list" -o "$list"
 mkdir -p "$RAPOR"
 total="$(wc -l <"$list" | tr -d ' ')"
 echo "Taranacak benzersiz dizin: $total (paralel: $jobs, mod: ${mode:-llm})"
-xargs -P "$jobs" -I{} ./scan-one.sh "$mode" "$RAPOR" {} <"$list" | sort | tee "$RAPOR/scan.log" | grep -c '^ok' | xargs -I{} echo "Tamamlanan: {}/$total"
+tr '\n' '\0' <"$list" | xargs -0 -P "$jobs" -I{} ./scan-one.sh "$mode" "$RAPOR" {} | sort | tee "$RAPOR/scan.log" | grep -c '^ok' | xargs -I{} echo "Tamamlanan: {}/$total"
 grep '^HATA' "$RAPOR/scan.log" || true
 
 .venv/bin/python summarize.py "$RAPOR"

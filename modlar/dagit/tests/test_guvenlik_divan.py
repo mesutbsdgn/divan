@@ -153,3 +153,38 @@ def test_durum_divan_durum_klasorune_yazilir(ortam, tmp_path):
 def test_yardim_stdout_rc0(ortam):
     r = ortam.dagit("--help")
     assert r.returncode == 0 and "HEDEF" in r.stdout and "Çıkış:" in r.stdout and "67" in r.stdout
+
+
+# ---------------- Sol 6.2 incelemesi (1 Ara 2026, ikinci tur) düzeltmeleri ----------------
+def test_normal_beyani_askeri_sinyali_gecersiz_kilmaz(tmp_path):
+    import icerik_sinifi as ic
+    assert ic.sinifla(ASKERI, None, {"DAGIT_ICERIK": "normal"})[0] == "askeri"
+    ust = tmp_path / "ust"; alt = ust / "alt"; alt.mkdir(parents=True)
+    (ust / ".divan-icerik").write_text("askeri\n"); (alt / ".divan-icerik").write_text("normal\n")
+    assert ic.sinifla(NORMAL, str(alt), {})[0] == "askeri", "alt dizindeki 'normal' üst dizindeki 'askeri'yi ezemez"
+    assert ic.sinifla(NORMAL, None, {"DAGIT_ICERIK": "normal"})[0] == "normal"
+
+
+def test_anahtar_hicbir_ortam_degiskeniyle_gecilemez(ortam):
+    r = ortam.dagit("codex", "-d", str(ortam.proje), SIR, env={"DAGIT_SIR_IZIN": "1"})
+    assert r.returncode == 65 and not ortam.model_cagrilari()
+
+
+def test_tarayici_modulu_eksikse_sevk_durur_rc66(ortam):
+    (ortam.repo / "sir_tara.py").unlink()
+    r = ortam.dagit("codex", "-d", str(ortam.proje), NORMAL)
+    assert r.returncode == 66 and not ortam.model_cagrilari(), "ImportError sessizce geçmemeli"
+
+
+def test_askeri_harita_kapali_hedefi_durdurur(ortam):
+    harita = ortam.harita_yolu()
+    harita.parent.mkdir(parents=True, exist_ok=True)
+    harita.write_text("# harita\nBirlik komutanı harekât emri talimname dosyaları burada.\n", encoding="utf-8")
+    r = ortam.dagit("kod", "-d", str(ortam.proje), NORMAL, env={"DAGIT_HARITA": "1"})
+    assert r.returncode == 67 and not ortam.model_cagrilari(), r.stderr
+
+
+@pytest.mark.parametrize("kotu", ["a\nopencode|qwen3.8-max", "a b", "a|b", "$(id)", "a;b"])
+def test_cok_satirli_ya_da_kotu_model_adi_reddedilir(ortam, kotu):
+    r = ortam.dagit("codex", "-m", kotu, "-d", str(ortam.proje), NORMAL)
+    assert r.returncode == 64 and not ortam.model_cagrilari()

@@ -139,11 +139,14 @@ def uzak_surum_yenile():
         return kayit
     dal = (git("rev-parse", "--abbrev-ref", "HEAD")[1].strip() or "main")
     rc, uzak, _ = git("show", f"origin/{dal}:VERSION")
-    if rc == 0:
+    if rc == 0 and re.search(r"\d", uzak):
         kayit.update({"uzak": uzak.strip(), "kontrol": int(time.time()), "dal": dal})
         kayit.pop("not", None)
         rc2, gunluk, _ = git("log", "--format=%s", "-n", "5", f"HEAD..origin/{dal}")
         kayit["degisiklikler"] = [s for s in gunluk.splitlines() if s][:5] if rc2 == 0 else []
+    else:   # uzak VERSION okunamadı: eski sürüm bilgisine dayanıp yanıltma
+        kayit.pop("uzak", None)
+        kayit["not"] = f"uzak dalda (origin/{dal}) VERSION okunamadı"
     json_yaz(_guncelleme_onbellek(), kayit)
     return kayit
 
@@ -263,7 +266,7 @@ def kur(a):
             p = d / eski
             if (p.is_symlink() or p.exists()) and not kuru:
                 print(f"  ! eski ad '{eski}' hâlâ kayıtlı ({p}) — Divan'da kaldırıldı; kaldırmak için: divan kur --eski-sil")
-    if "--eski-sil" in a:
+    if "--eski-sil" in a and not kuru:
         for ad, rel in AJAN_DIZINLERI.items():
             for eski in ESKI_ADLAR:
                 p = HOME / rel / eski
@@ -306,15 +309,54 @@ def _pid_canli(pid):
         return True
 
 
+KALP_ZAMANASIMI = 45   # sn; sarmal 5 sn'de bir damga yazar
+
+
 def _is_oku(isid):
     return json_oku(_isler_dizini() / f"{isid}.json", None)
 
 
 def _is_durum(j):
     """Kayıttaki durumu gerçekle düzeltir: bitiş kaydı yok ama süreçler ölmüşse 'dustu'."""
-    if j.get("durum") == "calisiyor" and not (_pid_canli(j.get("sarmal_pid")) or _pid_canli(j.get("pid"))):
-        return "dustu"
+    if j.get("durum") == "calisiyor":
+        if time.time() - j.get("kalp", j.get("baslangic", 0)) > KALP_ZAMANASIMI:
+            return "dustu"      # damga bayat: süreç numarası başka bir süreçte yeniden kullanılsa bile düşmüş sayılır
+        if not (_pid_canli(j.get("sarmal_pid")) or _pid_canli(j.get("pid"))):
+            return "dustu"
     return j.get("durum", "?")
+
+
+_HEDEF_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,24}$")
+_MODEL_RE = re.compile(r"^[A-Za-z0-9._:/@+-]{1,80}$")
+
+
+def _guvenli_ozet(argv):
+    """İş kaydına yalnız DOĞRULANMIŞ alanlar yazılır: hedef adı, -e/-t/-m değerleri (biçim denetimli), -d klasörü.
+    Serbest metin (istem) ve doğrulanamayan her şey kaydedilmez; tireyle başlayan bir istem bile hedef sanılmaz."""
+    parca = []
+    if argv and _HEDEF_RE.match(argv[0]):
+        parca.append(argv[0])
+    elif argv:
+        parca.append("?")
+    i = 1
+    while i < len(argv):
+        x = argv[i]
+        v = argv[i + 1] if i + 1 < len(argv) else ""
+        if x == "-e" and v in ("dusuk", "orta", "yuksek", "xhigh", "max"):
+            parca += ["-e", v]; i += 2
+        elif x == "-t" and v.isdigit():
+            parca += ["-t", v]; i += 2
+        elif x == "-m" and _MODEL_RE.match(v):
+            parca += ["-m", v]; i += 2
+        elif x == "-d" and v:
+            parca += ["-d", os.path.basename(v.rstrip("/")) or "/"]; i += 2   # tam yol değil, klasör adı
+        elif x in ("-H",):
+            parca.append(x); i += 1
+        elif x in ("-o",):
+            i += 2
+        else:
+            i += 1
+    return " ".join(parca)[:160]
 
 
 def calistir_is(a):
@@ -325,14 +367,8 @@ def calistir_is(a):
     betik = {"dagit": ROOT / "modlar/dagit/dagit.sh", "koru": ROOT / "modlar/koru/scan.sh"}[mod]
     isid = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4]
     # kaydedilecek özet: ilk sözcük (hedef) + bayraklar; serbest metin değil
-    ozet = []
-    it = iter(argv)
-    for x in it:
-        if x in ("-d", "-m", "-e", "-t", "-o"):
-            ozet += [x, next(it, "")]
-        elif x.startswith("-") or not ozet:
-            ozet.append(x)
-    j = {"id": isid, "mod": mod, "ozet": " ".join(ozet)[:200], "dizin": os.getcwd(), "baslangic": time.time(),
+    ozet = _guvenli_ozet(argv)
+    j = {"id": isid, "mod": mod, "ozet": ozet, "dizin": os.getcwd(), "baslangic": time.time(), "kalp": time.time(),
          "durum": "calisiyor", "sarmal_pid": os.getpid(), "pid": None, "cagiran": cagiran_ajan(), "son_satirlar": []}
     json_yaz(_isler_dizini() / f"{isid}.json", j)
     print(f"divan: iş {isid} başladı ({mod})", file=sys.stderr)
@@ -361,17 +397,31 @@ def calistir_is(a):
         except (ValueError, OSError):
             pass
     son = []
+    durdur = threading.Event()
 
     def oku():
         for satir in p.stderr:
             sys.stderr.write(satir)
             sys.stderr.flush()
-            son.append(satir.rstrip("\n")[:240])
-            del son[:-25]
+            # Kayda yalnız Divan/dagit'in kendi ölçüm ve durum satırları girer: sağlayıcı hata çıktıları istemi yansıtabilir.
+            if re.match(r"^(dagit|divan)[:/]", satir):
+                son.append(satir.rstrip("\n")[:200])
+                del son[:-25]
+
+    def kalp():
+        # PID yeniden kullanımına dayanıksız canlılık: sarmal 5 sn'de bir damga yazar; damga bayatlarsa iş "dustu".
+        while not durdur.wait(5):
+            j["kalp"] = time.time()
+            try:
+                json_yaz(_isler_dizini() / f"{isid}.json", j)
+            except OSError:
+                pass
 
     t = threading.Thread(target=oku, daemon=True)
     t.start()
+    threading.Thread(target=kalp, daemon=True).start()
     rc = p.wait()
+    durdur.set()
     t.join(timeout=5)
     j.update(rc=rc, bitis=time.time(), son_satirlar=son[-12:])
     if kesinti["sinyal"]:
@@ -514,12 +564,32 @@ def karar(a):
         if not (alan["konu"] and alan["karar"] and alan["gerekce"]):
             print("kullanım: divan karar ekle --konu K --karar K --gerekce G [--taraflar T] [--kanit K] [--durum kesin|gecici]", file=sys.stderr)
             sys.exit(64)
-        mevcut = _kararlar()
-        kayit = {"id": f"K{len(mevcut) + 1}", "tarih": datetime.date.today().isoformat(), **alan}
         KARAR_DOSYASI.parent.mkdir(parents=True, exist_ok=True)
-        with open(KARAR_DOSYASI, "a", encoding="utf-8") as f:
-            f.write(json.dumps(kayit, ensure_ascii=False) + "\n")
-        _karar_md_yaz()
+        kilit = KARAR_DOSYASI.with_suffix(".lock")
+        # basit süreçler arası kilit (O_EXCL): aynı K numarasını iki süreç alamasın; bayat kilit 30 sn sonra düşer
+        for _ in range(100):
+            try:
+                fd = os.open(kilit, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                os.close(fd)
+                break
+            except FileExistsError:
+                try:
+                    if time.time() - kilit.stat().st_mtime > 30:
+                        kilit.unlink()
+                except OSError:
+                    pass
+                time.sleep(0.1)
+        try:
+            mevcut = _kararlar()
+            kayit = {"id": f"K{len(mevcut) + 1}", "tarih": datetime.date.today().isoformat(), **alan}
+            with open(KARAR_DOSYASI, "a", encoding="utf-8") as f:
+                f.write(json.dumps(kayit, ensure_ascii=False) + "\n")
+            _karar_md_yaz()
+        finally:
+            try:
+                kilit.unlink()
+            except OSError:
+                pass
         print(f"{kayit['id']} kaydedildi: {kayit['konu']}")
     elif alt == "yenile":
         _karar_md_yaz()

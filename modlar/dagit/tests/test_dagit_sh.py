@@ -656,11 +656,19 @@ def test_sir_istem_durdurur(ortam):
     assert not ortam.model_cagrilari(), "sır içeren istemle model çağrılmamalı"
 
 
-def test_sir_istem_bilincli_izinle_gider(ortam):
+def test_sir_istem_anahtar_izinle_bile_gitmez(ortam):
+    """Divan 0.2.0: API anahtarı/parola/belirteç bulgusu hiçbir ortam değişkeniyle aşılamaz (Sol B2)."""
     r = ortam.dagit("kod", "-d", str(ortam.proje), f"şu anahtarı kullan: {SIR}", env={"DAGIT_SIR_IZIN": "1"})
-    assert r.returncode == 0, "DAGIT_SIR_IZIN=1 ile istem gönderilebilmeli"
-    assert "gizli" in r.stderr or "uyarı" in r.stderr
-    assert ortam.model_cagrilari(), "bilinçli izinle model çağrılmalı"
+    assert r.returncode == 65 and "aşılamaz" in r.stderr
+    assert not ortam.model_cagrilari()
+
+
+def test_sir_istem_kisisel_veri_bilincli_izinle_gider(ortam):
+    """DAGIT_SIR_IZIN=1 yalnız KİŞİSEL VERİ türleri (TC, kart, IBAN, telefon) içindir."""
+    r = ortam.dagit("kod", "-d", str(ortam.proje), "müşteri telefonu 0532 123 45 67 olarak kayıtlı; bunu yalnız tablo olarak özetle, dosyaya dokunma.",
+                    env={"DAGIT_SIR_IZIN": "1"})
+    assert r.returncode == 0, r.stderr
+    assert ortam.model_cagrilari()
 
 
 def test_istem_kontrol_alt_komut_sir(ortam):

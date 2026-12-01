@@ -101,7 +101,8 @@ case "$mode" in
     case "$sub" in
       tara)    exec "$ROOT/modlar/koru/scan.sh" "$@" ;;
       tek)     [ $# -ge 1 ] || { echo "kullanım: divan koru tek YOL" >&2; exit 64; }
-               exec "$ROOT/modlar/koru/scan.sh" "$1" ;;
+               hedef="$1"; case "$hedef" in -*) hedef="./$hedef";; esac   # tireyle başlayan ad seçenek sanılmasın
+               exec "$ROOT/modlar/koru/scan.sh" "$hedef" ;;
       oz-test) exec "$ROOT/modlar/koru/selftest.sh" "$@" ;;
       kur)     exec "$ROOT/modlar/koru/install.sh" "$@" ;;
       ""|-h|--help|yardim) echo "divan koru tara [HEDEF… | --each DİZİN | --llm] · tek YOL · oz-test · kur"

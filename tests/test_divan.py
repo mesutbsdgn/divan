@@ -110,6 +110,7 @@ def test_koru_relative_paths_resolve_against_callers_cwd(ort, tmp_path):
     r = subprocess.run(["bash", str(kopya / "scan.sh"), "benim-skill"], capture_output=True, text=True, cwd=cwd, env=ort, timeout=60)
     assert "ATLANDI" not in r.stderr, r.stderr
     assert "Taranacak benzersiz dizin: 1" in r.stdout
+    assert "Tamamlanan: 1/1" in r.stdout, r.stdout + r.stderr   # tarama gerçekten bitti (yalnız başlamadı)
     assert (pathlib.Path(ort["DIVAN_DURUM"]) / "koru" / "reports").is_dir(), "raporlar durum klasörüne yazılmalı"
     assert not (kopya / "reports").exists()
 
@@ -349,3 +350,81 @@ def test_routing_rules_json_valid_and_identical_to_cockpitllm_copy():
     if not app.exists():
         pytest.skip("CockpitLLM deposu bu makinede yok")
     assert app.read_bytes() == mine.read_bytes()
+
+
+# ---------------- Sol 6.2 incelemesi (ikinci tur) ----------------
+def test_job_summary_never_records_free_text(ort):
+    r = run("dagit", "-GIZLI-ISTEM-METNI sk-demo", "-d", "/tmp/benim-klasorum", ort=ort)
+    j = _son_is(ort)
+    kayit = json.dumps(j, ensure_ascii=False)
+    assert "GIZLI-ISTEM" not in kayit and j["ozet"].startswith("?"), j["ozet"]
+    assert "benim-klasorum" in j["ozet"] and "/tmp/" not in j["ozet"], "tam yol değil klasör adı"
+
+
+def test_job_records_only_divan_own_stderr_lines(ort):
+    run("dagit", "kod", "-d", "/tmp", "Birlik komutanı harekât emri talimname özeti; yalnız madde işaretiyle yaz, dosyaya dokunma.", ort=ort)
+    j = _son_is(ort)
+    assert j["son_satirlar"] and all(re.match(r"^(dagit|divan)[:/]", x) for x in j["son_satirlar"])
+
+
+def test_stale_heartbeat_marks_job_dropped_even_if_pid_is_alive(ort):
+    d = pathlib.Path(ort["DIVAN_DURUM"]) / "isler"
+    d.mkdir(parents=True)
+    (d / "x-stale.json").write_text(json.dumps(
+        {"id": "x-stale", "mod": "dagit", "ozet": "codex", "baslangic": time.time() - 500, "kalp": time.time() - 400,
+         "durum": "calisiyor", "sarmal_pid": os.getpid(), "pid": os.getpid()}))   # PID canlı ama damga bayat (PID yeniden kullanımı)
+    assert "dustu" in run("isler", ort=ort).stdout
+    assert run("bekle", "x-stale", "--sure", "3", ort=ort).returncode == 125
+
+
+def test_kur_kuru_with_eski_sil_deletes_nothing(ort, tmp_path):
+    home = pathlib.Path(ort["HOME"])
+    skills = home / ".codex" / "skills"
+    skills.mkdir(parents=True)
+    os.symlink(tmp_path, skills / "tur")
+    py("kur", "--kuru", "--eski-sil", ort=ort)
+    assert (skills / "tur").is_symlink(), "kuru koşu eski bağlantıyı silmemeli"
+
+
+def test_remote_version_unreadable_is_not_treated_as_current(tmp_path, ort):
+    uzak, is_, klon = _uzak_ve_klon(tmp_path)
+    _git("rm", "-q", "VERSION", cwd=is_)
+    _git("commit", "-qm", "VERSION silindi", cwd=is_)
+    _git("push", "-q", "origin", "HEAD:main", cwd=is_)
+    e = dict(ort); e.pop("DIVAN_GUNCELLEME_KONTROL")
+    r = py("guncelle", "--kontrol", ort=e, kok=klon)
+    assert r.returncode == 2 and "VERSION okunamadı" in r.stderr, r.stdout + r.stderr
+
+
+def test_concurrent_decision_ids_are_unique(tmp_path, ort):
+    kok = tmp_path / "kok"; kok.mkdir()
+    e = dict(ort, DIVAN_ROOT=str(kok))
+    procs = [subprocess.Popen([sys.executable, LIB, "karar", "ekle", "--konu", f"k{i}", "--karar", "x", "--gerekce", "y"],
+                              env=e, stdout=subprocess.PIPE, stderr=subprocess.PIPE) for i in range(8)]
+    for p in procs:
+        p.communicate(timeout=60)
+    satirlar = [json.loads(l) for l in (kok / "kararlar/kararlar.jsonl").read_text().splitlines() if l.strip()]
+    ids = [k["id"] for k in satirlar]
+    assert len(ids) == 8 and len(set(ids)) == 8, ids
+
+
+def test_koru_tek_dash_prefixed_name_is_not_an_option(ort, tmp_path):
+    if not (ROOT / "modlar/koru/.venv/bin/skillspector").exists():
+        pytest.skip("SkillSpector kurulu değil (divan koru kur)")
+    r = run("koru", "tek", "--llm", ort=ort, cwd=tmp_path)
+    assert "ATLANDI (dizin yok)" in r.stderr and "--llm" in r.stderr, r.stdout + r.stderr   # seçenek değil, dizin adı sayıldı
+    assert "mod: --no-llm" in r.stdout, "tireli ad tarama kipini (--llm) açmamalı"
+
+
+def test_koru_handles_directory_names_with_apostrophe(ort, tmp_path):
+    kopya = tmp_path / "koru"
+    shutil.copytree(ROOT / "modlar/koru", kopya, ignore=shutil.ignore_patterns(".venv", "reports", "tests"))
+    (kopya / ".venv/bin").mkdir(parents=True)
+    sahte = kopya / ".venv/bin/skillspector"
+    sahte.write_text("#!/bin/sh\nout=''; while [ $# -gt 0 ]; do [ \"$1\" = --output ] && out=\"$2\"; shift; done; echo '{\"issues\":[]}' > \"$out\"\n")
+    sahte.chmod(0o755)
+    os.symlink(sys.executable, kopya / ".venv/bin/python")
+    cwd = tmp_path / "calisma"
+    (cwd / "kullanıcının skill").mkdir(parents=True)
+    r = subprocess.run(["bash", str(kopya / "scan.sh"), "kullanıcının skill"], capture_output=True, text=True, cwd=cwd, env=ort, timeout=60)
+    assert "Tamamlanan: 1/1" in r.stdout, r.stdout + r.stderr

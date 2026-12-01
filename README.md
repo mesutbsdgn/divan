@@ -79,8 +79,8 @@ divan ─┬─ dagit  ──▶ içerik sınıfı (askeri?) ─▶ sır taramas
 ## ✅ Testler
 
 ```bash
-python3 -I -m pytest -q tests                          # başlatıcı, işler, güncelleme, doktor, yapı (33)
-(cd modlar/dagit && python3 -I -m pytest -q tests)     # dagit: yönlendirme, güvenlik kapıları, devre kesici (553)
+python3 -I -m pytest -q tests                          # başlatıcı, işler, güncelleme, doktor, yapı (41)
+(cd modlar/dagit && python3 -I -m pytest -q tests)     # dagit: yönlendirme, güvenlik kapıları, devre kesici (563)
 python3 -I modlar/dongu/kapilar/kapsam_test.py         # kapı kiti (40/40)
 divan dongu sinav --dongu                              # sahte projede döngü sınavı (74)
 divan koru oz-test                                     # zehirli örnekte prompt injection yakalanır

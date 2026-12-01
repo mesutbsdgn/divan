@@ -79,8 +79,8 @@ divan ─┬─ route ──▶ content class (military?) ─▶ secret scan (fa
 ## ✅ Tests
 
 ```bash
-python3 -I -m pytest -q tests                          # launcher, jobs, update, doctor, structure (33)
-(cd modlar/dagit && python3 -I -m pytest -q tests)     # route: routing, security gates, circuit breaker (553)
+python3 -I -m pytest -q tests                          # launcher, jobs, update, doctor, structure (41)
+(cd modlar/dagit && python3 -I -m pytest -q tests)     # route: routing, security gates, circuit breaker (563)
 python3 -I modlar/dongu/kapilar/kapsam_test.py         # gate kit (40/40)
 diwan loop test --dongu                               # loop exam on a fake project (74)
 diwan guard oz-test                                    # poisoned sample must be caught
