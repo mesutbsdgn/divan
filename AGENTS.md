@@ -1,8 +1,8 @@
-# Divan — ajanlar için kısa not
+# Divan — quick note for agents
 
-Bu klasör **Divan** (EN: Diwan) skill'idir. Hangi yapay zekâ ajanı olursun (Claude, Codex, Gemini/Antigravity, OpenCode, OpenClaw…) fark etmez: talimatın tamamı [`SKILL.md`](SKILL.md) dosyasındadır; önce onu oku.
+This folder contains the **Divan** (EN: Diwan) skill. Whichever AI agent you are (Claude, Codex, Gemini/Antigravity, OpenCode, OpenClaw…), all instructions are in [`SKILL.md`](SKILL.md); read it first.
 
-- Tek komut: `divan <dagit|dongu|koru> …` (`diwan` aynı; EN modlar: `route|loop|guard`). Yardım: `divan yardim`.
-- Sağlık: `divan doktor`. Güncelleme bildirimi: çıktıda `[DIVAN-GUNCELLEME]` görürsen kullanıcıya ilet.
-- Güvenlik: askeri/mevzuat içerik yalnız Claude, GPT ya da Gemini ile işlenir; sır içeren istem modele gitmez.
-- Bu klasörde değişiklik yaparsan: `python3 -I -m pytest -q tests` ve `(cd modlar/dagit && python3 -I -m pytest -q tests)` çalıştır; commit mesajı Türkçe.
+- Single command: `divan <dagit|dongu|koru> …` (`diwan` is equivalent; EN modes: `route|loop|guard`). Help: `divan yardim`.
+- Health: `divan doktor`. Update notice: if `[DIVAN-GUNCELLEME]` appears in the output, tell the user.
+- Security: military/regulatory content may only be processed with Claude, GPT, or Gemini; prompts containing secrets are never sent to a model.
+- If you change this folder, run: `python3 -I -m pytest -q tests` and `(cd modlar/dagit && python3 -I -m pytest -q tests)`; commit message in Turkish.

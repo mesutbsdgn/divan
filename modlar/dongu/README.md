@@ -1,38 +1,35 @@
 # dongu · 5.43.1
 
-`dongu`, uygulayıcı ile bağımsız inceleyiciyi dosya köprüsü üzerinden sırayla çalıştırır.
-Her turda raporu, açık sorunları ve sonraki promptu taşır. Otomatik koşuda tur, süre,
-token ve maliyet tavanlarıyla durur; izinli yolları ve proje kapılarını kullanır.
-`tur` komutu ve eski `~/.agents/skills/divan/modlar/dongu` bağlantısı korunur.
+`dongu` runs the implementer and an independent reviewer in sequence through a file bridge.
+Each turn carries forward the report, open issues, and next prompt. In an automatic run,
+it stops at the turn, time, token, and cost limits, and uses allowed paths and project gates.
+The `tur` command and the old `~/.agents/skills/divan/modlar/dongu` link are preserved.
 
-İki biçimi vardır:
+There are two modes:
 
-- **Elle:** Bir ajanın raporunu başka bir ajan doğrular; `SKILL.md` kurallarıyla
-  `CURRENT_STATE.md`, `ACIK_SORUNLAR.md` ve sonraki promptu günceller.
-- **Otomatik:** `divan dongu baslat` uygulayıcı ve inceleyici adaptörlerini çağırır. Kod kipinde
-  izinli değişiklikleri ve inceleme kayıtlarını yerel commit'lere alır. `TUR_COMMIT=0`
-  otomatik kaydı kapatır. Yayın ayrı bir kullanıcı işlemidir.
+- **Manual:** One agent's report is verified by another; `CURRENT_STATE.md`, `ACIK_SORUNLAR.md`, and the next prompt are updated according to the `SKILL.md` rules.
+- **Automatic:** `divan dongu baslat` calls the implementer and reviewer adapters. In code mode, permitted changes and review records are committed locally. `TUR_COMMIT=0` disables automatic commits. Publishing is a separate user action.
 
-## Giriş komutları
+## Entry commands
 
-| Komut | İşlev |
+| Command | Function |
 |---|---|
-| `divan dongu liste` | Kayıtlı projeleri gösterir. |
-| `divan dongu gorev PROJE "görev" --kuru` | Görev için profil, geçici defter, kabul ve başlatma komutunu gösterir. |
-| `divan dongu gorev --dizin DİZİN "görev" --kabul "KOMUT"` | Kayıtlı profil olmadan tek görev başlatır. |
-| `divan dongu gorev … --izin sinirli\|dontAsk\|bypassPermissions\|acceptEdits\|default\|manual` | Varsayılan `sinirli`: `dontAsk` + sabit açık araç listesi; listelenmeyen komut reddedilir. `default` eski adının CLI karşılığı `manual` olur. |
-| `divan dongu gorev --temizle [--uygula] [--gun N] [--hepsi]` | Eski görev profillerini önizler; `--uygula` ile siler. |
-| `divan dongu baslat PROJE [N]` | Hazır profil ve köprüyle en fazla N tur çalıştırır. |
-| `divan dongu faz PROJE N` | N yol haritası fazını kapatmayı hedefler. |
-| `divan dongu devral PROJE` | Son rapordan köprü işaretçisini hizalar. |
-| `divan dongu yol PROJE` / `divan dongu harita PROJE durum` | Defteri gösterir. |
-| `divan dongu dur PROJE` | Koşan turun ardından temiz duruş ister. |
-| `divan dongu ikili PROJE` | Model ve adaptör kombinasyonunu gösterir. |
-| `divan dongu doktor --ozet` / `divan dongu doktor --kurulum` | Proje ve kurulum sorunlarını bildirir. |
-| `divan dongu sinav` | Sahte CLI ile yerel sözleşme sınavlarını çalıştırır. |
-| `divan dongu surum` | Sürüm ve kurulum yollarını gösterir. |
+| `divan dongu liste` | Shows registered projects. |
+| `divan dongu gorev PROJE "görev" --kuru` | Shows the profile, temporary ledger, acceptance criteria, and start command for a task. |
+| `divan dongu gorev --dizin DİZİN "görev" --kabul "KOMUT"` | Starts a single task without a registered profile. |
+| `divan dongu gorev … --izin sinirli\|dontAsk\|bypassPermissions\|acceptEdits\|default\|manual` | Default `sinirli`: `dontAsk` plus a fixed explicit tool list; unlisted commands are rejected. The CLI equivalent of the old `default` name is `manual`. |
+| `divan dongu gorev --temizle [--uygula] [--gun N] [--hepsi]` | Previews old task profiles; deletes them with `--uygula`. |
+| `divan dongu baslat PROJE [N]` | Runs up to N turns using the prepared profile and bridge. |
+| `divan dongu faz PROJE N` | Aims to close N roadmap phases. |
+| `divan dongu devral PROJE` | Aligns the bridge marker with the latest report. |
+| `divan dongu yol PROJE` / `divan dongu harita PROJE durum` | Shows the ledger. |
+| `divan dongu dur PROJE` | Requests a clean stop after the running turn. |
+| `divan dongu ikili PROJE` | Shows the model and adapter combination. |
+| `divan dongu doktor --ozet` / `divan dongu doktor --kurulum` | Reports project and installation issues. |
+| `divan dongu sinav` | Runs local contract exams with a fake CLI. |
+| `divan dongu surum` | Shows version and installation paths. |
 
-## Yol haritası hazırlamadan tek görev
+## A single task without preparing a roadmap
 
 ```bash
 divan dongu gorev --dizin /yol/depo "Negatif adet girişini reddet" --kabul "npm test" --kuru
@@ -41,47 +38,49 @@ divan dongu gorev PROJE "Hatalı toplam hesabını düzelt" --uygulayici sonnet 
 divan dongu gorev --dizin /yol/depo "Tarih dönüşümünü düzelt" --izinli "src tests" --kabul "make test"
 ```
 
-`--kuru` dosya yazmaz, model çağırmaz, kabul komutunu çalıştırmaz. Kabul verilmezse
-`package.json` içindeki gerçek `test` betiği, `Makefile` içindeki `test` hedefi veya
-pytest yapılandırması/test dosyaları aranır. Tespit edilemezse komut durur ve
-`--kabul "KOMUT"` ister. Genel test paketinin görevin davranışını kapsadığını kullanıcı
-değerlendirir; özel bir kabul komutu vermek mümkündür.
+`--kuru` does not write files, call a model, or run the acceptance command. If no acceptance
+command is provided, it looks for the actual `test` script in `package.json`, the `test`
+target in `Makefile`, or pytest configuration/test files. If none is found, the command
+stops and requests `--kabul "KOMUT"`. The user determines whether the general test suite
+covers the task's behavior; a specific acceptance command can be provided.
 
-Gerçek koşu temiz bir git ağacı ve mevcut HEAD ister. `main`/`master` veya detached
-HEAD üzerinde yeni bir `tur/gorev-*` dalı açar. Proje adı verilirse profil katı
-yükleyiciden geçer; kilitli veya dilbilgisi bozuk profil başlamaz. `--dizin` profil
-gerektirmez. Ürün kapsamı kayıtlı profilden, dizin kipinde git'teki üst düzey ürün
-yollarından gelir; `--izinli` ile açıkça seçilebilir/daraltılabilir. Görev metni yalnız
-`.tur-gorev/GOREV.md` dosyasına yazılır; kabuk komutuna dönüşmez.
+A real run requires a clean git tree and the current HEAD. It creates a new
+`tur/gorev-*` branch on `main`/`master` or detached HEAD. If a project name is provided,
+the profile must pass the strict loader; a locked or malformed profile cannot start.
+`--dizin` does not require a profile. Product scope comes from the registered profile, or,
+in directory mode, from the top-level product paths in git; it can be explicitly selected
+or narrowed with `--izinli`. The task text is written only to `.tur-gorev/GOREV.md`; it is
+not turned into a shell command.
 
-Her görev ayrı bir profil kökü kullanır: `TUR_PROFILLER` verilmişse onun altında
-`gorev-*`, aksi halde `~/.tur-gorev/profiller/gorev-*`. Skill'in `profiller/` dosyaları
-değiştirilmez. Ana `YOL_HARITASI.md` korunur. Tek fazlı görev defteri
-`.tur-gorev/YOL_HARITASI.md` olur; `TUR_YOL_HARITASI` bu dosyayı gösterir.
-Önceki aktif prompt varsa `.tur-gorev/ONCEKI_ACTIVE_TURN.md` içinde korunur.
-Mevcut `.tur-gorev` üzerine yazılmaz; devam etmek için çıktıdaki profil diziniyle
-`TUR_PROFILLER=/görev/profil/dizini divan dongu baslat GOREV… 3 --faz 1` kullanılır.
+Each task uses a separate profile root: under `gorev-*` within `TUR_PROFILLER` if set,
+otherwise under `~/.tur-gorev/profiller/gorev-*`. The skill's `profiller/` files are not
+changed. The main `YOL_HARITASI.md` is preserved. The single-phase task ledger is
+`.tur-gorev/YOL_HARITASI.md`; `TUR_YOL_HARITASI` points to this file. If there is a
+previous active prompt, it is preserved in `.tur-gorev/ONCEKI_ACTIVE_TURN.md`.
+An existing `.tur-gorev` is not overwritten; to continue, use the profile directory from
+the output with `TUR_PROFILLER=/görev/profil/dizini divan dongu baslat GOREV… 3 --faz 1`.
 
-Görev modunda proje adı ve değişmezler, Blok A dondurulmadan önce bir kez doldurulur;
-sonraki turlarda aynı baytlar donmuş dosyadan geri yüklenir. Görev Blok B'si,
-en az iki farklı davranışın mutasyon manifestini ve ham log yolunu ister.
-Uygulayıcı commit durumu beyan etmez; commit sürücü tarafından atılır.
+In task mode, the project name and invariants are filled in once, before Block A is frozen;
+in later turns, the same bytes are restored from the frozen file. Block B of the task
+requires a mutation manifest and raw log path for at least two distinct behaviors. The
+implementer does not declare commit status; the driver makes the commit.
 
-Claude uygulayıcıya verilen sabit araçlar: `Read`, `Edit`, `Write`, `Glob`, `Grep`,
-`Bash(bash .tur-gorev/kabul.sh)`, `Bash(git status)`, `Bash(git diff)`,
-`Bash(git diff --check)`, `Bash(git log -5 --oneline)`. Görev veya kabul metninden
-ek kural üretilmez. `TUR_CLAUDE_IZINLI_ARACLAR` JSON dizisidir; runner her girdiyi
-ayrı argv olarak `--allowedTools` bayrağına geçirir. Örneğin profil satırı
-`TUR_CLAUDE_IZINLI_ARACLAR='["Read","Bash(bash .tur-gorev/kabul.sh)"]'` olabilir;
-mevcut katı profil dilbilgisi değişmez. `divan dongu baslat/faz/devral` profillerine yeni
-varsayılan uygulanmaz. `--kuru` ve başlatma çıktısı gerçek kipi ve tam listeyi gösterir.
-`--izin bypassPermissions` açık tercih olarak kalır; bütün komutlar onaysızdır,
-ayrı dal ve `TUR_IZINLI_YOLLAR` komutları veya depo dışı erişimi sınırlamaz.
-Diğer kiplerde de CLI'ın Read/Edit/Write yetkileri ve izinli kabul/test kodu yerel
-kullanıcı yetkisiyle çalışır. Bu araç listesi ağ, sır veya dosya sandbox'ı sağlamaz.
+The fixed tools given to the Claude implementer are: `Read`, `Edit`, `Write`, `Glob`,
+`Grep`, `Bash(bash .tur-gorev/kabul.sh)`, `Bash(git status)`, `Bash(git diff)`,
+`Bash(git diff --check)`, `Bash(git log -5 --oneline)`. No extra rules are derived from
+the task or acceptance text. `TUR_CLAUDE_IZINLI_ARACLAR` is a JSON array; the runner passes
+each entry as a separate argv to the `--allowedTools` flag. For example, a profile line
+could be `TUR_CLAUDE_IZINLI_ARACLAR='["Read","Bash(bash .tur-gorev/kabul.sh)"]'`;
+the existing strict profile grammar does not change. No new defaults are applied to
+`divan dongu baslat/faz/devral` profiles. `--kuru` and startup output show the actual mode
+and full list. `--izin bypassPermissions` remains an explicit choice: all commands run
+without approval, and the separate branch and `TUR_IZINLI_YOLLAR` do not restrict commands
+or access outside the repository. In other modes too, the CLI's Read/Edit/Write permissions
+and permitted acceptance/test code run with local user privileges. This tool list does not
+provide network, secret, or file sandboxing.
 
-Uygulayıcı `.tur-gorev/mutasyon.json` dosyasını yazar. Örnek biçim (gerçek ürün
-dosyaları ve tek eşleşen dizeler seçilmelidir):
+The implementer writes `.tur-gorev/mutasyon.json`. Example format (choose real product
+files and strings that each match only once):
 
 ```json
 {"surum":1,"mutasyonlar":[
@@ -90,80 +89,85 @@ dosyaları ve tek eşleşen dizeler seçilmelidir):
 ]}
 ```
 
-`MIN_MUTASYON = 2`, `MAX_MUTASYON = 12`. Farklı davranış adları ve farklı değişiklikler
-gerekir; anlamsal davranış ayrımını inceleyici değerlendirir. Hedef, izinli tracked
-normal ürün dosyası olmalı; test/köprü/symlink/depo dışı dosya kabul edilmez.
-`bul` tam dizesi HEAD'de yalnız bir kez eşleşmeli; aynı/örtüşen ürün bölgesi,
-no-op veya eksik manifest geçmez.
+`MIN_MUTASYON = 2`, `MAX_MUTASYON = 12`. Distinct behavior names and different changes
+are required; the reviewer assesses whether the behaviors are semantically distinct. The
+target must be a permitted, tracked, normal product file; test/bridge/symlink/outside-repo
+files are not accepted. The exact `bul` string must match only once in HEAD; the same or
+overlapping product region, a no-op, or an incomplete manifest will not pass.
 
-İnceleyici raporu `reports/INCELEME_TurNN.md` olur; `*_raporu.md` ve
-`ACTIVE_REPORT.md` uygulayıcıya ayrılmıştır. Sürücü yanlış adlandırılmış incelemeyi
-başlığından veya inceleyici sırasında yazılan içerik imzasından ayırır; dosyayı
-taşımadan/silmeden sayımdan çıkarır ve günlüğe yazar. İmza kaydı
-`reports/.tur-rapor-rolleri.json` içindedir. Aynı yola uygulayıcı yeni içerik yazarsa
-eski imza onu dışlamaz. Doktor, devral ve ikiz onarımı aynı rol ayrımını kullanır.
+The reviewer report is `reports/INCELEME_TurNN.md`; `*_raporu.md` and `ACTIVE_REPORT.md`
+are reserved for the implementer. The driver identifies a misnamed review by its heading or
+by a content signature written during the review; it excludes it from the count and logs it
+without moving or deleting the file. The signature record is in
+`reports/.tur-rapor-rolleri.json`. If the implementer writes new content to the same path,
+the old signature does not exclude it. Doctor, takeover, and twin repair use the same role
+distinction.
 
-`divan dongu gorev --temizle` yalnız önizler. Varsayılan olarak 7 günden eski, görevi bitmiş
-veya proje kökü artık bulunmayan görev profilleri adaydır. `--gun N` yaşı değiştirir;
-`--hepsi` yaş/durum koşulunu kaldırır. Silme için ayrıca `--uygula` gerekir.
-Proje depolarındaki `.tur-gorev/` kayıtları korunur.
+`divan dongu gorev --temizle` only previews. By default, task profiles older than 7 days,
+with a completed task, or whose project root no longer exists are candidates. `--gun N`
+changes the age; `--hepsi` removes the age/status condition. Deletion also requires
+`--uygula`. `.tur-gorev/` records in project repositories are preserved.
 
-Başlatıcı kapı kitini mevcut `divan dongu baslat` yoluyla hazırlar. Asgari kitin bağsız modül
-ölçümü, ürün kökleri tanımlanana kadar kapalıdır; durumu `divan dongu kapi durum PROJE` gösterir.
-Sürücü inceleyiciden önce kullanıcı/tespit kabul komutunu HEAD'in ayrı ve başlangıçta
-temiz bir git worktree'sinde ölçer (**rc=0**). Her mutasyon ayrı bir temiz HEAD
-worktree'sinde uygulanır ve kabulün **rc>0** olması gerekir. Canlı kalan mutant,
-süre aşımı, kirli ürün/manifest/kabul veya HEAD uyuşmazlığında mühür `devam` kalır.
-Mutant hedefi eski baytlarına döner; hash ve geri-alma diff'i denetlenir.
-`reports/gorev-muhur-son.json` güncel kanıt yolunu gösterir: `olcum.json`,
-`manifest.json`, `mutasyon.json`, `M*/stdout.txt`, `stderr.txt`, `mutasyon.diff` ve
-`geri-alma.diff`. İnceleyici bu sürücü ölçümünü kanıt kabul eder; manuel tekrar gerekmez.
-Nihai mühür profil kökündeki kayıtla HEAD/ürün/sözleşme/kanıt hash'lerini doğrular;
-ölçüm sonrası uyuşmazlıkta `DONGU_BITTI` hükmünü kaldırır. İnceleyicinin köprü
-güncellemeleri ürün kirliliği sayılmaz; ürün, kabul ve manifest bu istisnaya girmez.
-Ölçüm worktree'leri profil kökünün
-`olcumler/` dizininde kanıt olarak korunur; disk kullanımı zamanla artar.
-Görev kapanmadan döngü durursa `divan dongu gorev` çıkış kodu `1` ve devam komutu verir;
-mevcut `divan dongu baslat` çıkış davranışı değişmez.
+The launcher prepares the gate kit through the existing `divan dongu baslat` path. The
+minimal kit's unbound module measurement is disabled until product roots are defined; its
+status is shown by `divan dongu kapi durum PROJE`. Before the reviewer runs, the driver
+measures the user-provided/detected acceptance command at HEAD in a separate, initially
+clean git worktree (**rc=0**). Each mutation is applied in a separate clean HEAD worktree,
+and acceptance must return **rc>0**. If a mutant survives, a timeout occurs, product/manifest/
+acceptance is dirty, or HEAD does not match, the seal remains `devam`. The mutant target is
+restored to its original bytes; its hash and rollback diff are checked.
+`reports/gorev-muhur-son.json` points to the current evidence paths: `olcum.json`,
+`manifest.json`, `mutasyon.json`, `M*/stdout.txt`, `stderr.txt`, `mutasyon.diff`, and
+`geri-alma.diff`. The reviewer accepts this driver measurement as evidence; no manual rerun
+is needed. The final seal verifies the HEAD/product/contract/evidence hashes against the
+record in the profile root; a mismatch after measurement removes the `DONGU_BITTI` verdict.
+The reviewer's bridge updates do not count as product dirtiness; product, acceptance, and
+manifest files are not covered by this exception. Measurement worktrees are kept as
+evidence in the profile root's `olcumler/` directory; disk usage grows over time. If the
+loop stops before the task is closed, `divan dongu gorev` returns exit code `1` and provides
+a continuation command; the exit behavior of the existing `divan dongu baslat` does not
+change.
 
-Görev mührü bir işletim sistemi sandbox'ı değildir. Kabul komutu kullanıcı tarafından
-çalıştırılmasına izin verilen yerel koddur; mutlak yol/dış hizmet kullanan bir komutun
-neyi ölçtüğü komutun içeriğine bağlıdır. Bağımlılık kurulmaz. HEAD worktree'sinde
-bulunmayan `.venv/bin/python` gibi göreli yorumlayıcılar yerine `python3 -m pytest …`
-kullanılabilir; ölçüm PATH'i ana deponun `.venv/bin` dizinini de içerir.
+The task seal is not an operating system sandbox. The acceptance command is local code
+that the user permits to run; what a command using absolute paths or external services
+measures depends on its contents. Dependencies are not installed. Use `python3 -m pytest …`
+instead of relative interpreters such as `.venv/bin/python` that are absent from the HEAD
+worktree; the measurement PATH also includes the main repository's `.venv/bin` directory.
 
-Varsayılan görev tavanları: **3 tur, 30 dakika, 400000 token, 5.00 USD**. Bütçe denetimi
-tamamlanan turdan sonra yapılır; bunlar tek model çağrısını anında kesen sınırlar değildir.
-Yeşil kabul ve bütün mutantların paylaştığı mühür kabul süresi **600 saniye**;
-süre aşımı kırmızı mutasyon sayılmaz. `sonnet` Claude adaptörünü,
-`luna` Codex `gpt-6-luna` modelini seçer; `motor:model` yazımı da desteklenir.
-Modelin erişilebilirliği proje doktorunun mevcut envanter denetimine tabidir.
+Default task limits: **3 turns, 30 minutes, 400000 tokens, 5.00 USD**. The budget is checked
+after a completed turn; these limits do not immediately interrupt a single model call. The
+acceptance timeout for a green acceptance run and the seal shared by all mutants is
+**600 seconds**; a timeout does not count as a failing mutation. `sonnet` selects the Claude
+adapter, and `luna` selects the Codex `gpt-6-luna` model; `motor:model` notation is also
+supported. Model availability is subject to the project's current inventory check by the
+doctor.
 
-## Yerel doğrulama
+## Local verification
 
 ```bash
 bash scripts/tur-sinav.sh
 python3 -I kapilar/kapsam_test.py
-# Ayrı runner sözleşmesi; kanıt dizini yeni/boş olmalı:
+# Separate runner contract; evidence directory must be new/empty:
 python3 -I scripts/runner-sozlesme-test.py "$PWD" /tmp/dongu-runner-kanit
 bin/tur doktor --ozet
 bin/tur doktor --kurulum
 ```
 
-Ana sınav yeni görev/kapanış sınavını da çağırır. Sınavlar sahte CLI kullanır;
-model/ağ çağrısı yapmaz. Yalıtılmış fikstürlerde yerel git commit/worktree işlemleri
-gerçekten yürür. Ana sınavın kanıtlarını tutmak için `TUR_SINAV_TUT=1` kullanılabilir.
-Gerçek model/CLI doğrulaması (18 Eki 2026): varsayılan `sinirli` izinle (dontAsk + sabit araç listesi)
-Sonnet 5.5 + Luna, çok dosyalı karmaşık bir görevi 2 turda tamamladı; sürücü mutasyon ölçümüyle
-mühürledi, bağımsız 29 maddelik doğrulayıcı 29/29 verdi. Araç kuralı eşleşmesi bu koşuda çalıştı
-(uygulayıcı kabul komutunu koşturabildi, liste dışı komutlar reddedildi).
+The main exam also calls the new task/closure exam. Exams use a fake CLI; they do not call a
+model or the network. Local git commit/worktree operations do run in isolated fixtures.
+`TUR_SINAV_TUT=1` can be used to retain the main exam's evidence. Real model/CLI verification
+(18 Oct 2026): with the default `sinirli` permission (dontAsk + fixed tool list), Sonnet 5.5
++ Luna completed a complex multi-file task in 2 turns; the driver sealed it with mutation
+measurement, and an independent 29-item verifier scored 29/29. The tool rule match worked in
+this run (the implementer could run the acceptance command, and unlisted commands were
+rejected).
 
-## Ajan kayıtları
+## Agent records
 
-18 Ekim 2026'da aşağıdaki `dongu` bağlantıları `~/.agents/skills/divan/modlar/dongu` köküne bağlı
-olarak doğrulandı. Güncel kontrol: `divan dongu doktor --kurulum`.
+On 18 October 2026, the following `dongu` links were verified as pointing to the
+`~/.agents/skills/divan/modlar/dongu` root. Current check: `divan dongu doktor --kurulum`.
 
-| Ajan | Skill bağlantısı |
+| Agent | Skill link |
 |---|---|
 | Claude | `~/.claude/skills/divan/modlar/dongu` |
 | Codex | `~/.codex/skills/divan/modlar/dongu` |
@@ -171,5 +175,5 @@ olarak doğrulandı. Güncel kontrol: `divan dongu doktor --kurulum`.
 | OpenClaw | `~/.openclaw/skills/divan/modlar/dongu` |
 | Antigravity | `~/.gemini/antigravity/skills/divan/modlar/dongu` |
 
-Kanonik kılavuz [SKILL.md](SKILL.md), künye ve sürüm geçmişi [ABOUT.md](ABOUT.md),
-çalışan sürüm [VERSION](VERSION) dosyasındadır.
+The canonical guide is [SKILL.md](SKILL.md), the credits and version history are in
+[ABOUT.md](ABOUT.md), and the running version is in [VERSION](VERSION).

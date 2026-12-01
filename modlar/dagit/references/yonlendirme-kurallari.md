@@ -1,79 +1,79 @@
-# Yönlendirme kuralları (makine okunur) — şema 1.0
+# Routing rules (machine-readable) — schema 1.0
 
-`yonlendirme-kurallari.json`, CockpitLLM'in "Tüm Ajanlarla Operasyon" planlayıcısının sözleşmesidir: iş türü → sıralı aday hedefler. İçerik yalnız [SKILL.md](../SKILL.md), [targets.md](targets.md), [operations.md](operations.md) ve `~/.claude/CLAUDE.md` "Görev dağıtımı" merdiveninden türetilmiştir. Kaynaklar arasındaki çelişkiler `celiskiler` alanında açıkça yazılıdır. Bir kaynak değişirse önce o kaynağı, sonra bu dosyayı güncelle.
+`yonlendirme-kurallari.json` is the contract for CockpitLLM's "Operate with All Agents" planner: task type → ordered candidate targets. The content is derived only from [SKILL.md](../SKILL.md), [targets.md](targets.md), [operations.md](operations.md), and the "Task routing" ladder in `~/.claude/CLAUDE.md`. Conflicts among sources are stated explicitly in the `celiskiler` field. If a source changes, update that source first, then this file.
 
-Denetim (yalnız standart kütüphane; ağ yok):
+Validation (standard library only; no network):
 
 ```bash
-python3 -I ~/.agents/skills/divan/modlar/dagit/references/yonlendirme_denetle.py          # 0 geçerli · 1 ihlal · 2 okunamadı
+python3 -I ~/.agents/skills/divan/modlar/dagit/references/yonlendirme_denetle.py          # 0 valid · 1 violation · 2 unreadable
 python3 -I ~/.agents/skills/divan/modlar/dagit/references/yonlendirme_denetle.py --json   # {"gecerli", "hatalar", "uyarilar"}
 ```
 
-Denetleyici, hedef adlarını `dagit.sh` içindeki gerçek `case "$HEDEF" in` etiketleriyle karşılaştırır. `dagit.sh`'a yeni bir hedef eklenip burada tanımlanmazsa uyarı verir.
+The validator compares target names with actual `case "$HEDEF" in` labels in `dagit.sh`. If a new target is added to `dagit.sh` but not defined here, it issues a warning.
 
-## Kök alanlar
+## Root fields
 
-| Alan | Tür | Anlam |
+| Field | Type | Meaning |
 |---|---|---|
-| `sema_surumu` | `"ANA.ALT"` | Ana sürüm 1 olmalı. Alan eklemek alt sürümü, alan anlamını değiştirmek ana sürümü artırır. Uygulama tanımadığı ana sürümü reddeder. |
-| `guncelleme` | `YYYY-AA-GG` | Son elle gözden geçirme tarihi. |
-| `kaynaklar` | dize[] | Kuralların türetildiği belgeler. |
-| `genel_kurallar` | dize[] | Her atamada geçerli kurallar: kullanıcı model seçimi, merdiven, doğrulama ve Ollama sınırı. Planlayıcı bunları kullanıcıya gösterir, kendisi uygular. |
-| `devredilmez` | dize[] | Hiçbir modele verilmeyen, merkez ajanda (Claude) kalan işler. Bunlar iş türü kimliği olamaz. |
-| `hedefler` | nesne | Hedef kimliği → hedef tanımı. |
-| `is_turleri` | dizi | İş türü tanımları. |
-| `celiskiler` | dizi | Kaynaklar arası çelişki ve bu dosyada verilen karar. |
+| `sema_surumu` | `"MAJOR.MINOR"` | Major version must be 1. Adding a field increments the minor version; changing a field's meaning increments the major version. The app rejects an unknown major version. |
+| `guncelleme` | `YYYY-MM-DD` | Date of the last manual review. |
+| `kaynaklar` | string[] | Documents from which the rules were derived. |
+| `genel_kurallar` | string[] | Rules that apply to every assignment: user model selection, ladder, validation, and Ollama limit. The planner shows these to the user; it does not enforce them itself. |
+| `devredilmez` | string[] | Tasks not given to any model; they remain with the central agent (Claude). These cannot be task type IDs. |
+| `hedefler` | object | Target ID → target definition. |
+| `is_turleri` | array | Task type definitions. |
+| `celiskiler` | array | Conflicts between sources and the decision made in this file. |
 
-## Hedef (`hedefler.<kimlik>`)
+## Target (`hedefler.<id>`)
 
-| Alan | Zorunlu | Anlam |
+| Field | Required | Meaning |
 |---|---|---|
-| `tur` | evet | `dagit` (divan dagit hedefi) ya da `harici` (ayrı skill, `bl`, Claude `Agent`, doğrudan `claude -p`). |
-| `dagit_hedefi` | dagit için | `dagit.sh`'a verilen gerçek hedef adı. Harici hedefte `null`. |
-| `model` | evet | Varsayılan model kimliği. |
-| `yol` | evet | `api`: uygulama doğrudan HTTP ile çağırabilir · `cli`: yerel komut (`dagit.sh`, `claude -p`, `codex exec`, `bl`) · `agent`: Claude `Agent` aracı. |
-| `komut` | evet | Çağrı biçimi. `PROJE` yer tutucusu mutlak proje köküdür. |
-| `salt_okunur` | evet | `true` ise hedef proje dosyasına yazmaz. |
-| `yazma_kapsami` | evet | Yazma sınırı (`-d proje kökü`, `yok`, ...). |
-| `faturalama` | evet | Kota kaynağı: `alibaba-token-plan`, `alibaba-api`, `chatgpt-codex`, `claude`, `ollama`. |
-| `kota_maliyet` | evet | Fiyat/kota notu (kaynak belgelerden). |
-| `yasakli_is_turleri` | evet | Bu hedefe hiçbir koşulda verilmeyen iş türü kimlikleri. Örnek: `haiku` → `saldiri-teknigi`. |
-| `dagit_yedek_zinciri` | dagit için | `dagit.sh`'ın altyapı hatasında (rc 2/5/6) kendiliğinden denediği `arka|model` sırası. Boş olamaz. |
-| `son_care` | hayır | `true`: Ollama hedefi; ilk aday olamaz (iş türü `otomatik_secilmez` değilse). |
-| `genel_yonlendirmede_kullanma` | hayır | `true`: aday ya da yedek olarak kullanılamaz (`oto-kod`). |
-| `uyari` | hayır | Kullanıcıya gösterilecek kısa sınır notu. |
+| `tur` | yes | `dagit` (a divan dagit target) or `harici` (separate skill, `bl`, Claude `Agent`, direct `claude -p`). |
+| `dagit_hedefi` | for dagit | Actual target name passed to `dagit.sh`. `null` for an external target. |
+| `model` | yes | Default model ID. |
+| `yol` | yes | `api`: app may call directly over HTTP · `cli`: local command (`dagit.sh`, `claude -p`, `codex exec`, `bl`) · `agent`: Claude `Agent` tool. |
+| `komut` | yes | Call format. The `PROJE` placeholder is the absolute project root. |
+| `salt_okunur` | yes | If `true`, the target does not write to project files. |
+| `yazma_kapsami` | yes | Write boundary (`-d project root`, `none`, ...). |
+| `faturalama` | yes | Quota source: `alibaba-token-plan`, `alibaba-api`, `chatgpt-codex`, `claude`, `ollama`. |
+| `kota_maliyet` | yes | Price/quota note (from source documents). |
+| `yasakli_is_turleri` | yes | Task type IDs never assigned to this target. Example: `haiku` → `saldiri-teknigi`. |
+| `dagit_yedek_zinciri` | for dagit | Ordered `backend|model` sequence that `dagit.sh` tries automatically on an infrastructure error (rc 2/5/6). Must not be empty. |
+| `son_care` | no | `true`: Ollama target; cannot be the first candidate unless the task type is `otomatik_secilmez`. |
+| `genel_yonlendirmede_kullanma` | no | `true`: cannot be used as a candidate or fallback (`oto-kod`). |
+| `uyari` | no | Short limitation note to show the user. |
 
-## İş türü (`is_turleri[]`)
+## Task type (`is_turleri[]`)
 
-| Alan | Zorunlu | Anlam |
+| Field | Required | Meaning |
 |---|---|---|
-| `kimlik` | evet | Küçük harf, rakam, tire. Benzersiz. |
-| `aciklama` | evet | Planlayıcının sınıflandırmada eşleştirdiği tanım. |
-| `salt_okunur` | evet | `true` ise tüm aday ve yedekler salt okunur hedef olmalı. |
-| `kaynak` | evet | Kuralın dayandığı belge ve bölüm. |
-| `adaylar` | evet | Sıralı aday listesi. İlki ilk seçimdir. Her aday için `hedef` ve `kosul` zorunlu, `ek_bayraklar` (dize[]) ve `ortam` (dize değerli nesne) isteğe bağlı. |
-| `yedek_zinciri` | evet | Planlayıcının yeniden atamada (kalite, iş niteliği) kullandığı hedef kimlikleri. İlk aday bu listede olamaz. Boşsa `yedek_yok_nedeni` zorunlu. |
-| `yedek_yok_nedeni` | koşullu | Yedeğin neden olmadığı (ör. medya işi kod hedefine düşmez). |
-| `dogrulama` | evet | `git_diff`, `test`, `kaynak_denetimi` (bool) ve `aciklama`. Yazan bir dagit hedefi içeren yazma işinde `git_diff` ve `test` `true` olmak zorundadır. |
-| `otomatik_secilmez` | hayır | `true`: yalnız kullanıcı açıkça istediğinde atanır (DeepSeek v4 Pro, Ollama işleri). |
+| `kimlik` | yes | Lowercase letters, digits, hyphens. Unique. |
+| `aciklama` | yes | Definition the planner matches during classification. |
+| `salt_okunur` | yes | If `true`, all candidates and fallbacks must be read-only targets. |
+| `kaynak` | yes | Source document and section for the rule. |
+| `adaylar` | yes | Ordered candidate list. The first is the first choice. Each candidate must have `hedef` and `kosul`; `ek_bayraklar` (string[]) and `ortam` (object with string values) are optional. |
+| `yedek_zinciri` | yes | Target IDs used by the planner when reassigning (quality, nature of work). The first candidate cannot be in this list. If empty, `yedek_yok_nedeni` is required. |
+| `yedek_yok_nedeni` | conditional | Why there is no fallback (for example, a media task does not fall back to a coding target). |
+| `dogrulama` | yes | `git_diff`, `test` (bool), `kaynak_denetimi` (bool), and `aciklama`. For a writing task that includes a writing dagit target, `git_diff` and `test` must be `true`. |
+| `otomatik_secilmez` | no | `true`: assigned only when explicitly requested by the user (DeepSeek v4 Pro, Ollama tasks). |
 
-İki yedek katmanı birbirinden ayrıdır. `dagit_yedek_zinciri` betik içinde altyapı hatasında kendiliğinden çalışır. `yedek_zinciri` ise planlayıcının kararıdır. Kullanıcı belirli bir model seçtiyse ikisi de kapanır: `DAGIT_YEDEK=0` verilir ve hata kullanıcıya bildirilir.
+The two fallback layers are separate. `dagit_yedek_zinciri` runs automatically inside the script on an infrastructure error. `yedek_zinciri` is the planner's decision. If the user chose a specific model, both are disabled: set `DAGIT_YEDEK=0` and report the error to the user.
 
-## Denetleyicinin yakaladıkları
+## What the validator catches
 
-Şunlar hata sayılır: şema sürümü eksik ya da desteklenmiyor; zorunlu alan eksik ya da türü yanlış; geçersiz `yol`/`tur`; `dagit.sh`'ta olmayan `dagit_hedefi`; tanımsız hedefe aday ya da yedek; eksik ya da gerekçesiz boş yedek; boş `dagit_yedek_zinciri`; yasaklı iş türüne atama; salt okunur işe yazan hedef; yazan kod işinde `git_diff`+`test` eksik; `oto-kod` ataması; Ollama hedefinin ilk aday olması; ilk adayın kendi yedeği olması; yinelenen kimlik; `devredilmez` ile çakışan iş türü.
+These count as errors: missing or unsupported schema version; missing required field or wrong type; invalid `yol`/`tur`; `dagit_hedefi` not present in `dagit.sh`; candidate or fallback for an undefined target; missing fallback or empty fallback without a reason; empty `dagit_yedek_zinciri`; assignment to a prohibited task type; writing target for a read-only task; missing `git_diff`+`test` in writing code tasks; `oto-kod` assignment; Ollama target as first candidate; first candidate as its own fallback; duplicate ID; task type conflicting with `devredilmez`.
 
-## Örnekler
+## Examples
 
-Planlayıcı "şu modüldeki hatayı düzelt, testleri geçir" görevini `kod-zor` olarak sınıflandırır. İlk aday `codex` (`-e yuksek`) olur ve komut `divan dagit codex -d /mutlak/proje -e yuksek "…"` biçimini alır. Luna takılırsa `yedek_zinciri` sırasıyla `sonnet`, ardından `sol` önerilir. Kabul için `git diff` ve test zorunludur.
+The planner classifies "fix the bug in this module and get the tests passing" as `kod-zor`. The first candidate is `codex` (`-e yuksek`), and the command takes the form `divan dagit codex -d /absolute/project -e yuksek "…"`. If Luna gets stuck, `yedek_zinciri` recommends `sonnet`, followed by `sol`. `git diff` and tests are required for acceptance.
 
-Haiku'ya sızma testi atanırsa denetleyici şu hatayı verir:
+If a penetration test is assigned to Haiku, the validator returns this error:
 
 ```text
 HATA   is_turleri.saldiri-teknigi.adaylar: 'haiku' bu iş türü için yasaklı
 ```
 
-Yedeği olmayan bir iş türü yazmak için gerekçe gerekir:
+A task type with no fallback needs a reason:
 
 ```json
 {"kimlik": "gorsel-uretme", "yedek_zinciri": [], "yedek_yok_nedeni": "Medya işi kod hedefine düşmez.", "...": "..."}

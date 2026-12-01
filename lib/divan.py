@@ -129,7 +129,23 @@ def uzak_surum_yenile():
     kayit = json_oku(_guncelleme_onbellek(), {})
     kayit["son_deneme"] = int(time.time())
     if not (ROOT / ".git").exists():
-        kayit["not"] = "kurulum git deposu değil; güncelleme denetlenemez"
+        # pip/pipx ile kurulum: git yok; uzak VERSION dosyası HTTP(S) ile okunur (DIVAN_VERSION_URL ile değiştirilebilir).
+        url = os.environ.get("DIVAN_VERSION_URL", "https://raw.githubusercontent.com/mesutbsdgn/divan/main/VERSION")
+        try:
+            import urllib.request
+            with urllib.request.urlopen(url, timeout=6) as r:   # noqa: S310 — sabit https adresi ya da kullanıcının verdiği
+                uzak = r.read(64).decode("utf-8", "replace").strip()
+        except Exception as e:  # noqa
+            kayit.pop("uzak", None)
+            kayit["not"] = "uzak sürüm okunamadı: " + str(e)[:100]
+            json_yaz(_guncelleme_onbellek(), kayit)
+            return kayit
+        if re.fullmatch(r"\d+(\.\d+){1,3}", uzak):
+            kayit.update({"uzak": uzak, "kontrol": int(time.time()), "dal": "main", "degisiklikler": [], "paket": True})
+            kayit.pop("not", None)
+        else:
+            kayit.pop("uzak", None)
+            kayit["not"] = "uzak VERSION geçerli değil"
         json_yaz(_guncelleme_onbellek(), kayit)
         return kayit
     rc, _, hata = git("fetch", "--quiet", "--tags", "origin", zaman=20)
@@ -199,6 +215,11 @@ def guncelle(a):
         print(f"  · {s}")
     if sadece_kontrol:
         print("Güncellemek için: divan guncelle")
+        return
+    if not (ROOT / ".git").exists():
+        print("Bu kurulum git deposu değil (pip/pipx paketi). Güncellemek için:\n"
+              "  pipx upgrade divan-skill   # ya da: pipx install --force git+https://github.com/mesutbsdgn/divan.git\n"
+              "  pip install --upgrade git+https://github.com/mesutbsdgn/divan.git")
         return
     rc, kirli, _ = git("status", "--porcelain", "--untracked-files=no")
     if kirli.strip():
@@ -681,7 +702,7 @@ def doktor(a, cikis=True):
     if (ROOT / ".git").exists() and shutil.which("git"):
         r.ok("kurulum bir git deposu (güncellenebilir)")
     else:
-        r.uyar("kurulum git deposu değil ya da git yok", "otomatik güncelleme çalışmaz", "git clone ile kur: https://github.com/mesutbsdgn/divan")
+        r.bilgi("kurulum git deposu değil (pip/pipx paketi olabilir): yeni sürüm bildirilir, güncelleme pipx upgrade divan-skill ile yapılır")
 
     r.bolum("Kurulum (ajan uygulamaları)")
     bagli = 0

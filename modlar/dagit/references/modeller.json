@@ -1,72 +1,534 @@
 {
-  "sema_surumu": "1.0",
-  "guncelleme": "2026-12-01",
-  "aciklama": "Model gerçekleri (aile, fiyat, eforlar, güçlü yönler). Yönlendirme (hangi hedef hangi modele gider) yonlendirme-kurallari.json'dadır; burada yalnız MODELİN kendisi vardır. Aile -> askeri içerik izni buradan türetilir (icerik_sinifi.py): yalnız claude, gpt ve gemini izinlidir. Fiyatlar USD / 1M jeton; 'durum' alanı güvenilirliği söyler: belge (üretici belgesi), ucuncu-taraf (doğrulanmadı), tahmin, abonelik (marjinal ücret yok; API eşdeğeri bilgi içindir).",
-  "kaynaklar": {
-    "claude": "CockpitLLM ModelCatalog.swift (Claude API belgeleri, 6 Eki ve 10 Kas 2026 önbelleği; canlı doğrulanmadı)",
-    "gpt": "CockpitLLM ModelCatalog.swift (OpenAI fiyatları); Codex ChatGPT aboneliğiyle koşar, API eşdeğeri bilgidir",
-    "gemini": "Üçüncü taraf fiyat sayfaları (morphllm, pricepertoken, apidog; 1 Ara 2026); Google sayfası okunamadı, DOĞRULANMADI. Carbon ve Argon 30 Kas 2026'ya kadar 2/10, 1 Ara'dan 4/20 yazıyor",
-    "ollama": "Ollama Cloud kotası; jeton fiyatı yayımlanmıyor (kullanıcının Ollama üyeliği yok: son çare)",
-    "alibaba": "Alibaba Cloud Model Studio fiyat sayfası (deepseek-v4.1-flash, uluslararası, boşta/yoğun saat); qwen3.8-max basın bildirimi. Token Plan abonelik kotasıdır, jeton başı ücret yok"
+ "sema_surumu": "1.0",
+ "guncelleme": "2026-12-01",
+ "aciklama": "Model facts (families, prices, effort levels, strengths). Routing (which target goes to which model) is in yonlendirme-kurallari.json; only the MODEL itself is represented here. Permission for military content is derived from family here (icerik_sinifi.py): only claude, gpt, and gemini are allowed. Prices are USD / 1M tokens; the 'durum' field indicates reliability: document (manufacturer documentation), third-party (unverified), estimate, subscription (no marginal fee; API-equivalent information is for reference).",
+ "kaynaklar": {
+  "claude": "CockpitLLM ModelCatalog.swift (Claude API documentation, cached on 6 Oct and 10 Nov 2026; not live-verified)",
+  "gpt": "CockpitLLM ModelCatalog.swift (OpenAI prices); Codex runs with a ChatGPT subscription, so this is API-equivalent information",
+  "gemini": "Third-party pricing pages (morphllm, pricepertoken, apidog; 1 Dec 2026); Google page could not be read, NOT VERIFIED. Carbon and Argon are listed at 2/10 through 30 Nov 2026 and 4/20 from 1 Dec",
+  "ollama": "Ollama Cloud quota; token pricing is not published (the user has no Ollama membership: last resort)",
+  "alibaba": "Alibaba Cloud Model Studio pricing page (deepseek-v4.1-flash, international, off-peak/peak hours); qwen3.8-max press release. Token Plan is a subscription quota; there is no per-token charge"
+ },
+ "modeller": {
+  "claude-fable-5-2": {
+   "ad": "Claude Fable 5.2",
+   "aile": "claude",
+   "fiyat": {
+    "girdi": 8,
+    "cikti": 40,
+    "onbellek": 0.8,
+    "durum": "belge"
+   },
+   "eforlar": [],
+   "gucler": [
+    "the hardest agentic coding",
+    "long terminal/research tasks",
+    "computer use",
+    "reading charts/tables"
+   ]
   },
-  "modeller": {
-    "claude-fable-5-2":    {"ad": "Claude Fable 5.2", "aile": "claude", "fiyat": {"girdi": 8, "cikti": 40, "onbellek": 0.8, "durum": "belge"}, "eforlar": [], "gucler": ["en zor ajan kodlama", "uzun terminal/araştırma", "bilgisayar kullanımı", "grafik/tablo okuma"]},
-    "claude-opus-5-5":     {"ad": "Claude Opus 5.5", "aile": "claude", "fiyat": {"girdi": 4, "cikti": 20, "onbellek": 0.2, "durum": "belge"}, "eforlar": ["low", "medium", "high"], "gucler": ["mimari yargı", "depo genelinde göç/denetim", "gözetimsiz uzun iş", "bilgi işi (Elo 1800)"]},
-    "claude-sonnet-5-5":   {"ad": "Claude Sonnet 5.5", "aile": "claude", "fiyat": {"girdi": 2, "cikti": 10, "onbellek": 0.2, "durum": "belge"}, "eforlar": ["low", "medium", "high"], "gucler": ["çok dosyalı kod", "ön yüz/React", "belge-slayt-tablo", "Terminal-Bench %70,6"]},
-    "claude-haiku-5-5":    {"ad": "Claude Haiku 5.5", "aile": "claude", "fiyat": {"girdi": 0.1, "cikti": 0.5, "onbellek": 0.01, "durum": "belge"}, "eforlar": [], "gucler": ["özet/sınıflandırma/SQL", "hızlı web taraması", "tarayıcı/bilgisayar kullanımı", "alt-ajan keşfi"], "sinir": "zor çok adımlı kod, mimari, ince hata ayıklama için YETERSİZ (Terminal-Bench %39,2); siber güvenlik işini reddeder; 100 bin jetonu aşan istemde fiyat 5 kat"},
-    "claude-opus-4-8":     {"ad": "Claude Opus 4.8", "aile": "claude", "fiyat": {"girdi": 5, "cikti": 25, "onbellek": 0.5, "durum": "belge"}, "eforlar": [], "gucler": ["yetkili siber güvenlik analizi (yeni modeller reddederse)"]},
-    "claude-sonnet-5":     {"ad": "Claude Sonnet 5 (eski)", "aile": "claude", "durum": "eski", "fiyat": {"girdi": 2, "cikti": 10, "onbellek": 0.2, "durum": "belge"}, "eforlar": [], "gucler": ["Sonnet 5.5 reddederse yedek"]},
-    "gpt-6.1-terra":       {"ad": "GPT-6.1 Terra", "aile": "gpt", "fiyat": {"girdi": 1, "cikti": 5, "onbellek": 0.05, "durum": "abonelik"}, "eforlar": ["low", "medium", "high"], "gucler": ["orta kod, Codex ara katman"]},
-    "gpt-6-sol":           {"ad": "GPT-6 Sol (6.0, eski)", "aile": "gpt", "durum": "eski", "fiyat": {"girdi": null, "cikti": null, "onbellek": null, "durum": "bilinmiyor"}, "eforlar": [], "gucler": ["`sol` hedefi artık 6.1"]},
-    "gpt-6.2-astra":       {"ad": "GPT-6.2 Astra", "aile": "gpt", "fiyat": {"girdi": null, "cikti": null, "onbellek": null, "durum": "bilinmiyor"}, "eforlar": [], "gucler": ["bilinmiyor"]},
-    "gpt-6-luna":          {"ad": "GPT-6 Luna", "aile": "gpt", "fiyat": {"girdi": 0.1, "cikti": 0.5, "onbellek": 0.01, "durum": "abonelik"}, "eforlar": ["low", "medium", "high", "xhigh", "max"], "gucler": ["net tanımlı zor kod", "modül hatası, refaktör", "çok dosya okuyup özet", "ikinci görüş"], "sinir": "uzun terminal/ajan işinde zayıf (Terminal-Bench 4.0 %16,4)"},
-    "gpt-6.1-sol":         {"ad": "GPT-6.1 Sol", "aile": "gpt", "fiyat": {"girdi": 2, "cikti": 10, "onbellek": 0.1, "durum": "abonelik"}, "eforlar": ["low", "medium", "high", "xhigh", "max"], "gucler": ["en zor kod parçası", "kritik inceleme", "mimari/çok dosyalı mantık"], "sinir": "saatlik kota dar; dolunca Luna'ya düşer"},
-    "gpt-6.2-sol":         {"ad": "GPT-6.2 Sol", "aile": "gpt", "fiyat": {"girdi": null, "cikti": null, "onbellek": null, "durum": "bilinmiyor"}, "eforlar": ["low", "medium", "high", "xhigh", "max"], "gucler": ["hata/güvenlik incelemesi (bu depoda Sol 6.2 25 bulgu verdi)"]},
-    "gpt-6-astra":         {"ad": "GPT-6 Astra", "aile": "gpt", "fiyat": {"girdi": 10, "cikti": 50, "onbellek": 1, "durum": "belge"}, "eforlar": [], "gucler": ["Fable 5.2 çizelgesinde karşılaştırıldı; Luna/Sol ile ilişkisi belirsiz"]},
-    "gemini-4-neon":       {"ad": "Gemini 4 Neon", "aile": "gemini", "fiyat": {"girdi": 3, "cikti": 15, "onbellek": 0.15, "durum": "ucuncu-taraf"}, "eforlar": ["low", "medium", "high", "xhigh"], "gucler": ["Antigravity varsayılanı (kullanıcı tercihi: 'en çok Neon')", "dengeli kod/inceleme"], "sinir": "ayrı Google kotası; ölçülmüş kıyas çizelgesi yok"},
-    "gemini-4-carbon":     {"ad": "Gemini 4 Carbon", "aile": "gemini", "fiyat": {"girdi": 4, "cikti": 20, "onbellek": null, "durum": "ucuncu-taraf", "not": "30 Kas 2026'ya kadar 2/10"}, "eforlar": ["low", "medium", "high"], "gucler": ["iş akışı otomasyonu (AutomationBench 53,9, çizelgede ilk)", "grafik okuma 72,5", "bilgisayar kullanımı 81,5", "FrontierCode 41,1 (medium)"], "sinir": "xhigh yok"},
-    "gemini-4-argon":      {"ad": "Gemini 4 Argon", "aile": "gemini", "fiyat": {"girdi": 4, "cikti": 20, "onbellek": null, "durum": "ucuncu-taraf", "not": "30 Kas 2026'ya kadar 2/10"}, "eforlar": ["low", "medium", "high"], "gucler": ["bilinmiyor"], "sinir": "bu makinede agy model listesinde YOK; dagit Neon'a düşer"},
-    "gemini-4-hydrogen":   {"ad": "Gemini 4 Hydrogen", "aile": "gemini", "fiyat": {"girdi": 1.5, "cikti": 7.5, "onbellek": null, "durum": "ucuncu-taraf"}, "eforlar": ["low", "medium", "high", "xhigh"], "gucler": ["ailenin en ucuzu: hacimli/orta iş"], "sinir": "ölçülmüş kıyas çizelgesi yok"},
-    "deepseek-v4.1-flash": {"ad": "DeepSeek V4.1 Flash", "aile": "alibaba", "fiyat": {"girdi": 0.283, "cikti": 1.131, "onbellek": null, "durum": "abonelik", "not": "API eşdeğeri, yoğun saat; boşta 0,141/0,565. Token Plan'da kota"}, "eforlar": [], "gucler": ["basit/orta kod, betik, test", "mekanik düzenleme", "ucuz salt okunur denetim"], "sinir": "askeri içeriğe GİTMEZ; salt okunur iddiaya güvenme (davranış denetimi 1 Kas 2026)"},
-    "deepseek-v4.1-flash-1017": {"ad": "DeepSeek V4.1 Flash 1017", "aile": "alibaba", "fiyat": {"girdi": 0.283, "cikti": 1.131, "onbellek": null, "durum": "tahmin", "not": "V4.1 Flash fiyatı varsayıldı"}, "eforlar": [], "gucler": ["daha hızlı, daha kısa çıktı", "ikinci görüş/ucuz denetim"], "sinir": "askeri içeriğe GİTMEZ"},
-    "qwen3.8-max":         {"ad": "Qwen3.8 Max", "aile": "alibaba", "fiyat": {"girdi": 2, "cikti": 6, "onbellek": null, "durum": "ucuncu-taraf"}, "eforlar": [], "gucler": ["Alibaba amiral modeli", "uzun bağlam"], "sinir": "askeri içeriğe GİTMEZ"},
-    "qwen4-max-preview":   {"ad": "Qwen4 Max Preview", "aile": "alibaba", "durum": "emekli", "emeklilik": "2026-11-25", "yerine": "qwen3.8-max", "fiyat": {"girdi": null, "cikti": null, "onbellek": null, "durum": "bilinmiyor"}, "eforlar": [], "gucler": [], "sinir": "önizleme bitti; dagit qwen3.8-max'e döner"},
-    "qwen3.8-flash":       {"ad": "Qwen3.8 Flash", "aile": "alibaba", "fiyat": {"girdi": 0.15, "cikti": null, "onbellek": null, "durum": "ucuncu-taraf"}, "eforlar": [], "gucler": ["düşük riskli metin, özet, çeviri, tek olgu araması"], "sinir": "askeri içeriğe GİTMEZ; kodda ilk tercih değil"},
-    "ollama-glm-5.3-flash":  {"ad": "GLM 5.3 Flash (Ollama Cloud)", "aile": "ollama", "fiyat": {"girdi": null, "cikti": null, "onbellek": null, "durum": "abonelik"}, "eforlar": [], "gucler": ["ön yüz/görsel döngü"], "sinir": "ikincil; Ollama kotası düşük; askeri içeriğe GİTMEZ"},
-    "ollama-kimi-k2.7-code": {"ad": "Kimi K2.7 Code (Ollama Cloud)", "aile": "ollama", "fiyat": {"girdi": null, "cikti": null, "onbellek": null, "durum": "abonelik"}, "eforlar": [], "gucler": ["araç/MCP ağırlıklı kod"], "sinir": "ikincil; askeri içeriğe GİTMEZ"},
-    "ollama-kimi-k3":        {"ad": "Kimi K3 (Ollama Cloud)", "aile": "ollama", "fiyat": {"girdi": null, "cikti": null, "onbellek": null, "durum": "abonelik"}, "eforlar": [], "gucler": ["büyük depo/uzun bağlam"], "sinir": "ikincil; askeri içeriğe GİTMEZ"}
+  "claude-opus-5-5": {
+   "ad": "Claude Opus 5.5",
+   "aile": "claude",
+   "fiyat": {
+    "girdi": 4,
+    "cikti": 20,
+    "onbellek": 0.2,
+    "durum": "belge"
+   },
+   "eforlar": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "gucler": [
+    "architectural judgment",
+    "repository-wide migration/audit",
+    "long unattended tasks",
+    "knowledge work (Elo 1800)"
+   ]
   },
-  "ek_is_adaylari": {
-    "aciklama": "Gemini 4 (Antigravity) adayları PAYLAŞILAN kural dosyasında olamaz: CockpitLLM uygulaması Antigravity çalıştıramaz ve bu hedefleri hiçbir iş türünde seçmemelidir (OperationTests.testAntigravityTargetsAreKnownButNotRunByTheApp). Bu yüzden yalnız Divan içinde, `divan hedefler` tablosuna ve ajan seçimine eklenir.",
-    "kod-inceleme-ucuz": [{"hedef": "hidrojen-oku", "kosul": "Alibaba kotası doluysa; ucuz Gemini, ayrı Google kotası (ölçülmüş kıyas yok)"}],
-    "cok-dosya-ozet": [{"hedef": "neon-oku", "kosul": "Luna kotası doluysa; ayrı Google kotası"}],
-    "depo-inceleme-zor": [{"hedef": "neon-oku", "kosul": "GPT ve Claude kotası kısıtlıysa; ayrı Google kotası (ölçülmüş kıyas yok)"}],
-    "kod-zor": [{"hedef": "neon", "kosul": "GPT ve Claude kotası kısıtlıysa; ayrı Google kotası (ölçülmüş kıyas yok); çıktı git diff ve testle doğrulanır"}]
+  "claude-sonnet-5-5": {
+   "ad": "Claude Sonnet 5.5",
+   "aile": "claude",
+   "fiyat": {
+    "girdi": 2,
+    "cikti": 10,
+    "onbellek": 0.2,
+    "durum": "belge"
+   },
+   "eforlar": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "gucler": [
+    "multi-file coding",
+    "frontend/React",
+    "documents/slides/spreadsheets",
+    "Terminal-Bench 70.6%"
+   ]
   },
-  "ek_is_turleri": [
-    {"kimlik": "is-akisi-otomasyonu", "aciklama": "Çok adımlı iş akışı otomasyonu (araç zinciri, form/kayıt doldurma, kurumsal süreç). Fable 5.2 çizelgesinde AutomationBench'te Gemini 4 Carbon önde (53,9; Fable 5.2 51,4); üretici bildirimi, bağımsız doğrulanmadı.",
-     "salt_okunur": false,
-     "adaylar": [{"hedef": "carbon", "kosul": "varsayılan"}, {"hedef": "neon", "kosul": "Carbon erişilemezse ya da ikinci görüş"}, {"hedef": "codex", "kosul": "Antigravity kotası doluysa"}],
-     "yedek_zinciri": ["neon", "codex"]}
-  ],
-  "askeri_izinli_aileler": ["claude", "gpt", "gemini"],
-  "model_takma_adlari": {
-    "qwen-token-plan/deepseek-v4.1-flash": "deepseek-v4.1-flash",
-    "qwen-token-plan/deepseek-v4.1-flash-1017": "deepseek-v4.1-flash-1017",
-    "qwen-token-plan/qwen3.8-max": "qwen3.8-max",
-    "qwen-token-plan/qwen4-max-preview": "qwen4-max-preview",
-    "qwen-token-plan/qwen3.8-flash": "qwen3.8-flash",
-    "ollama/glm-5.3-flash:cloud": "ollama-glm-5.3-flash",
-    "ollama/kimi-k2.7-code:cloud": "ollama-kimi-k2.7-code",
-    "ollama/kimi-k3:cloud": "ollama-kimi-k3",
-    "qwen-ek-saglayici/deepseek-v4.1-flash": "deepseek-v4.1-flash",
-    "qwen-token-plan/deepseek-v4-pro-0813": "deepseek-v4.1-flash",
-    "ollama-cloud/kimi-k3": "ollama-kimi-k3",
-    "ollama/kimi-k3": "ollama-kimi-k3",
-    "ollama/glm-5.3:cloud": "ollama-glm-5.3-flash",
-    "ollama/deepseek-v4.1-flash:cloud": "deepseek-v4.1-flash",
-    "haiku": "claude-haiku-5-5",
-    "sonnet": "claude-sonnet-5-5",
-    "opus": "claude-opus-5-5"
+  "claude-haiku-5-5": {
+   "ad": "Claude Haiku 5.5",
+   "aile": "claude",
+   "fiyat": {
+    "girdi": 0.1,
+    "cikti": 0.5,
+    "onbellek": 0.01,
+    "durum": "belge"
+   },
+   "eforlar": [],
+   "gucler": [
+    "summarization/classification/SQL",
+    "fast web browsing",
+    "browser/computer use",
+    "subagent discovery"
+   ],
+   "sinir": "INSUFFICIENT for hard multi-step coding, architecture and subtle debugging (Terminal-Bench 39.2%); refuses cyber-security work; prices x5 for prompts above 100k tokens"
+  },
+  "claude-opus-4-8": {
+   "ad": "Claude Opus 4.8",
+   "aile": "claude",
+   "fiyat": {
+    "girdi": 5,
+    "cikti": 25,
+    "onbellek": 0.5,
+    "durum": "belge"
+   },
+   "eforlar": [],
+   "gucler": [
+    "authorized cybersecurity analysis (if newer models refuse)"
+   ]
+  },
+  "claude-sonnet-5": {
+   "ad": "Claude Sonnet 5 (eski)",
+   "aile": "claude",
+   "durum": "eski",
+   "fiyat": {
+    "girdi": 2,
+    "cikti": 10,
+    "onbellek": 0.2,
+    "durum": "belge"
+   },
+   "eforlar": [],
+   "gucler": [
+    "fallback if Sonnet 5.5 refuses"
+   ]
+  },
+  "gpt-6.1-terra": {
+   "ad": "GPT-6.1 Terra",
+   "aile": "gpt",
+   "fiyat": {
+    "girdi": 1,
+    "cikti": 5,
+    "onbellek": 0.05,
+    "durum": "abonelik"
+   },
+   "eforlar": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "gucler": [
+    "moderate coding, Codex intermediary"
+   ]
+  },
+  "gpt-6-sol": {
+   "ad": "GPT-6 Sol (6.0, eski)",
+   "aile": "gpt",
+   "durum": "eski",
+   "fiyat": {
+    "girdi": null,
+    "cikti": null,
+    "onbellek": null,
+    "durum": "bilinmiyor"
+   },
+   "eforlar": [],
+   "gucler": [
+    "the `sol` target is now 6.1"
+   ]
+  },
+  "gpt-6.2-astra": {
+   "ad": "GPT-6.2 Astra",
+   "aile": "gpt",
+   "fiyat": {
+    "girdi": null,
+    "cikti": null,
+    "onbellek": null,
+    "durum": "bilinmiyor"
+   },
+   "eforlar": [],
+   "gucler": [
+    "unknown"
+   ]
+  },
+  "gpt-6-luna": {
+   "ad": "GPT-6 Luna",
+   "aile": "gpt",
+   "fiyat": {
+    "girdi": 0.1,
+    "cikti": 0.5,
+    "onbellek": 0.01,
+    "durum": "abonelik"
+   },
+   "eforlar": [
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max"
+   ],
+   "gucler": [
+    "well-defined hard coding tasks",
+    "module bugs, refactoring",
+    "reading and summarizing many files",
+    "second opinion"
+   ],
+   "sinir": "weak on long terminal/agent work (Terminal-Bench 4.0 16.4%)"
+  },
+  "gpt-6.1-sol": {
+   "ad": "GPT-6.1 Sol",
+   "aile": "gpt",
+   "fiyat": {
+    "girdi": 2,
+    "cikti": 10,
+    "onbellek": 0.1,
+    "durum": "abonelik"
+   },
+   "eforlar": [
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max"
+   ],
+   "gucler": [
+    "the hardest code snippets",
+    "critical review",
+    "architectural/multi-file reasoning"
+   ],
+   "sinir": "tight hourly quota; falls back to Luna when exhausted"
+  },
+  "gpt-6.2-sol": {
+   "ad": "GPT-6.2 Sol",
+   "aile": "gpt",
+   "fiyat": {
+    "girdi": null,
+    "cikti": null,
+    "onbellek": null,
+    "durum": "bilinmiyor"
+   },
+   "eforlar": [
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max"
+   ],
+   "gucler": [
+    "bug/security review (Sol 6.2 found 25 issues in this repository)"
+   ]
+  },
+  "gpt-6-astra": {
+   "ad": "GPT-6 Astra",
+   "aile": "gpt",
+   "fiyat": {
+    "girdi": 10,
+    "cikti": 50,
+    "onbellek": 1,
+    "durum": "belge"
+   },
+   "eforlar": [],
+   "gucler": [
+    "compared in the Fable 5.2 table; relationship to Luna/Sol is unclear"
+   ]
+  },
+  "gemini-4-neon": {
+   "ad": "Gemini 4 Neon",
+   "aile": "gemini",
+   "fiyat": {
+    "girdi": 3,
+    "cikti": 15,
+    "onbellek": 0.15,
+    "durum": "ucuncu-taraf"
+   },
+   "eforlar": [
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ],
+   "gucler": [
+    "Antigravity default (user preference: 'Neon most of all')",
+    "balanced coding/review"
+   ],
+   "sinir": "separate Google quota; no measured benchmark table"
+  },
+  "gemini-4-carbon": {
+   "ad": "Gemini 4 Carbon",
+   "aile": "gemini",
+   "fiyat": {
+    "girdi": 4,
+    "cikti": 20,
+    "onbellek": null,
+    "durum": "ucuncu-taraf",
+    "not": "2/10 through 30 Nov 2026"
+   },
+   "eforlar": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "gucler": [
+    "workflow automation (AutomationBench 53.9, top of the table)",
+    "chart reading 72.5",
+    "computer use 81.5",
+    "FrontierCode 41.1 (medium)"
+   ],
+   "sinir": "xhigh yok"
+  },
+  "gemini-4-argon": {
+   "ad": "Gemini 4 Argon",
+   "aile": "gemini",
+   "fiyat": {
+    "girdi": 4,
+    "cikti": 20,
+    "onbellek": null,
+    "durum": "ucuncu-taraf",
+    "not": "2/10 through 30 Nov 2026"
+   },
+   "eforlar": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "gucler": [
+    "unknown"
+   ],
+   "sinir": "NOT in this machine's agy model list; dagit falls back to Neon"
+  },
+  "gemini-4-hydrogen": {
+   "ad": "Gemini 4 Hydrogen",
+   "aile": "gemini",
+   "fiyat": {
+    "girdi": 1.5,
+    "cikti": 7.5,
+    "onbellek": null,
+    "durum": "ucuncu-taraf"
+   },
+   "eforlar": [
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ],
+   "gucler": [
+    "the cheapest in the family: high-volume/moderate tasks"
+   ],
+   "sinir": "no measured benchmark table"
+  },
+  "deepseek-v4.1-flash": {
+   "ad": "DeepSeek V4.1 Flash",
+   "aile": "alibaba",
+   "fiyat": {
+    "girdi": 0.283,
+    "cikti": 1.131,
+    "onbellek": null,
+    "durum": "abonelik",
+    "not": "API-equivalent, peak hours; off-peak 0.141/0.565. Quota on Token Plan"
+   },
+   "eforlar": [],
+   "gucler": [
+    "basic/moderate coding, scripts, tests",
+    "mechanical edits",
+    "inexpensive read-only audits"
+   ],
+   "sinir": "NEVER receives military content; do not trust read-only claims (behavior audit, 2026-11-01)"
+  },
+  "deepseek-v4.1-flash-1017": {
+   "ad": "DeepSeek V4.1 Flash 1017",
+   "aile": "alibaba",
+   "fiyat": {
+    "girdi": 0.283,
+    "cikti": 1.131,
+    "onbellek": null,
+    "durum": "tahmin",
+    "not": "V4.1 Flash pricing assumed"
+   },
+   "eforlar": [],
+   "gucler": [
+    "faster, shorter output",
+    "second opinion/inexpensive audit"
+   ],
+   "sinir": "NEVER receives military content"
+  },
+  "qwen3.8-max": {
+   "ad": "Qwen3.8 Max",
+   "aile": "alibaba",
+   "fiyat": {
+    "girdi": 2,
+    "cikti": 6,
+    "onbellek": null,
+    "durum": "ucuncu-taraf"
+   },
+   "eforlar": [],
+   "gucler": [
+    "Alibaba flagship model",
+    "long context"
+   ],
+   "sinir": "NEVER receives military content"
+  },
+  "qwen4-max-preview": {
+   "ad": "Qwen4 Max Preview",
+   "aile": "alibaba",
+   "durum": "emekli",
+   "emeklilik": "2026-11-25",
+   "yerine": "qwen3.8-max",
+   "fiyat": {
+    "girdi": null,
+    "cikti": null,
+    "onbellek": null,
+    "durum": "bilinmiyor"
+   },
+   "eforlar": [],
+   "gucler": [],
+   "sinir": "preview ended; dagit falls back to qwen3.8-max"
+  },
+  "qwen3.8-flash": {
+   "ad": "Qwen3.8 Flash",
+   "aile": "alibaba",
+   "fiyat": {
+    "girdi": 0.15,
+    "cikti": null,
+    "onbellek": null,
+    "durum": "ucuncu-taraf"
+   },
+   "eforlar": [],
+   "gucler": [
+    "low-risk text, summarization, translation, single-fact lookup"
+   ],
+   "sinir": "NEVER receives military content; not a first choice for code"
+  },
+  "ollama-glm-5.3-flash": {
+   "ad": "GLM 5.3 Flash (Ollama Cloud)",
+   "aile": "ollama",
+   "fiyat": {
+    "girdi": null,
+    "cikti": null,
+    "onbellek": null,
+    "durum": "abonelik"
+   },
+   "eforlar": [],
+   "gucler": [
+    "frontend/visual iteration"
+   ],
+   "sinir": "secondary; low Ollama quota; NEVER receives military content"
+  },
+  "ollama-kimi-k2.7-code": {
+   "ad": "Kimi K2.7 Code (Ollama Cloud)",
+   "aile": "ollama",
+   "fiyat": {
+    "girdi": null,
+    "cikti": null,
+    "onbellek": null,
+    "durum": "abonelik"
+   },
+   "eforlar": [],
+   "gucler": [
+    "tool/MCP-heavy coding"
+   ],
+   "sinir": "secondary; NEVER receives military content"
+  },
+  "ollama-kimi-k3": {
+   "ad": "Kimi K3 (Ollama Cloud)",
+   "aile": "ollama",
+   "fiyat": {
+    "girdi": null,
+    "cikti": null,
+    "onbellek": null,
+    "durum": "abonelik"
+   },
+   "eforlar": [],
+   "gucler": [
+    "large repositories/long context"
+   ],
+   "sinir": "secondary; NEVER receives military content"
   }
+ },
+ "ek_is_adaylari": {
+  "aciklama": "Gemini 4 (Antigravity) candidates cannot be in the SHARED rules file: the CockpitLLM app cannot run Antigravity and must not select these targets for any job type (OperationTests.testAntigravityTargetsAreKnownButNotRunByTheApp). Therefore, they are added only within Divan, to the `divan hedefler` table and agent selection.",
+  "kod-inceleme-ucuz": [
+   {
+    "hedef": "hidrojen-oku",
+    "kosul": "if Alibaba quota is exhausted; inexpensive Gemini, separate Google quota (no measured benchmark)"
+   }
+  ],
+  "cok-dosya-ozet": [
+   {
+    "hedef": "neon-oku",
+    "kosul": "if Luna quota is exhausted; separate Google quota"
+   }
+  ],
+  "depo-inceleme-zor": [
+   {
+    "hedef": "neon-oku",
+    "kosul": "if GPT and Claude quotas are constrained; separate Google quota (no measured benchmark)"
+   }
+  ],
+  "kod-zor": [
+   {
+    "hedef": "neon",
+    "kosul": "if GPT and Claude quotas are constrained; separate Google quota (no measured benchmark); output is verified with git diff and tests"
+   }
+  ]
+ },
+ "ek_is_turleri": [
+  {
+   "kimlik": "is-akisi-otomasyonu",
+   "aciklama": "Multi-step workflow automation (tool chains, form/record entry, enterprise processes). Gemini 4 Carbon leads on AutomationBench in the Fable 5.2 table (53.9; Fable 5.2: 51.4); manufacturer-reported, not independently verified.",
+   "salt_okunur": false,
+   "adaylar": [
+    {
+     "hedef": "carbon",
+     "kosul": "default"
+    },
+    {
+     "hedef": "neon",
+     "kosul": "if Carbon is inaccessible or for a second opinion"
+    },
+    {
+     "hedef": "codex",
+     "kosul": "if Antigravity quota is exhausted"
+    }
+   ],
+   "yedek_zinciri": [
+    "neon",
+    "codex"
+   ]
+  }
+ ],
+ "askeri_izinli_aileler": [
+  "claude",
+  "gpt",
+  "gemini"
+ ],
+ "model_takma_adlari": {
+  "qwen-token-plan/deepseek-v4.1-flash": "deepseek-v4.1-flash",
+  "qwen-token-plan/deepseek-v4.1-flash-1017": "deepseek-v4.1-flash-1017",
+  "qwen-token-plan/qwen3.8-max": "qwen3.8-max",
+  "qwen-token-plan/qwen4-max-preview": "qwen4-max-preview",
+  "qwen-token-plan/qwen3.8-flash": "qwen3.8-flash",
+  "ollama/glm-5.3-flash:cloud": "ollama-glm-5.3-flash",
+  "ollama/kimi-k2.7-code:cloud": "ollama-kimi-k2.7-code",
+  "ollama/kimi-k3:cloud": "ollama-kimi-k3",
+  "qwen-token-plan/deepseek-v4-pro-0813": "deepseek-v4.1-flash",
+  "ollama-cloud/kimi-k3": "ollama-kimi-k3",
+  "ollama/kimi-k3": "ollama-kimi-k3",
+  "ollama/glm-5.3:cloud": "ollama-glm-5.3-flash",
+  "ollama/deepseek-v4.1-flash:cloud": "deepseek-v4.1-flash",
+  "haiku": "claude-haiku-5-5",
+  "sonnet": "claude-sonnet-5-5",
+  "opus": "claude-opus-5-5"
+ }
 }

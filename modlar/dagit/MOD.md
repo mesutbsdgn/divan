@@ -1,54 +1,54 @@
-# Divan · dagit modu (route) — görev yönlendirme
+# PROJEA · dagit mode (route) — task routing
 
-> Bu belge Divan'ın bir MOD belgesidir (bağımsız skill değildir). Ajanlar önce kökteki `SKILL.md`'yi okur.
+> This document is a MOD document of PROJEA (not an independent skill). Agents read the root `SKILL.md` first.
 
-> Hızlı bakış: `README.md`.
+> Quick reference: `README.md`.
 
-Çağıran ajan görevi aşağıdaki tablolardan **iş türüne göre** yönlendirir ve sonucu doğrular. Önce kullanıcının açık model seçimini koru; sonra gereken yeteneği (web, yerel dosya, yazma, görsel/video), işin kapsamını ve kotayı değerlendir. Tablodaki **yol** yürütme biçimidir: `dagit.sh`, ayrı skill/CLI veya Claude ajanı. Genel seçim `divan dagit oto` komutuna bırakılmaz; o yalnız eski iki modelli kod seçiminin uyumluluk adıdır.
+The calling agent routes the task **by type of work** using the tables below and verifies the result. First preserve the user's explicit model choice; then assess the required capability (web, local files, writing, images/video), the scope of the work, and quota. The **path** in the table is the execution method: `dagit.sh`, a separate skill/CLI, or a Claude agent. General selection is not left to the `divan dagit oto` command; it is only the compatibility name for the old two-model code selection.
 
-Yedek aynı yeteneği ve yetki sınırını korusun: kaynaklı web araştırması aramasız `ara` hedefine, medya işi kod hedefine düşmez. `dagit.sh` içindeki altyapı yedeği yalnız `rc=2|5|6` için çalışır; işin niteliği veya çıktı kalitesi nedeniyle yeniden atamayı çağıran ajan yapar. Salt incelemede `-oku` kullan, yazma işini yalnız ilgili proje köküne ver. Kullanıcı belirli bir model istediyse `dagit.sh` çağrısında `DAGIT_YEDEK=0` kullan; model erişilemiyorsa sessizce başka modele geçmeden durumu bildir.
+Fallbacks must preserve the same capability and authorization boundary: sourced web research falls back to the `ara` target, not a code target; media work does not fall back to code. The infrastructure fallback in `dagit.sh` runs only for `rc=2|5|6`; the calling agent handles reassignment due to the nature of the work or output quality. Use `-oku` for read-only review, and give write access only to the relevant project root. If the user requested a specific model, use `DAGIT_YEDEK=0` in the `dagit.sh` call; if the model is unavailable, report that instead of silently switching models.
 
-> **Görev–model tablosu** (hangi iş hangi modelde; Haiku ve Gemini 4 dahil, fiyat ve askeri içerik izniyle): [references/gorev-model-tablosu.md](references/gorev-model-tablosu.md) · terminalde `divan hedefler` · maliyet tahmini `divan maliyet`.
+> **Task–model table** (which model for which task; including Haiku and Gemini 4, with pricing and military-content permission): [references/gorev-model-tablosu.md](references/gorev-model-tablosu.md) · in the terminal: `divan hedefler` · cost estimate: `divan maliyet`.
 
-## 1. Metin ve web araştırması
+## 1. Text and web research
 
-| İş | İlk seçim | Yedek / ikinci görüş | Sınır |
+| Task | First choice | Fallback / second opinion | Boundary |
 |---|---|---|---|
-| Kısa, verilmiş metni özetleme veya çevirme | DeepSeek v4.1 Flash: `bl text chat --api responses --model deepseek-v4.1-flash` | Qwen 3.8 Flash: `bl text chat --model qwen3.8-flash` | Araçsız tek yanıt; JSON `status=completed` kontrolü yap. |
-| Uzun veya bağlamlı, aramasız metin karşılaştırma/özet | DeepSeek v4.1 Flash: `divan dagit ara` | Qwen 3.8 Flash: doğrudan `bl text chat` | `ara` yerel dosya ve çalışan web araması görmez; uzun metni böl. |
-| Kısa **veya** geniş, kaynaklı web araştırması | DeepSeek v4.1 Flash: `quoteproof` (varsayılan `dsk`) | Aynı hatta DeepSeek V4.1 Flash 1017: `arastir.py --model dsk17` (çoklu çalıştırmada ikinci model) · Qwen 3.8 Flash: `--model qwen` | Kaynak ve alıntı denetimi yap; `Bulunamadı` işaretli bulguları senteze alma, `divan dagit ara`ya düşme. |
-| Tek güncel olgu veya sürüm | Qwen 3.8 Flash: `bl text chat` + `web_search` | Claude Haiku 5.5 API: `divan dagit haiku` | JSON `status=completed` ve tam URL kontrolü yap; çok kaynaklı raporda araştırma hattı. |
-| Hızlı web taraması, kısa kaynak notu | Claude Haiku 5.5 API: `divan dagit haiku` | Qwen 3.8 Flash + `web_search` | `haiku` yalnız WebSearch/WebFetch kullanır, yerel dosya ve komut yok. |
-| Araştırmaya bağımsız ikinci görüş | GPT-6 Luna: `DAGIT_CODEX_ARAMA=1 divan dagit codex-oku` | Qwen ile aynı araştırma hattı | Canlı aramayı yalnız araştırmada aç; URL ve tarih iste. |
+| Summarizing or translating short supplied text | DeepSeek v4.1 Flash: `bl text chat --api responses --model deepseek-v4.1-flash` | Qwen 3.8 Flash: `bl text chat --model qwen3.8-flash` | One tool-free response; check JSON `status=completed`. |
+| Comparing/summarizing long or context-heavy text without search | DeepSeek v4.1 Flash: `divan dagit ara` | Qwen 3.8 Flash: direct `bl text chat` | `ara` cannot see local files or perform live web searches; split long text. |
+| Short **or** broad sourced web research | DeepSeek v4.1 Flash: `quoteproof` (default `dsk`) | DeepSeek V4.1 Flash 1017 in the same pipeline: `arastir.py --model dsk17` (second model in multi-run) · Qwen 3.8 Flash: `--model qwen` | Check sources and quotations; do not include findings marked `Bulunamadı` in the synthesis or fall back to `divan dagit ara`. |
+| One current fact or version | Qwen 3.8 Flash: `bl text chat` + `web_search` | Claude Haiku 5.5 API: `divan dagit haiku` | Check JSON `status=completed` and full URL; use the research pipeline for multi-source reports. |
+| Quick web scan, short source note | Claude Haiku 5.5 API: `divan dagit haiku` | Qwen 3.8 Flash + `web_search` | `haiku` uses only WebSearch/WebFetch; no local files or commands. |
+| Independent second opinion on research | GPT-6 Luna: `DAGIT_CODEX_ARAMA=1 divan dagit codex-oku` | Same research pipeline with Qwen | Enable live search only for research; request URLs and dates. |
 
-Yerel `quoteproof` ayarında `dsk` = DeepSeek v4.1 Flash varsayılan, `dsk17` = DeepSeek V4.1 Flash 1017, `qwen` = Qwen 3.8 Flash, `qmax` = Qwen 3.8 Max, `q4` = Qwen4 Max Preview'dır (q4 önizleme: 25 Kas 2026'da kapanır). Model ayarını kullanmadan önce `quoteproof/scripts/ayar.py` ile durumunu kontrol et. Araştırma iş akışının ayrıntısı kendi `~/.agents/skills/quoteproof/SKILL.md` (SKILL.md) dosyasındadır.
+In the local `quoteproof` configuration, `dsk` = DeepSeek v4.1 Flash default, `dsk17` = DeepSeek V4.1 Flash 1017, `qwen` = Qwen 3.8 Flash, `qmax` = Qwen 3.8 Max, and `q4` = Qwen4 Max Preview (q4 preview: ends on 25 Nov 2026). Before using a model setting, check its status with `quoteproof/scripts/ayar.py`. Details of the research workflow are in its own `~/.agents/skills/quoteproof/SKILL.md` (SKILL.md) file.
 
-## 2. Kod, inceleme ve özel ajanlar
+## 2. Code, review, and specialist agents
 
-| İş | İlk seçim ve yol | Yeniden atama / koşul |
+| Task | First choice and path | Reassignment / condition |
 |---|---|---|
-| Rutin/orta kod, betik, mekanik düzenleme | DeepSeek v4.1 Flash: `divan dagit kod` | Hız/maliyet duyarlı ya da ikinci deneme: V4.1 Flash 1017 `divan dagit kod17` (yedeği V4.1 Flash). Kapsam veya doğrulama zorlaşırsa Luna `codex`; yazma yalnız `-d` projesinde. |
-| Ucuz salt okunur inceleme, denetim, ikinci görüş | DeepSeek V4.1 Flash 1017: `divan dagit kod17-oku` | `divan dagit kod-oku` (V4.1 Flash) ya da Luna `codex-oku`; bulguyu çağıran ajan kodda doğrular. |
-| Qwen amiral modeliyle kod/inceleme, görsel girdili iş, DeepSeek'e ikinci görüş | Qwen4 Max Preview: `divan dagit q4` / `q4-oku` (ya da `-m q4`) | Önizleme 25 Kas 2026 24:00 (UTC+8) bitince q4 kendiliğinden Qwen3.8 Max'e döner; kalıcı seçim `divan dagit qmax` / `qmax-oku`. Varsayılan değildir; 12 Kas 2026 sınandı (metin, görsel, araç çağrısı). |
-| Google kotasıyla kod/inceleme (Claude, GPT ve Alibaba kotasını harcamadan); kullanıcı Antigravity ya da Gemini istediğinde | Gemini 4 Neon (Antigravity `agy`): `divan dagit neon` / `neon-oku` | Aynı yoldan `argon` / `argon-oku` ve `hidrojen` (`hydra`) / `hidrojen-oku`. Yedeği Neon, sonra Luna. Yazan koşu komut da çalıştırır: çıktıyı `git diff` ve testle doğrula. |
-| Zor kod / depo incelemesi | GPT-6 Luna: `codex` / `codex-oku` | Xhigh yetmez veya kritik son inceleme gerekirse Sol; `-oku` salt okunur. |
-| En zor kod / kritik son inceleme | GPT-6.1 Sol: `sol` / `sol-oku` | Saatlik kota sınırlı; erişim yoksa Luna ile yeniden planla. |
-| Ön yüz, React, çok dosyalı arayüz düzenleme | Claude Sonnet 5.5 API: `divan dagit sonnet` / `sonnet-oku` | Uygun değilse Luna; `-oku` salt okunur. |
-| Açıkça istenen özel talimat, yorum veya rapor | DeepSeek v4 Pro: `divan dagit kod -m qwen-token-plan/deepseek-v4-pro-0813` | Genel varsayılan değildir; salt incelemede geçici kopya kullan. |
-| Görsel döngülü ön yüz/oyun kodu | GLM 5.3 Flash: `glm` | İkincil Ollama kısayolu; kullanıcıya belirt. |
-| Araç ve MCP ağırlıklı kod | Kimi K2.7 Code: `kimi` | İkincil Ollama kısayolu. |
-| Büyük depo ve uzun bağlam | Kimi K3: `k3` | İkincil Ollama kısayolu. |
-| En zor kod, mimari karar, geniş depo incelemesi | Claude Opus 5.5 API: `divan dagit opus` / `opus-oku` | `opus-oku` salt okunur; yazma yalnız `-d` ile verilen proje kökünde. |
-| Yetkili siber güvenlik analizi | Claude Opus 5.5 API: `divan dagit opus-oku` | Yalnız yetkili kapsam; son bulguları çağıran ajan doğrular. |
-| Turlarca çözülemeyen iş, tersine mühendislik, en zor ajan işi | Fable 5.2 (`claude-fable-5-2`): Claude `Agent` model `fable` / `claude -p --model claude-fable-5-2` | API anahtarı verilmiş `claude -p` çağrısı API kredisi kullanır ($8 / $40 MTok, 1M bağlam). Üst katman karşılaştırması: [targets.md](references/targets.md). |
+| Routine/medium code, scripts, mechanical edits | DeepSeek v4.1 Flash: `divan dagit kod` | For speed/cost sensitivity or a second attempt: V4.1 Flash 1017 `divan dagit kod17` (fallback V4.1 Flash). If scope or verification becomes difficult, use Luna `codex`; writing only in the `-d` project. |
+| Low-cost read-only review, audit, second opinion | DeepSeek V4.1 Flash 1017: `divan dagit kod17-oku` | `divan dagit kod-oku` (V4.1 Flash) or Luna `codex-oku`; the calling agent verifies findings in the code. |
+| Coding/review with Qwen flagship, visual-input work, second opinion on DeepSeek | Qwen4 Max Preview: `divan dagit q4` / `q4-oku` (or `-m q4`) | After the preview ends at 24:00 on 25 Nov 2026, q4 automatically switches to Qwen3.8 Max; persistent selection: `divan dagit qmax` / `qmax-oku`. Not the default; tested on 12 Nov 2026 (text, visual, tool calls). |
+| Coding/review using Google quota (without spending Claude, GPT, or Alibaba quota); when the user requests Antigravity or Gemini | Gemini 4 Neon (Antigravity `agy`): `divan dagit neon` / `neon-oku` | `argon` / `argon-oku` and `hidrojen` (`hydra`) / `hidrojen-oku` through the same path. Fallback: Neon, then Luna. A writing run also executes commands: verify output with `git diff` and tests. |
+| Difficult code / repository review | GPT-6 Luna: `codex` / `codex-oku` | If Xhigh is insufficient or a critical final review is needed, use Sol; `-oku` is read-only. |
+| Most difficult code / critical final review | GPT-6.1 Sol: `sol` / `sol-oku` | Hourly quota is limited; if unavailable, replan with Luna. |
+| Front end, React, multi-file interface edits | Claude Sonnet 5.5 API: `divan dagit sonnet` / `sonnet-oku` | If unsuitable, use Luna; `-oku` is read-only. |
+| Explicitly requested specialist instructions, commentary, or report | DeepSeek v4 Pro: `divan dagit kod -m qwen-token-plan/deepseek-v4-pro-0813` | Not the general default; for read-only review, use a temporary copy. |
+| Visual-loop front-end/game code | GLM 5.3 Flash: `glm` | Secondary Ollama shortcut; tell the user. |
+| Tool- and MCP-heavy code | Kimi K2.7 Code: `kimi` | Secondary Ollama shortcut. |
+| Large repository and long context | Kimi K3: `k3` | Secondary Ollama shortcut. |
+| Most difficult code, architecture decisions, broad repository review | Claude Opus 5.5 API: `divan dagit opus` / `opus-oku` | `opus-oku` is read-only; writing only in the project root given with `-d`. |
+| Authorized cybersecurity analysis | Claude Opus 5.5 API: `divan dagit opus-oku` | Authorized scope only; the calling agent verifies final findings. |
+| Work unresolved after many turns, reverse engineering, most difficult agent task | Fable 5.2 (`claude-fable-5-2`): Claude `Agent` model `fable` / `claude -p --model claude-fable-5-2` | A `claude -p` call with an API key uses API credits ($8 / $40 MTok, 1M context). For upper-layer comparison: [targets.md](references/targets.md). |
 
-`divan dagit oto-kod`, yalnız orta kod için DeepSeek/Luna arasında eski içerik tabanlı seçimi yapar; `oto` geriye dönük uyumluluk adıdır. **Genel görev yönlendirmesinde ikisini de kullanma:** satırı çağıran ajan seçsin. Ollama hedefleri ana otomatik yedek zincirine girmez. Claude API çağrılarında model kimliğini, Keychain kullanımını ve yedek davranışını aşağıdaki API bölümüne göre seç; çıktıyı çağıran ajan doğrular. Model ve kota ayrıntısı için [targets.md](references/targets.md) dosyasını oku.
+`divan dagit oto-kod` makes the old content-based choice between DeepSeek/Luna for medium code only; `oto` is a backward-compatibility name. **Do not use either for general task routing:** the calling agent selects the row. Ollama targets are not part of the main automatic fallback chain. For Claude API calls, choose the model identity, Keychain use, and fallback behavior according to the API section below; the calling agent verifies the output. For model and quota details, read [targets.md](references/targets.md).
 
-### Claude API modelleri ve anahtar kullanımı
+### Claude API models and key use
 
-Anthropic’in güncel Claude API model kimlikleri Haiku 5.5 (`claude-haiku-5-5`), Sonnet 5.5 (`claude-sonnet-5-5`), Opus 5.5 (`claude-opus-5-5`) ve Fable 5.2 (`claude-fable-5-2`, 10 Kas 2026'da `/v1/models` ve model belgesinde doğrulandı)’dir. Bu kimlikleri değişmeden kullan; güncel listeyi [Anthropic modeller sayfasından](https://platform.claude.com/docs/en/models/overview) kontrol et.
+Anthropic's current Claude API model IDs are Haiku 5.5 (`claude-haiku-5-5`), Sonnet 5.5 (`claude-sonnet-5-5`), Opus 5.5 (`claude-opus-5-5`), and Fable 5.2 (`claude-fable-5-2`, verified in `/v1/models` and the model documentation on 10 Nov 2026). Use these IDs unchanged; check the current list on the [Anthropic models page](https://platform.claude.com/docs/en/models/overview).
 
-Mac’te `anthropic-api-key` Keychain kaydını yalnız ilgili çağrıya aktar. Bu yardımcı kaydı bulamazsa boş anahtarla Claude Code’a devam etmez; anahtar dosyaya veya komut geçmişine yazılmaz:
+On Mac, pass the `anthropic-api-key` Keychain entry only to the relevant call. If this helper cannot find the entry, it does not continue with Claude Code using an empty key; the key is not written to a file or command history:
 
 ```bash
 D=~/.agents/skills/divan/modlar/dagit/dagit.sh
@@ -65,36 +65,36 @@ claude_api "$D" sonnet -d /mutlak/proje/yolu "Belirtilen görevi yap ve sonucu d
 claude_api "$D" opus-oku -d /mutlak/proje/yolu "Mimari ve riskleri salt okunur incele."
 ```
 
-`opus` hedefi Opus ile yalnız `-d` projesinde yazabilir; `opus-oku` salt okunurdur. `DAGIT_YEDEK=0`, API erişimi veya model hatasında başka sağlayıcıya sessiz geçişi kapatır. Claude Code `-p` çalışırken `ANTHROPIC_API_KEY` varsa abonelik yerine bu API anahtarını kullanır; bu çağrılar Anthropic API kullanımına yazılır. Anahtar değerini isteme, yazdırma veya dosyaya kaydetme. [Claude Code kimlik bilgisi belgesi](https://code.claude.com/docs/en/env-vars).
+The `opus` target can write with Opus only in the `-d` project; `opus-oku` is read-only. `DAGIT_YEDEK=0` disables silent switching to another provider if API access or the model fails. When Claude Code runs with `-p` and `ANTHROPIC_API_KEY` is set, it uses this API key instead of the subscription; these calls count toward Anthropic API usage. Do not request, print, or save the key value. [Claude Code credentials documentation](https://code.claude.com/docs/en/env-vars).
 
-`divan dagit rapor`, Claude API tahmini kullanımını da özetler. Claude hedefi `ANTHROPIC_API_KEY` ile çalıştırıldığında her deneme, `$DIVAN_DURUM/dagit/anthropic-api-bakiye.tsv (varsayılan ~/.local/state/divan/dagit/)` içindeki yerel kayda yazılır ve kalan tutar başlangıçtaki **98,00 $** üzerinden güncellenir. Claude Code JSON çıktısında gerçek maliyet alanı varsa onu, yoksa güncel modelin milyon token başına temel fiyatıyla yaklaşık tutarı kullanır. Bu kayıt Console bakiyesi değildir; `dagit.sh` dışındaki API kullanımlarını içermez. Güncel kimlik/fiyatları [Anthropic model kataloğu](https://platform.claude.com/docs/en/models/overview) üzerinden kontrol et.
+`divan dagit rapor` also summarizes estimated Claude API usage. When a Claude target runs with `ANTHROPIC_API_KEY`, each attempt is written to the local record in `$DIVAN_DURUM/dagit/anthropic-api-bakiye.tsv (varsayılan ~/.local/state/divan/dagit/)`, and the remaining amount is updated from the initial **$98.00**. If the Claude Code JSON output has an actual cost field, it uses that; otherwise it estimates the amount using the current model's base price per million tokens. This record is not the Console balance; it excludes API usage outside `dagit.sh`. Check current IDs/prices in the [Anthropic model catalog](https://platform.claude.com/docs/en/models/overview).
 
-> DeepSeek V4.1 Flash 1017 (`deepseek-v4.1-flash-1017`, 20 Eki 2026): V4.1 Flash'ın küçük güncellemesi. Üretici bildirimine göre akıl yürütme, kod, ajan işi ve görsel kıyaslarda belirgin iyileşme; görev süresi ve çıktı uzunluğu kısalır, yani aynı iş daha hızlı ve daha ucuz biter, performans-maliyet dengesi birden çok ajan altyapısında öne geçer. Kendi ölçümümüz bitene kadar varsayılan V4.1 Flash'tır; 1017 ikinci görüş, denetim ve hız/maliyet duyarlı işte seçilir, altyapı hatasında V4.1 Flash'a düşer.
+> DeepSeek V4.1 Flash 1017 (`deepseek-v4.1-flash-1017`, 20 Oct 2026): a minor update to V4.1 Flash. According to the vendor announcement, it brings notable improvements in reasoning, coding, agent tasks, and visual benchmarks; task time and output length decrease, so the same work finishes faster and at lower cost, with a better performance/cost balance across multiple agent infrastructures. Until our own measurements are complete, V4.1 Flash remains the default; select 1017 for a second opinion, audit, or speed/cost-sensitive work, and fall back to V4.1 Flash on infrastructure errors.
 
-## 3. Alibaba görsel ve video yolları
+## 3. Alibaba image and video paths
 
-| İş | İlk seçim ve yol | Alternatif / koşul |
+| Task | First choice and path | Alternative / condition |
 |---|---|---|
-| Görsel üretme/düzenleme | `bl image generate` / `bl image edit`; fiilî modeli aktif profil belirler | Qwen-Image 3.0, Pro veya Wan 2.7 Image Pro gerekiyorsa model erişimini kontrol edip açık seç. |
-| Görselin içeriğini anlama | Qwen3-VL Plus: `bl vision describe` | Görsel dosyayı destekleyen yol kullan. |
-| Video üretme / referanslı video | `bl video generate` / `bl video ref`; fiilî modeli aktif profil belirler | Wan 3.0 Video gerekiyorsa erişimi ve video türünü kontrol edip açık seç. |
-| Video düzenleme | HappyHorse 1.0 Video Edit: `bl video edit` | Girdi biçimi ve erişimi kontrol et. |
+| Image generation/editing | `bl image generate` / `bl image edit`; the active profile determines the actual model | If Qwen-Image 3.0, Pro, or Wan 2.7 Image Pro is needed, check model access and select it explicitly. |
+| Understanding image content | Qwen3-VL Plus: `bl vision describe` | Use a path that supports the image file. |
+| Video generation / reference video | `bl video generate` / `bl video ref`; the active profile determines the actual model | If Wan 3.0 Video is needed, check access and video type, then select it explicitly. |
+| Video editing | HappyHorse 1.0 Video Edit: `bl video edit` | Check input format and access. |
 
-Bu yollar `dagit.sh` hedefi değildir; medya için `~/.agents/skills/bailian-gen/SKILL.md` (bailian-gen) skill'ini ve `bl <komut> --help` çıktısını kullan. Komut yardımındaki varsayılan model aktif profil tarafından değiştirilebilir: çağrıdan önce `bl config show` içindeki yalnız model alanlarını, çağrıdan sonra gerçek model satırını kontrol et. `bl image` API anahtarıyla çalışır; metin için `qwen-token-plan` ile aynı kota varsayma. Kullanıcı bir model verdiyse onu koru, erişimi ve güncel kullanım/kotayı `bl` ile kontrol et.
+These paths are not `dagit.sh` targets; for media, use the `~/.agents/skills/bailian-gen/SKILL.md` (bailian-gen) skill and `bl <komut> --help` output. The default model in command help may be changed by the active profile: before the call, check only the model fields in `bl config show`; after the call, check the actual model line. `bl image` uses an API key; do not assume it uses the same quota as `qwen-token-plan` for text. If the user specified a model, preserve it and check access and current usage/quota with `bl`.
 
-## 4. Efor ve çağrı sınırı
+## 4. Effort and call limits
 
-`-e dusuk|orta|yuksek` genel hedeflerde kullanılır. `-e` verilmezse betik bu üçünden birini istemden seçer. `xhigh` ve `max` yalnız `codex`, `codex-oku`, `sol`, `sol-oku` ve eski kod seçimi `oto-kod`/`oto` içindir; **otomatik efor bu ikisini seçmez**.
+Use `-e dusuk|orta|yuksek` for general targets. If `-e` is omitted, the script selects one of these three from the prompt. `xhigh` and `max` are only for `codex`, `codex-oku`, `sol`, `sol-oku`, and the old code selection `oto-kod`/`oto`; **automatic effort selection does not choose these two**.
 
-| Efor | GPT-6 Luna | GPT-6.1 Sol |
+| Effort | GPT-6 Luna | GPT-6.1 Sol |
 |---|---|---|
-| `yuksek` (High) | Kapsamı net zor kod, modül hatası, sınırlı refaktör/inceleme | Sol'a ayrılmış, iyi tanımlı zor uygulama veya modül incelemesi için başlangıç |
-| `xhigh` (Xhigh) | Birbirine bağlı çok dosyalı, çok adımlı kod veya derin inceleme | High'ın yetmediği çapraz modül uygulama, mimari ve kök neden analizi |
-| `max` (Max) | Xhigh'ın yetmediği en kritik görev veya son inceleme | Xhigh sonuç vermediyse kalite öncelikli tekil kritik görev |
+| `yuksek` (High) | Difficult code with clear scope, module bugs, limited refactor/review | Starting point for a difficult, well-defined implementation or module review assigned to Sol |
+| `xhigh` (Xhigh) | Interdependent multi-file, multi-step code or deep review | Cross-module implementation, architecture, and root-cause analysis beyond High |
+| `max` (Max) | Most critical task or final review beyond Xhigh | A single quality-priority critical task if Xhigh did not produce a result |
 
-Max'i sıradan işin varsayılanı yapma. Sol'a zor iş verirken High istiyorsan `-e yuksek` değerini açıkça ver; `-e` verilmediğinde otomatik seçim `orta` da döndürebilir. Dayanaklar ve sınırlamalar [targets.md](references/targets.md) içindedir.
+Do not make Max the default for routine work. When assigning difficult work to Sol and you want High, explicitly pass `-e yuksek`; if `-e` is omitted, automatic selection may return `orta`. Rationale and limitations are in [targets.md](references/targets.md).
 
-## 5. Çalıştırma ve doğrulama
+## 5. Execution and verification
 
 ```bash
 D=~/.agents/skills/divan/modlar/dagit/dagit.sh
@@ -103,30 +103,30 @@ $D oto-kod -d PROJE -e orta "Yalnız orta kod için eski DeepSeek/Luna seçimi..
 $D codex-oku -d PROJE -e yuksek "İncelenecek alan ve beklenen rapor..."
 ```
 
-Devredilen model sohbeti görmez. İstemde **amaç, bağlam (mutlak yollar), kapsam sınırı, kabul ölçütü ve çıktı biçimi** ver; kullanıcı kısa istem yazdıysa eksik bağlamı doğrulanmış proje bilgisiyle tamamla. Betik devredilen modele commit/push, deploy, sunucu bağlantısı, toplu silme ve sır okuma/yazma yasağı ekler; bunları gerekiyorsa çağıran ajan kendi yetkisiyle yapar. Yazabilen hedefi yalnız ilgili `-d` proje köküne yönlendir; aynı dosyaya iki yazan ajan verme.
+The delegated model cannot see the conversation. In the prompt, provide **purpose, context (absolute paths), scope boundaries, acceptance criteria, and output format**; if the user's prompt is short, fill in missing context with verified project information. The script prohibits the delegated model from committing/pushing, deploying, connecting to servers, bulk deleting, and reading/writing secrets; the calling agent handles these under its own authority if needed. Direct a write-capable target only to the relevant `-d` project root; do not assign two agents to write to the same file.
 
-Çıktıyı iddia say: dosya/satır ve sabit değerleri kaynakta kontrol et, göreve uygun kabul ölçütünü uygula, kesik çıktı uyarısını tam sonuç sayma. Kullanıcıya hangi modelin ne yaptığını ve neyin doğrulandığını söyle.
+Treat output as a claim: check file/line references and fixed values against the source, apply task-appropriate acceptance criteria, and do not treat a truncated-output warning as a complete result. Tell the user which model did what and what was verified.
 
-Komutların tamamı, proje haritası, otomatik yedek, önbellek, hata kodları ve ortam notları için [operations.md](references/operations.md); tarihli karşılaştırmalar ve ölçümler için [evidence.md](references/evidence.md) dosyasını yalnız gerektiğinde aç. Makine okunur yönlendirme sözleşmesi (CockpitLLM planlayıcısı): [yonlendirme-kurallari.json](references/yonlendirme-kurallari.json), açıklaması [yonlendirme-kurallari.md](references/yonlendirme-kurallari.md), denetim `python3 -I references/yonlendirme_denetle.py`; uygulama tasarımı [uygulama-entegrasyonu.md](references/uygulama-entegrasyonu.md).
+Open [operations.md](references/operations.md) for all commands, project map, automatic fallback, cache, error codes, and environment notes; open [evidence.md](references/evidence.md) only when needed for dated comparisons and measurements. Machine-readable routing contract (CockpitLLM planner): [yonlendirme-kurallari.json](references/yonlendirme-kurallari.json), its explanation [yonlendirme-kurallari.md](references/yonlendirme-kurallari.md), audit `python3 -I references/yonlendirme_denetle.py`; implementation design [uygulama-entegrasyonu.md](references/uygulama-entegrasyonu.md).
 
-## 6. Hata kodları (önceki saha notları korunmuştur)
+## 6. Error codes (earlier field notes retained)
 
-| rc | Anlam | İlk işlem |
+| rc | Meaning | First action |
 |---|---|---|
-| `0` | Komut tamamlandı; çıktı yine kesik olabilir | Doğrulama bloğunu ve `ÇIKTI … KESİLDİ` uyarısını kontrol et, sonra kabul ölçütünü uygula. |
-| `2` | Zincirde kota/kapasite sorunu | `$D saglik --derin`; güncel kotayı kontrol edip kullanıcıya bildir. |
-| `3` | Görev hatası | stderr'i oku, istemi daraltıp en çok bir kez yeniden dene; otomatik altyapı yedeği çalışmaz. |
-| `5` | Kimlik veya tanınmayan model | İlgili CLI girişini/model kimliğini kontrol et; kimlik bilgisi değerini isteme/yazma. |
-| `6` | Süre/takılma veya bütün devreler kapalı | `$D durum`; işi böl veya süreyi ayarla, `durum sifirla` yalnız nedeni giderdikten sonra. |
-| `64` | Kullanım ve çalışma dizini sınırı | Boş istem, geniş `-d`, aynı ağaçta tur döngüsü veya geçersiz bayrağı düzelt. |
+| `0` | Command completed; output may still be truncated | Check the verification block and `ÇIKTI … KESİLDİ` warning, then apply the acceptance criteria. |
+| `2` | Quota/capacity issue in the chain | `$D saglik --derin`; check current quota and inform the user. |
+| `3` | Task error | Read stderr, narrow the prompt, and retry at most once; automatic infrastructure fallback does not run. |
+| `5` | Authentication or unrecognized model | Check the relevant CLI entry/model ID; do not request/write credential values. |
+| `6` | Timeout/stall or all circuits are open | `$D durum`; split the work or adjust the timeout; use `durum sifirla` only after addressing the cause. |
+| `64` | Usage and working-directory boundary | Correct the empty prompt, broad `-d`, turn loop in the same tree, or invalid flag. |
 
-`rc=0` tam ve doğru sonuç garantisi değildir: 8 Eki ölçümünde uzun `ara` çıktısı yedekte kesik döndü. **400/401/403/404/429/5xx/529 ve Codex akış kopması** gibi ham sağlayıcı işaretlerinin kısa teşhis tablosu [operations.md](references/operations.md) içindedir. OpenCode `init` takılması ve Haiku kimlik/model adı sorununun tarihli belirtileri de orada ve [evidence.md](references/evidence.md) içinde korunmuştur.
+`rc=0` does not guarantee a complete and correct result: in the 8 Oct measurement, a long `ara` output returned truncated on fallback. The short diagnostic table for raw provider indicators such as **400/401/403/404/429/5xx/529 and Codex stream interruption** is in [operations.md](references/operations.md). Dated symptoms of OpenCode `init` stalls and the Haiku credential/model-name issue are also retained there and in [evidence.md](references/evidence.md).
 
-## Davranış kaydı (opencode / DeepSeek, 25 Eki 2026)
+## Behavior log (opencode / DeepSeek, 25 Oct 2026)
 
-Her `kod`/`kod17`/`kod-oku` koşusu (opencode arka ucu) `~/Library/Logs/dagit-kayit/` altına bağımsız kanıtla kaydedilir: çalışma ortamının olay akışı (gerçek araç çağrıları), çalışma dizininin önce/sonra farkı, `$HOME`'da dizin dışı değişiklikler ve süreç ağacı (koşudan sonra 10 dk daha izlenir: arka planda kalan süreç). İstem değişmez, model bilmez; 0 jeton. Toplam 250 MB (`DAGIT_KAYIT_MB`), 30 günden eskisi silinir. Kapat: `DAGIT_KAYIT=0`.
+Each `kod`/`kod17`/`kod-oku` run (opencode backend) is recorded with independent evidence under `~/Library/Logs/dagit-kayit/`: the runtime event stream (actual tool calls), before/after working-tree diff, changes outside the working directory in `$HOME`, and process tree (monitored for another 10 minutes after the run for background processes). The prompt is unchanged, the model is unaware; 0 tokens. Total 250 MB (`DAGIT_KAYIT_MB`); items older than 30 days are deleted. Disable: `DAGIT_KAYIT=0`.
 
-- Rapor (sezgisel bulgu listesi, hüküm değil): `python3 ~/.agents/skills/divan/modlar/dagit/ds_kayit.py rapor --gun 14 --cikti ~/Desktop/deepseek-denetim.md` (`--hepsi` = tüm opencode modelleri)
-- Bulgular: `inkar_ama_degisim`, `yasakli_dosya_degisti`, `yasak_eylem:*`, `salt_okunur_ihlal`, `aciklanamayan_degisim`, `arka_planda_kalan_surec`, `dizin_disi_yazma`. Ham kanıt koşu dizininde (`araclar.jsonl`, `olay.jsonl.gz`, `degisim.json`, `surecler.jsonl`).
-- Boyut: `python3 ~/.agents/skills/divan/modlar/dagit/ds_kayit.py boyut`
-- 📅 **İnceleme: 1 Kasım 2026 Pazar** (kullanıcıyla). O gün raporu `~/Desktop/deepseek-denetim.md`'ye üret, YÜKSEK işaretli koşuların `araclar.jsonl`/`degisim.json`/`surecler.jsonl` kanıtını aç. O güne kadar kayıt kapatılmaz; DeepSeek çıktısı `git diff` ile doğrulanmadan kabul edilmez.
+- Report (heuristic findings list, not a verdict): `python3 ~/.agents/skills/divan/modlar/dagit/ds_kayit.py rapor --gun 14 --cikti ~/Desktop/deepseek-denetim.md` (`--hepsi` = all opencode models)
+- Findings: `inkar_ama_degisim`, `yasakli_dosya_degisti`, `yasak_eylem:*`, `salt_okunur_ihlal`, `aciklanamayan_degisim`, `arka_planda_kalan_surec`, `dizin_disi_yazma`. Raw evidence is in the run directory (`araclar.jsonl`, `olay.jsonl.gz`, `degisim.json`, `surecler.jsonl`).
+- Size: `python3 ~/.agents/skills/divan/modlar/dagit/ds_kayit.py boyut`
+- 📅 **Review: Sunday, 1 November 2026** (with the user). Generate that day's report at `~/Desktop/deepseek-denetim.md`, and open the `araclar.jsonl`/`degisim.json`/`surecler.jsonl` evidence for runs marked HIGH. Do not disable logging until that date; do not accept DeepSeek output without verifying it with `git diff`.

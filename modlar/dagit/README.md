@@ -1,9 +1,9 @@
-# dagit (Divan modu: `divan dagit` · EN: `diwan route`)
+# dagit (Divan mode: `divan dagit` · EN: `diwan route`)
 
-Bir görevi iş türüne göre doğru modele devreder: ucuz metin/kodu DeepSeek-Qwen'e, zor kodu GPT Luna/Sol'a, orta-zor çok dosyalı işi Claude Sonnet/Opus'a, hızlı web taramasını Haiku'ya, ayrı kotalı işi Gemini 4'e (Neon, Carbon, Hydrogen). Çıktıyı çağıran ajan doğrular.
+Delegates a task to the right model based on work type: inexpensive text/code to DeepSeek-Qwen, difficult code to GPT Luna/Sol, moderately difficult multi-file work to Claude Sonnet/Opus, quick web research to Haiku, and work with separate quotas to Gemini 4 (Neon, Carbon, Hydrogen). The calling agent verifies the output.
 
-- Ajanlar için tek talimat: [MOD.md](MOD.md) (karar tabloları, efor, hata kodları). Hedef/model ayrıntısı: [references/targets.md](references/targets.md).
-- Tüm hedefler ve modeller (fiyat, askeri içerik izni, güçlü yönler): `divan hedefler` · [references/gorev-model-tablosu.md](references/gorev-model-tablosu.md).
-- Maliyet: `divan maliyet [--gun N]` (kayit.tsv'den API eşdeğeri), `divan maliyet --tahmin GİRDİ ÇIKTI`.
-- Kaynak dosyalar: `references/yonlendirme-kurallari.json` (yönlendirme; CockpitLLM kopyasıyla bayt bayt aynı), `references/modeller.json` (model gerçekleri).
-- Güvenlik: askeri/mevzuat içerik yalnız Claude, GPT ya da Gemini; sır içeren istem modele gitmez (bkz. MOD.md ve ../../SKILL.md).
+- Single instruction for agents: [MOD.md](MOD.md) (decision tables, effort, error codes). Target/model details: [references/targets.md](references/targets.md).
+- All targets and models (price, military-content permission, strengths): `divan hedefler` · [references/gorev-model-tablosu.md](references/gorev-model-tablosu.md).
+- Cost: `divan maliyet [--gun N]` (API equivalent from kayit.tsv), `divan maliyet --tahmin GİRDİ ÇIKTI`.
+- Source files: `references/yonlendirme-kurallari.json` (routing; byte-for-byte identical to the CockpitLLM copy), `references/modeller.json` (model facts).
+- Security: military/regulatory content may only be processed with Claude, GPT, or Gemini; prompts containing secrets are never sent to a model (see MOD.md and ../../SKILL.md).

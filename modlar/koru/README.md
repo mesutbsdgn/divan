@@ -1,59 +1,53 @@
 # Skill-Koru
 
-AI ajan **skill**'lerini ve eklentilerini kurmadan önce (ve kurulu olanları periyodik olarak) kötü niyetli desenler,
-prompt injection, veri sızdırma ve tedarik zinciri riskleri açısından taramak için **izole, tekrarlanabilir bir kurulum**.
+An **isolated, reproducible setup** for scanning AI agent **skills** and plugins before installation (and periodically after installation) for malicious patterns, prompt injection, data exfiltration, and supply-chain risks.
 
-Tarama motoru [NVIDIA SkillSpector](https://github.com/NVIDIA/SkillSpector)'dır (Apache-2.0). Skill-Koru onu kopyalamaz:
-sabit bir sürüme (`v2.12.0`, tam commit SHA ile) kilitleyip bu klasöre özel bir sanal ortamda (`.venv`) çalıştırır.
-Sisteminizin Python'una ve diğer araçlarınıza dokunmaz. Üstüne şunları ekler: toplu/paralel tarama, sembolik bağ
-tekilleştirme, gürültüyü ayıran özet tablosu ve bir öz-test.
+The scan engine is [NVIDIA SkillSpector](https://github.com/NVIDIA/SkillSpector) (Apache-2.0). Skill-Koru does not copy it: it pins a fixed version (`v2.12.0`, with the full commit SHA) and runs it in a virtual environment (`.venv`) dedicated to this folder. It does not touch your system Python or other tools. It adds batch/parallel scanning, symbolic-link deduplication, a summary table that filters noise, and a self-test.
 
-> Bu depo NVIDIA ile bağlantılı değildir. Ayrıntı: [NOTICE.md](NOTICE.md).
+> This repository is not affiliated with NVIDIA. Details: [NOTICE.md](NOTICE.md).
 
-## Gereksinimler
+## Requirements
 - macOS/Linux, [uv](https://docs.astral.sh/uv/) (`brew install uv`)
-- Python 3.12 (uv gerekirse indirir)
+- Python 3.12 (uv downloads it if needed)
 
-## Kurulum ve doğrulama
+## Installation and verification
 ```bash
 ./install.sh     # izole .venv + sabit sürüm
 ./selftest.sh    # bilerek zehirlenmiş (zararsız) örneği tarayıp yakalandığını doğrular
 ```
 
-## Tarama
+## Scanning
 ```bash
 cp targets.example.txt targets.txt        # taranacak dizinleri düzenleyin
-./scan.sh                                 # targets.txt'teki dizinler (her biri tek skill)
+./scan.sh                                 # directories in targets.txt (each is one skill)
 ./scan.sh --each ~/.agents/skills         # dizinin HER alt dizinini ayrı skill olarak tara
 ./scan.sh --each --jobs 8 ~/skills        # paralel tarama sayısı (varsayılan 4)
 ./scan.sh --llm ./skill-dizini            # LLM semantik analizi de (içerik seçtiğiniz sağlayıcıya gider)
 ```
-- Varsayılan mod `--no-llm`'dir: yalnız statik analiz, içerik dışarı gitmez.
-- Sembolik bağlar çözülür; aynı gerçek dizin bir kez taranır.
-- Bir skill statik modda yaklaşık 5 sn sürer (47 skill ≈ 10 dk, 6 paralel).
-- Raporlar `reports/` altına JSON olarak, özet `reports/SUMMARY.md` olarak yazılır. Bu klasör **git'e girmez**: raporlar
-  yerel yolları ve skill içeriğinden parçalar içerebilir.
+- Default mode is `--no-llm`: static analysis only; no content is sent out.
+- Symbolic links are resolved; each real directory is scanned once.
+- A skill takes about 5 sec in static mode (47 skills ≈ 10 min, 6 parallel).
+- Reports are written as JSON under `reports/`, with a summary in `reports/SUMMARY.md`. This folder is **not tracked by git**: reports may contain local paths and excerpts from skill content.
 
-## Sonuçları nasıl okumalı
-Statik tarayıcılar gürültülüdür; skor tek başına "kötü niyetli" demek değildir. `summarize.py` bulguları ikiye ayırır:
+## How to read results
+Static scanners are noisy; a score alone does not mean “malicious.” `summarize.py` separates findings into two groups:
 
-- **İçerik bulgusu:** prompt injection, veri sızdırma, tehlikeli kod, yetki yükseltme, tedarik zinciri…
-- **Kapsam uyarısı** (`analysis-evasion`): yalnızca "dosya tam taranamadı" demektir; kötü niyet göstermez.
+- **Content finding:** prompt injection, data exfiltration, dangerous code, privilege escalation, supply chain…
+- **Coverage warning** (`analysis-evasion`): means only that “the file could not be fully scanned”; it does not indicate malicious intent.
 
-Sık görülen yanlış pozitifler (gerçek taramalarda gözlendi):
-- Kod örneklerindeki HTML yorumları (`<!-- … -->`) → "Hidden Instructions"
-- Uzun markdown referansları → "Whitespace Padding", "Context Window Stuffing"
-- Saldırıları anlatan güvenlik dokümanları (ör. "override security") → "Instruction Override"
-- Derlenmiş `__pycache__/*.pyc` dosyaları → okunamadığı için yüksek güvenle işaretlenir; skill dizininden silin
-- Başka ajanları/alt süreçleri bilerek çalıştıran orkestrasyon skill'leri → "Tool Misuse", "Dangerous Code Execution"
+Common false positives (observed in real scans):
+- HTML comments in code examples (`<!-- … -->`) → “Hidden Instructions”
+- Long Markdown references → “Whitespace Padding”, “Context Window Stuffing”
+- Security documents describing attacks (e.g. “override security”) → “Instruction Override”
+- Compiled `__pycache__/*.pyc` files → flagged with high confidence because they cannot be read; remove them from the skill directory
+- Orchestration skills that deliberately run other agents/subprocesses → “Tool Misuse”, “Dangerous Code Execution”
 
-Gerçekten bakılması gerekenler: `shell=True` ile dışarıdan gelen komut çalıştıran betikler, `curl | bash`, gizli
-sıfır genişlikli karakterler, skill'in anlattığı amaçla uyuşmayan ağ/dosya erişimi. Şüpheli bulguyu kaynağında kendiniz doğrulayın.
+Findings that deserve a closer look: scripts that run externally supplied commands with `shell=True`, `curl | bash`, hidden zero-width characters, and network/file access unrelated to the skill’s stated purpose. Verify suspicious findings in their source.
 
-## Güvenlik notları
-- `--llm` kullanırsanız sağlayıcı anahtarını ortam değişkeniyle verin; anahtarı bu depoya yazmayın.
-- Temiz sonuç "güvenli" demek değildir; statik tarama her şeyi yakalamaz.
-- Sürümü güncellemek için `install.sh` içindeki `PIN_TAG` ve `PIN_SHA` değerlerini birlikte değiştirin ve `NOTICE.md`'yi güncelleyin.
+## Security notes
+- If you use `--llm`, provide the provider key through an environment variable; do not write the key into this repository.
+- A clean result does not mean “safe”; static scanning does not catch everything.
+- To update the version, change `PIN_TAG` and `PIN_SHA` together in `install.sh` and update `NOTICE.md`.
 
-## Lisans
-Bu depodaki betikler MIT lisanslıdır ([LICENSE](LICENSE)). SkillSpector'ın kendisi Apache-2.0 lisanslıdır.
+## License
+Apache-2.0, like the rest of Divan (see the repository root `LICENSE` and `NOTICE`). SkillSpector itself is also Apache-2.0.

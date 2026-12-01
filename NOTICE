@@ -1,0 +1,17 @@
+Divan (Diwan)
+Copyright 2026 mesutbsdgn and Divan contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+You may use, modify and redistribute it, provided that you keep this NOTICE file and the
+copyright and license notices, and state significant changes you made (Apache-2.0, section 4).
+
+Third-party material
+- NVIDIA SkillSpector (Apache-2.0, https://github.com/NVIDIA/SkillSpector) is NOT bundled. `divan koru kur`
+  downloads a pinned release into an isolated virtual environment. "NVIDIA" and "SkillSpector" belong to their
+  owners; Divan is not affiliated with or endorsed by NVIDIA.
+- modlar/dagit/veri/prompts.csv: prompts.chat prompt collection (https://github.com/f/prompts.chat), CC0 1.0
+  (public domain dedication); see modlar/dagit/veri/LICENSE-CC0.
+- assets/logo*.png was generated with Alibaba Cloud Model Studio (see assets/KAYNAK.md).
+
+Related skills by the same author (separate projects, not part of this repository)
+- quoteproof, turkce-ai-durulac (Durulaç), sinac (Sınaç): https://github.com/mesutbsdgn

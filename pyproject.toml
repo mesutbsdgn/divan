@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "divan-skill"
+dynamic = ["version"]
+description = "Divan (Diwan): one command to delegate work to the right AI model, run an unattended multi-agent dev loop and scan agent skills"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.9"
+authors = [{ name = "mesutbsdgn and Divan contributors" }]
+keywords = ["ai-agents", "routing", "delegation", "skills", "claude", "codex", "gemini"]
+classifiers = [
+  "License :: OSI Approved :: Apache Software License",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+]
+
+[project.urls]
+Homepage = "https://github.com/mesutbsdgn/divan"
+
+[project.scripts]
+divan = "divan_cli:main"
+diwan = "divan_cli:main_diwan"
+
+[tool.setuptools]
+packages = ["divan_cli"]
+
+[tool.setuptools.dynamic]
+version = { file = ["VERSION"] }

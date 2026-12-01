@@ -32,7 +32,7 @@
       "tur": "dagit", "dagit_hedefi": "ara", "model": "qwen-token-plan/deepseek-v4.1-flash", "yol": "cli",
       "komut": "dagit.sh ara", "salt_okunur": true, "yazma_kapsami": "yok", "faturalama": "alibaba-token-plan",
       "kota_maliyet": "Alibaba token planı. Küçük işte bile ~50 bin girdi jetonu raporlanabilir (10 Eki); çok küçük işte doğrudan bl yolu.",
-      "dagit_yedek_zinciri": ["openclaw|qwen-token-plan/deepseek-v4.1-flash", "openclaw|qwen-ek-saglayici/deepseek-v4.1-flash", "openclaw|qwen-token-plan/qwen3.8-flash"],
+      "dagit_yedek_zinciri": ["openclaw|qwen-token-plan/deepseek-v4.1-flash", "openclaw|qwen-token-plan/qwen3.8-flash"],
       "yasakli_is_turleri": ["web-arastirma-kaynakli", "web-tek-olgu", "web-hizli-tarama", "arastirma-ikinci-gorus"],
       "uyari": "Aramasız: OpenClaw web arama sağlayıcısı Ollama olduğu için çalışmaz; yerel dosya görmez. Uzun metni ~3.000 sözcüklük parçalara böl."
     },

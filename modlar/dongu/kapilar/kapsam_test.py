@@ -276,7 +276,7 @@ with tempfile.TemporaryDirectory(prefix="luna-kapsam-") as td:
     # All 4 real maps, all phase headings: parser must not throw.
     counts = []
     # real/ klasörü yoksa gerçek projelerin defterleri (varsa) kullanılır; hiç yoksa bu denetim atlanır.
-    gercek = sorted((ROOT / "real").glob("*.md")) or sorted(Path.home().glob("Documents/projects/*/YOL_HARITASI.md"))
+    gercek = sorted((ROOT / "real").glob("*.md")) or sorted(Path(os.environ["DIVAN_GERCEK_YOL_HARITALARI"]).glob("*/YOL_HARITASI.md")) if os.environ.get("DIVAN_GERCEK_YOL_HARITALARI") else []
     for p in gercek:
         doc = p.read_text(encoding="utf-8-sig")
         phase_ids = []

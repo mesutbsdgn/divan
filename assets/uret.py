@@ -28,7 +28,7 @@ rozet("testler.svg", "testler", f"{TEST} geçti", "#00b894")
 rozet("platform.svg", "platform", "macOS · Linux · Windows*", "#0984e3", genislik_sag=170)
 rozet("ajanlar.svg", "ajan", "Claude · Codex · Gemini · OpenCode", "#e17055", genislik_sag=235)
 rozet("guvenlik.svg", "güvenlik", "fail-closed", "#d63031")
-rozet("lisans.svg", "lisans", "özel", "#636e72")
+rozet("lisans.svg", "license", "Apache-2.0", "#0984e3")
 
 banner = f'''<svg xmlns="http://www.w3.org/2000/svg" width="900" height="260" viewBox="0 0 900 260" role="img" aria-label="Divan (Diwan)">
   <defs>

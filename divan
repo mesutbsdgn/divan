@@ -35,6 +35,8 @@ case "$(uname -s 2>/dev/null)" in
 esac
 export DIVAN_DURUM DIVAN_YAPILANDIRMA
 mkdir -p "$DIVAN_DURUM" "$DIVAN_YAPILANDIRMA" 2>/dev/null || true
+# İsteğe bağlı kişisel ayarlar: $DIVAN_YAPILANDIRMA/ortam.env (KEY=VALUE; ör. DAGIT_GENIS_DIZINLER, DAGIT_ARA_EK_MODEL, DAGIT_SOL_SAAT).
+if [ -f "$DIVAN_YAPILANDIRMA/ortam.env" ]; then set -a; . "$DIVAN_YAPILANDIRMA/ortam.env"; set +a; fi
 # Kişisel proje profilleri yapılandırma klasöründe durur; yoksa kod içindeki şablonlar kullanılır.
 if [ -z "${TUR_PROFILLER:-}" ] && [ -d "$DIVAN_YAPILANDIRMA/profiller" ]; then export TUR_PROFILLER="$DIVAN_YAPILANDIRMA/profiller"; fi
 export DAGIT_KAYIT_KOK="${DAGIT_KAYIT_KOK:-$DIVAN_DURUM/dagit/ds-kayit}"

@@ -415,7 +415,7 @@ def saglik(a):
     print("dagit sağlık" + (" (derin: sağlayıcı başına ~15 token)" if derin else " (token harcamaz)"))
     anahtar = _alibaba_anahtarlari()
     varsayilan_url = "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1"
-    for ad in ("qwen-token-plan", "qwen-ek-saglayici"):
+    for ad in (os.environ.get("DAGIT_SAGLIK_SAGLAYICILAR") or "qwen-token-plan").split():
         k = anahtar.get(ad)
         if not k:
             print(f"  ?      {ad:18} anahtar bulunamadı"); continue

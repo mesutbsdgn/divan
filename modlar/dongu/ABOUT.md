@@ -14,8 +14,7 @@
 
 | | |
 |---|---|
-| **Ad** | the maintainer |
-| **E-posta** | maintainer@example.com |
+| **Ad** | Divan contributors (bkz. `NOTICE`) |
 | **Dil** | Türkçe — skill, promptlar, raporlar ve ajan iletişimi Türkçe yürür |
 
 ## Kullanıldığı projeler
@@ -848,7 +847,7 @@ görür. Doğrulama — dokuz satırın md5'i de aynı olmalı:
 ```bash
 for p in ~/.gemini/config/skills ~/.gemini/skills ~/.claude/skills ~/.agents/skills \
          ~/.openclaw/skills ~/.config/opencode/skills ~/.codex/skills \
-         ~/Documents/projects/Skill-Pront ~/Documents/projects/Skill-Pront/.agents/skills; do
+         ; do
   printf "%-46s %s\n" "$p" "$(md5 -q "$p/tur-promptu/SKILL.md" 2>/dev/null || echo YOK)"
 done
 ```

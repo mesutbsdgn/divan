@@ -15,14 +15,14 @@
 # 12 Eyl 2026 — elle yazilmis prompt kapanmis fazlari "sirada" gosterdi. Uretilen
 # promptta TUR NUMARASI YOKTUR; Gemini hangi kutunun bekledigini loglardan okur.
 #
-# Cikti: ~/Documents/projects/_GEMINI_PROMPTLARI/GEMINI-UYGULAYICI.md
+# Cikti: $DIVAN_DURUM/gemini-promptlari/GEMINI-UYGULAYICI.md
 set -euo pipefail
 
 KOK="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 YH="$KOK/scripts/yol-haritasi.py"
 PROFILLER="${TUR_PROFILLER:-$KOK/profiller}"
-CIKTI_DIZIN="${TUR_GEMINI_DIZIN:-$HOME/Documents/projects/_GEMINI_PROMPTLARI}"
-PROJELER="${TUR_GEMINI_PROJELER:-PROJEA PROJEF PROJED PROJEC}"
+CIKTI_DIZIN="${TUR_GEMINI_DIZIN:-${DIVAN_DURUM:-$HOME/.local/state/divan}/gemini-promptlari}"
+PROJELER="${TUR_GEMINI_PROJELER:?TUR_GEMINI_PROJELER gerekli - ornek: TUR_GEMINI_PROJELER='PROJEA PROJEB'}"
 HEDEF="$CIKTI_DIZIN/GEMINI-UYGULAYICI.md"
 
 kullanim(){

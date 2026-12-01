@@ -95,7 +95,7 @@ def test_surum_her_yerde_tutarli():
 
 
 def test_eski_adlar_kullaniciya_gorunen_belgelerde_calisir_diye_anilmaz():
-    for yol in ["SKILL.md", "README.md", "README.en.md", "modlar/dagit/MOD.md", "modlar/dongu/MOD.md",
+    for yol in ["SKILL.md", "README.md", "modlar/dagit/MOD.md", "modlar/dongu/MOD.md",
                 "modlar/dongu/resources/cagri_ve_kurulum.md", "modlar/dongu/resources/otomatik_dongu.md"]:
         t = (ROOT / yol).read_text(encoding="utf-8")
         assert "çalışmaya devam eder" not in t, f"{yol}: eski adların çalıştığı iddiası bayat"

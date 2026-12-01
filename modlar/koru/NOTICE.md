@@ -1,12 +1,9 @@
-# Üçüncü taraf bildirimi
+# Third-party notice
 
-Skill-Koru, **NVIDIA SkillSpector** aracını kopyalamaz; bu depo yalnızca onu izole bir sanal ortama kuran ve
-çalıştıran betikleri içerir. SkillSpector kurulum sırasında yukarı akıştan (upstream) indirilir.
+Skill-Koru does not copy the **NVIDIA SkillSpector** tool; this repository contains only scripts that install and run it in an isolated virtual environment. SkillSpector is downloaded upstream during installation.
 
-- Proje: https://github.com/NVIDIA/SkillSpector
-- Lisans: Apache License 2.0
-- Sabitlenen sürüm: v2.12.0 (`c7958a3268d9498644b22edb75d0f051bbc8cbfc`)
+- Project: https://github.com/NVIDIA/SkillSpector
+- License: Apache License 2.0
+- Pinned version: v2.12.0 (`c7958a3268d9498644b22edb75d0f051bbc8cbfc`)
 
-SkillSpector kendi bağımlılıklarını (ör. langchain, boto3, yara-python) kurar; kullanmadan önce bu açık kaynak
-projelerin lisans koşullarını gözden geçirin. "NVIDIA" ve "SkillSpector" adları ilgili sahiplerinindir; bu depo
-NVIDIA ile bağlantılı değildir ve onun tarafından onaylanmamıştır.
+SkillSpector installs its own dependencies (e.g. langchain, boto3, yara-python); review the license terms of these open-source projects before use. The names “NVIDIA” and “SkillSpector” belong to their respective owners; this repository is not affiliated with or endorsed by NVIDIA.

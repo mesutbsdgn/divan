@@ -25,7 +25,7 @@ Durumu özetlerken **ölçülmüş olanla beyan edileni ayır**: defterde `[x]` 
 
 ## 2. Döngüyü yönetmek — "Tur kontrol — PROJE" Issue'su
 
-Komut, o Issue'ya **yorum** olarak yazılır (yalnız yetkililerinki işlenir: kullanıcı, Friday):
+Komut, o Issue'ya **yorum** olarak yazılır (yalnız yetkililerinki işlenir: kullanıcı, the assistant):
 
 | Yorum | Etki |
 |---|---|

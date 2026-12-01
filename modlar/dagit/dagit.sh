@@ -249,9 +249,11 @@ fi
 [ -s "$TMP/prompt.md" ] || { echo "dagit: prompt boş" >&2; exit 64; }
 
 # Yazma yetkili hedefler geniş bir köke salınmaz; aynı ağaçta tur döngüsü varsa çakışır.
+# DAGIT_GENIS_DIZINLER="/yol/a:/yol/b": kendi geniş proje üst klasörlerin (yazan hedefler oraya salınmaz).
+genis_listede(){ local g; for g in $(printf '%s' "${DAGIT_GENIS_DIZINLER:-}" | tr ':' ' '); do [ "$DIZIN" = "$(cd "$g" 2>/dev/null && pwd -P)" ] && return 0; done; return 1; }
 dizin_kapisi(){
   if [ "$DIZIN" = "/" ] || [ "$DIZIN" = "$(cd ~ && pwd -P)" ] || [ "$DIZIN" = "$(cd ~/Documents 2>/dev/null && pwd -P)" ] \
-     || [ "$DIZIN" = "$(cd ~/Documents/projects 2>/dev/null && pwd -P)" ]; then
+     || genis_listede; then
     echo "dagit: '$1' için dizin çok geniş ($DIZIN) — -d ile tek bir projenin kökünü ver" >&2; return 64
   fi
   for pid in $(pgrep -f 'tur-dongu' 2>/dev/null); do
@@ -632,7 +634,8 @@ PY
 # Her adım "ARKA|MODEL". Yalnız altyapı hatasında (2 kota, 5 kimlik, 6 süre/takılma) sıradakine geçilir.
 case "$HEDEF" in
   ara)       ZINCIR=("openclaw|${MODEL:-$VARSAYILAN_DSK}")
-             [ -z "$MODEL" ] && ZINCIR+=("openclaw|qwen-ek-saglayici/deepseek-v4.1-flash" "openclaw|qwen-token-plan/qwen3.8-flash");;
+             [ -z "$MODEL" ] && ZINCIR+=("openclaw|qwen-token-plan/qwen3.8-flash")
+             [ -z "$MODEL" ] && [ -n "${DAGIT_ARA_EK_MODEL:-}" ] && ZINCIR+=("openclaw|$DAGIT_ARA_EK_MODEL");;   # isteğe bağlı ek yedek (kendi OpenClaw sağlayıcın)
   kod)       ZINCIR=("opencode|${MODEL:-$VARSAYILAN_DSK}")
              [ "${MODEL:-}" = "$DSK_1017" ] && ZINCIR+=("opencode|$VARSAYILAN_DSK")
              ZINCIR+=("codex|gpt-6-luna");;

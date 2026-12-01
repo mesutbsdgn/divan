@@ -90,7 +90,7 @@ def test_uretilen_tablo_dosyasi_guncel():
 def test_maliyet_komutu_kayitsiz_ve_kayitli(tmp_path):
     env = {"DIVAN_DURUM": str(tmp_path), "PATH": "/usr/bin:/bin"}
     r = subprocess.run([sys.executable, str(KOK / "katalog.py"), "maliyet"], capture_output=True, text=True, env=env)
-    assert r.returncode == 0 and "kayıt yok" in r.stdout
+    assert r.returncode == 0 and "no records" in r.stdout
     (tmp_path / "dagit").mkdir()
     import datetime
     t = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -99,7 +99,7 @@ def test_maliyet_komutu_kayitsiz_ve_kayitli(tmp_path):
                                               f"{t}\tcodex\tgpt-6-luna\t/x\t5\t0\t1000000\t100000\n", encoding="utf-8")
     r = subprocess.run([sys.executable, str(KOK / "katalog.py"), "maliyet"], capture_output=True, text=True, env=env)
     assert "Claude Sonnet 5.5" in r.stdout and "3.00 $" in r.stdout.replace("   ", " ") or "3.00" in r.stdout
-    assert "abonelik" in r.stdout
+    assert "subscription" in r.stdout
 
 
 def test_tahmin_komutu():
