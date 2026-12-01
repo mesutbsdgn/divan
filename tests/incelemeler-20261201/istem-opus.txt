@@ -1,0 +1,23 @@
+Sen kıdemli bir yazılım mimarısın. Aşağıdaki sistemi MİMARİ KARAR BELGESİ biçiminde incele.
+
+ÇIKTI BİÇİMİ (Markdown, düzyazı ağırlıklı, tablo yok):
+## 1. Genel hüküm (en çok 6 cümle): birleştirme mimari olarak doğru mu, en büyük risk ne?
+## 2. En yüksek etkili 7 öneri (önem sırasıyla). Her biri için tam bu alt başlıklarla:
+**Sorun** · **Kanıt** (dosya:satır) · **Öneri** · **Maliyet** (S/M/L) · **Neyi bozabilir**
+## 3. Mimari boşluklar: "üç mod" ayrımı doğru mu, ortak katman (yapılandırma, günlük/kayıt, sır tarama, yol çözümleme, doktor) nerede tekrarlanıyor, birleştirilmeli mi?
+## 4. Hiç dokunulmaması gerekenler (iyi tasarlanmış yerler) ve nedenleri.
+## 5. 90 günlük yol: neyi önce, neyi sonra yapardın (5 madde).
+Odak: modlar arası bağımlılık, yol ve kurulum modeli (skill adı divan, ajan uygulamalarında bağlantılar), eski adların kaldırılmasının yan etkileri, ölçeklenebilirlik (yeni model/mod ekleme maliyeti), bakım yükü.
+
+-----
+BAĞLAM
+Bu klasör "Divan" (İngilizce adı Diwan): kullanıcının Mac'inde Claude, GPT Luna/Sol, DeepSeek, Qwen ve Gemini modellerine görev dağıtan sistemin yeni, birleşik hâli. Bugün üç ayrı depo tek skill'de üç moda birleştirildi: `modlar/dagit` (görev yönlendirme, eski dagit/yonlendir), `modlar/dongu` (çok ajanlı geliştirme döngüsü, eski tur), `modlar/koru` (skill güvenlik taraması, eski skill-koru). Tek giriş: `divan` (= `diwan`). Eski adlar bilerek KALDIRILDI ve hata verir. Birleştirme `git subtree` ile yapıldı; mutlak yollar `~/.agents/skills/divan/modlar/...` biçimine toplu metin değiştirmeyle çevrildi; tur-doktor'un kurulum denetimi Divan kurulum modeline uyarlandı.
+Bilinen durum: dagit 534 test, dongu kapı testi 40/40 ve `divan dongu sinav --dongu` 74/74, koru öz-test, başlatıcı 9 test, `divan doktor` 12/12 geçiyor. Luna ve DeepSeek aynı küçük kodlama görevini `divan dagit` ile doğru tamamladı (tests/gercek-model-testi-20261201.md).
+Önemli dosyalar: `divan` (başlatıcı), `SKILL.md` (ajanların okuduğu birleşik beceri), `README.md`/`README.en.md`, `tests/` (test_divan.py, doktor.sh), `modlar/dagit/dagit.sh` (716 satır) ve `dagit_yardim.py`, `modlar/dagit/references/` (hedefler ve yönlendirme kuralları), `modlar/dongu/bin/tur`, `modlar/dongu/scripts/`, `modlar/dongu/profiller/` (proje profilleri), `modlar/koru/*.sh`.
+
+KURALLAR (kesin)
+- SALT OKUNUR: hiçbir dosyayı değiştirme, silme, oluşturma; git commit/push yapma.
+- Ağa çıkma, başka bir model çağırma (`dagit.sh` ile görev dağıtma yok), `~/.config`, anahtar dosyaları, `.env`, Anahtar Zinciri ve `~/.claude/CLAUDE.md` gibi kişisel dosyaları okuma. Yalnız bu klasörü incele.
+- Uzun testleri (pytest tamamı, `tur sinav`) koşma; gerekiyorsa tek dosya/tek test ya da `--help`, `bash -n`, `grep` gibi kısa salt okunur komutlar kullan.
+- Her iddianın için dosya:satır ver. Doğrulayamadığını "doğrulanmadı" diye işaretle; uydurma.
+- Türkçe yaz. Önce gerçek sorunları ara (hata, risk, gerileme, kırık varsayım), sonra "neyi değiştirirsek sistem daha iyi olur" önerilerini ver.
