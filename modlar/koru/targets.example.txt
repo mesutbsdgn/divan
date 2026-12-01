@@ -1,0 +1,5 @@
+# Taranacak skill/eklenti dizinleri (her satıra bir yol). Bu dosyayı targets.txt olarak kopyalayıp düzenleyin.
+# '#' sonrası yorumdur, '~' ev dizinine açılır.
+~/.claude/skills
+~/.agents/skills
+~/.claude/plugins
