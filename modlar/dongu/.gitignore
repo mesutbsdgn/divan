@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.DS_Store
+
+# yerel yedekler
+*.yedek-*
+*.BUTCEKAPILI-*
+*.ORIJINAL-*
+
+# geçici rapor ve kanıt klasörü (yerel)
+.rapor-gecici/

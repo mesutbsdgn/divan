@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# tur — tur döngüsü sisteminin tek giriş noktası.
+#
+# Bütün parçalar (kılavuz, sürücü, adaptörler, profiller, yol haritası, doktor)
+# tek bir skill dizininde yaşar; bu betik onların önündeki kapıdır.
+#
+#   tur liste                     tanımlı projeler
+#   tur kur PROJE                 worktree aç + köprüyü tohumla
+#   tur baslat PROJE [tur]        döngüyü koştur
+#   tur faz PROJE 4               yol haritasından 4 faz kapat, sonra dur
+#   tur devral PROJE [tur]        elle yapılan işi devral, işaretçiyi hizala
+#                                 (baslat/faz işaretçi hizasızsa bunu KENDİ koşturur)
+#   tur dur PROJE                 koşan döngüyü temiz durdur
+#   tur yol PROJE                 yol haritası durumu
+#   tur arastir PROJE [--hedef N] araştırmayla yeni faz üret ve deftere ekle
+#   tur harita PROJE <alt-komut>  yol haritası defterine yaz (isaretle, not, …)
+#   tur gemini baslat <faz>       dört döngüyü Gemini + Sonnet ile kur, promptu üret
+#   tur gemini devam              döngüler koşarken Gemini promptunu yeniden üret
+#   tur kart [PROJE] [--uygula]   projeye "nasıl sürdürülür" kartı yaz
+#   tur brief PROJE               yeni sohbete yapıştırılacak açılış metni
+#   tur nobetci PROJE --tur N     döngüyü hedef tura kadar ayakta tut (gözetimsiz)
+#   tur dogrula PROJE [--ornek N] kapanmış fazların kapılarını YENİDEN ölç
+#   tur sinav [--dongu|--arastir] skill'in kritik yollarını sahte projede koştur
+#   tur onar PROJE [--uygula]     geçmiş turların ikiz raporlarını onar
+#   tur tani [PROJE…]             sağlık denetimi
+#   tur kayit                     ortak skill bağlantılarını doğrula
+#   tur surum                     sürüm ve kurulum yolları
+#
+# Ek bayraklar olduğu gibi geçer: --arkaplan --dk <dk> --kontrol --zorla
+#   tur baslat PROJEA 5 --arkaplan
+#   tur faz PROJEF 4 --dk 300
+#
+# Eski adlar çalışmaya devam eder: tur-baslat · tur-doktor
+set -uo pipefail
+
+KOK="$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")/.." && pwd)"
+BASLAT="$KOK/bin/tur-baslat"
+DOKTOR="$KOK/scripts/tur-doktor.sh"
+DOGRULA="$KOK/scripts/tur-dogrula.py"
+HARITA="$KOK/scripts/yol-haritasi.py"
+ONAR="$KOK/scripts/ikiz-rapor-onar.py"
+KART="$KOK/scripts/tur-kart.py"
+PROFILLER="${TUR_PROFILLER:-$KOK/profiller}"
+
+yardim(){ sed -n '2,32p' "$KOK/bin/tur" | sed 's/^# \{0,1\}//'; }
+
+# Profili çözüp TUR_* değişkenlerini bu kabuğa yükler.
+profil_yukle(){
+  local p="$PROFILLER/$1.env"
+  [ -f "$p" ] || { echo "Profil yok: $1" >&2
+    echo "Tanımlılar için:  tur liste" >&2; exit 1; }
+  set -a; . "$p"; set +a
+  TUR_KOK="${TUR_KOK/#\$HOME/$HOME}"
+}
+
+KOMUT="${1:-}"; [ $# -gt 0 ] && shift
+
+case "$KOMUT" in
+  ""|-h|--help|yardim|help)
+    yardim; exit 0 ;;
+
+  liste)   exec "$BASLAT" --liste ;;
+
+  kur)     [ -n "${1:-}" ] || { echo "kullanım: tur kur PROJE" >&2; exit 1; }
+           exec "$BASLAT" --kur "$1" ;;
+
+  tani|doktor|durum)
+           exec "$DOKTOR" "$@" ;;
+
+  kayit|kayıt)
+           exec "$KOK/scripts/tur-kayit.sh" "$@" ;;
+
+  baslat|kos)
+           [ -n "${1:-}" ] || { echo "kullanım: tur baslat PROJE [tur sayısı]" >&2; exit 1; }
+           exec "$BASLAT" "$@" ;;
+
+  faz)     [ -n "${2:-}" ] || { echo "kullanım: tur faz PROJE <faz sayısı>" >&2; exit 1; }
+           P="$1"; N="$2"; shift 2
+           exec "$BASLAT" "$P" --faz "$N" "$@" ;;
+
+  devral)  [ -n "${1:-}" ] || { echo "kullanım: tur devral PROJE [tur sayısı]" >&2; exit 1; }
+           P="$1"; shift
+           exec "$BASLAT" "$P" --devral "$@" ;;
+
+  yol)     [ -n "${1:-}" ] || { echo "kullanım: tur yol PROJE" >&2; exit 1; }
+           exec "$BASLAT" "$1" --yol ;;
+
+  arastir|araştır)
+           [ -n "${1:-}" ] || { echo "kullanım: tur arastir PROJE [--hedef N] [--eksen a,b] [--kuru]" >&2; exit 1; }
+           exec "$KOK/scripts/tur-arastir.sh" "$@" ;;
+
+  dur)     [ -n "${1:-}" ] || { echo "kullanım: tur dur PROJE" >&2; exit 1; }
+           profil_yukle "$1"
+           [ -d "$TUR_KOK" ] || { echo "dizin yok: $TUR_KOK" >&2; exit 1; }
+           touch "$TUR_KOK/.tur-DUR"
+           echo "DUR kondu: ${TUR_KOK/#$HOME/~}/.tur-DUR"
+           if pgrep -f "^bash .*scripts/tur-dongu" >/dev/null 2>&1; then
+             echo "Koşan tur bitince döngü temiz duracak; yeni tur başlamayacak."
+           else
+             echo "Şu an koşan döngü yok — sonraki başlatmada bu dosya silinir, engel değildir."
+           fi ;;
+
+  harita)  [ -n "${1:-}" ] || { echo "kullanım: tur harita PROJE <alt-komut> [...]" >&2
+             echo "alt-komutlar: durum sonraki isaretle engelle devam ac not talimat dogrula kur" >&2
+             exit 1; }
+           P="$1"; shift
+           profil_yukle "$P"
+           YOLH="${TUR_YOL_HARITASI:-$TUR_KOK/YOL_HARITASI.md}"
+           [ $# -gt 0 ] || set -- durum
+           exec "$HARITA" --dosya "$YOLH" "$@" ;;
+
+  gemini) exec "$KOK/scripts/gemini-paket.sh" "$@" ;;
+
+  kart)    if [ -z "${1:-}" ] || [ "${1#-}" != "$1" ]; then exec "$KART" --hepsi "$@"; fi
+           P="$1"; shift; exec "$KART" --proje "$P" "$@" ;;
+
+  brief|acilis)
+           [ -n "${1:-}" ] || { echo "kullanım: tur brief PROJE" >&2; exit 1; }
+           exec "$KART" --proje "$1" --brief ;;
+
+  dogrula|doğrula)
+           [ -n "${1:-}" ] || { echo "kullanım: tur dogrula PROJE [--ornek N] [--faz F21,F27]" >&2; exit 1; }
+           exec "$DOGRULA" "$@" ;;
+
+  sinav|sınav|test)
+           # Iki takim birden kosar: dongu ve arastirma. Ikisi de ayni deftere yazar,
+           # bu yuzden biri yesilken otekinin kirmizi kalmasi kabul edilemez.
+           case "${1:-}" in
+             --dongu) shift; exec "$KOK/scripts/tur-sinav.sh" "$@" ;;
+             --arastir) shift; exec "$KOK/scripts/arastir-sinav.sh" "$@" ;;
+             --bekle) shift; exec "$KOK/scripts/bekle-sinav.sh" "$@" ;;
+           esac
+           _rc=0
+           "$KOK/scripts/tur-sinav.sh" "$@" || _rc=1
+           echo
+           "$KOK/scripts/arastir-sinav.sh" "$@" || _rc=1
+           echo
+           echo "bekleme adaptörü sınavı"
+           "$KOK/scripts/bekle-sinav.sh" || _rc=1
+           exit "$_rc" ;;
+
+  nobetci|nöbetçi)
+           [ -n "${1:-}" ] || { echo "kullanım: tur nobetci PROJE --tur N [--bekle-pid PID]" >&2; exit 1; }
+           exec "$KOK/scripts/tur-nobetci.sh" "$@" ;;
+
+  onar)    [ -n "${1:-}" ] || { echo "kullanım: tur onar PROJE [--uygula]" >&2; exit 1; }
+           P="$1"; shift
+           exec "$ONAR" --proje "$P" "$@" ;;
+
+  surum)   echo "tur $(cat "$KOK/VERSION" 2>/dev/null || echo '?')"
+           echo "skill    : ${KOK/#$HOME/~}"
+           echo "profiller: ${PROFILLER/#$HOME/~}"
+           echo "komutlar : $(command -v tur) · $(command -v tur-baslat) · $(command -v tur-doktor)" ;;
+
+  *)       # Kısayol: "tur PROJEA 5" → "tur baslat PROJEA 5"
+           if [ -f "$PROFILLER/$KOMUT.env" ]; then
+             exec "$BASLAT" "$KOMUT" "$@"
+           fi
+           echo "bilinmeyen komut: $KOMUT" >&2; echo >&2; yardim >&2; exit 1 ;;
+esac

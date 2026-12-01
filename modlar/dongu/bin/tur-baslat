@@ -1,0 +1,461 @@
+#!/usr/bin/env bash
+# tur-baslat [PROJE] [tur_sayisi] — projeye göre gözetimsiz tur döngüsü
+#
+#   tur-baslat --liste            profilleri listele
+#   tur-baslat --kontrol PROJE    profili doğrula, başlatma
+#   tur-baslat --kur PROJE        worktree oluştur + köprüyü tohumla
+#   tur-baslat --devral PROJE     elle yapılan işi devral: sıradaki promptu üret, hizala, başlat
+#   tur-baslat --faz 4 PROJE      yol haritasından 4 faz kapat, sonra dur
+#   tur-baslat --yol PROJE        yol haritası durumunu göster, başlatma
+#   tur-baslat --tani PROJE       sağlık denetimi (tur-doktor), başlatma
+#   tur-baslat --zorla PROJE 3    denetim hatalarına rağmen başlat
+#   tur-baslat --arkaplan PROJE 4 terminale bağlı değil; kapatsan da sürer
+#   tur-baslat --dk 90 PROJE      süre tavanını 90 dakika yap
+#   tur-baslat PROJEF 2       adıyla, 2 tur
+#   tur-baslat 2                  bulunduğun dizinden projeyi tespit et, 2 tur
+#   tur-baslat                    tespit et, profildeki varsayılan tur sayısı
+set -euo pipefail
+_TUR_KAYNAK="${BASH_SOURCE[0]}"
+while [ -L "$_TUR_KAYNAK" ]; do
+  _TUR_BAG=$(readlink "$_TUR_KAYNAK") || exit 2
+  case "$_TUR_BAG" in /*) _TUR_KAYNAK="$_TUR_BAG";;
+    *) _TUR_KAYNAK="$(dirname "$_TUR_KAYNAK")/$_TUR_BAG";; esac
+done
+export TUR_BECERI_KOK="${TUR_BECERI_KOK:-$(cd "$(dirname "$_TUR_KAYNAK")/.." && pwd -P)}"
+. "$TUR_BECERI_KOK/scripts/faz-kimlik.sh" || exit 2
+. "$TUR_BECERI_KOK/scripts/profil-yukle.sh" || exit 2
+PROFILLER="${TUR_PROFILLER:-$TUR_BECERI_KOK/profiller}"
+SURUCU="$TUR_BECERI_KOK/scripts/tur-dongu.sh"
+
+listele(){ echo "Tanımlı profiller ($PROFILLER):"
+  for f in "$PROFILLER"/*.env; do [ -e "$f" ] || continue
+    n=$(basename "$f" .env); k=$(grep -m1 '^TUR_KOK=' "$f" 2>/dev/null | cut -d'"' -f2 || true)
+    e=$(grep -m1 "^TUR_ETKIN=" "$f" 2>/dev/null | cut -d= -f2 || true)
+    if [ "$e" = "0" ]; then d="KİLİTLİ"; else d=$([ -d "${k/#\$HOME/$HOME}" ] && echo "hazır" || echo "worktree yok"); fi
+    printf '  %-16s %s\n' "$n" "$d"
+  done
+  echo; echo "Yeni profil:  cp $PROFILLER/ORNEK.env.sablon $PROFILLER/ADI.env"; }
+
+[ "${1:-}" = "--liste" ] && { listele; exit 0; }
+kur(){  # worktree oluştur + köprüyü tohumla
+  local P="$PROFILLER/$1.env"
+  [ -f "$P" ] || { echo "Profil yok: $1" >&2; exit 1; }
+  tur_profil_yukle "$P" || exit 2
+  local K="${TUR_KOK/#\$HOME/$HOME}"
+  [ -d "$K" ] && { echo "Zaten var: $K"; exit 0; }
+  local REPO="${K%/.claude/worktrees/*}"
+  git -C "$REPO" rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "git deposu değil: $REPO" >&2; exit 1; }
+  local DAL="claude/$(echo "$1" | tr 'A-Z' 'a-z')-tur-dongu"
+  echo "· worktree: $K"; echo "· dal     : $DAL"
+  TABAN=$(git -C "$REPO" branch --show-current)
+  echo "· taban    : $TABAN (projenin aktif dalı)"
+  git -C "$REPO" worktree add "$K" -b "$DAL" "$TABAN" || exit 1
+  for f in prompts reports CURRENT_STATE.md ARCHIVE_LOG.md; do
+    [ -e "$REPO/$f" ] && cp -R "$REPO/$f" "$K/" 2>/dev/null && echo "· köprü kopyalandı: $f"
+  done
+  [ -s "$K/prompts/ACTIVE_TURN.md" ] \
+    && echo "HAZIR → tur-baslat $1 2" \
+    || echo "UYARI: prompts/ACTIVE_TURN.md yok. İlk turu Özellik 1 ile elle kur, sonra başlat."
+  exit 0
+}
+[ "${1:-}" = "--kur" ] && { [ -n "${2:-}" ] || { echo "kullanım: tur-baslat --kur PROJE" >&2; exit 1; }; kur "$2"; }
+KONTROL=0; DEVRAL=0; ARKAPLAN=0; SURE=""; FAZ_HEDEF=""; YOL_GOSTER=0; TANI_GOSTER=0; ZORLA=0
+OTO_DEVRAL=1   # isaretci hizasizsa devralmayi kendin kostur (--devralma-yok ile kapat)
+# Bayraklar SIRADAN BAGIMSIZ: proje adindan once de sonra da yazilabilir.
+# Bilinmeyen bir --secenek SESSIZCE YUTULMAZ; yoksa "tur-baslat PROJEA --kontrol"
+# gibi bir yazim bayragi gormeden profil tavaniyla gercek dongu baslatir.
+_ARGS=()
+while [ $# -gt 0 ]; do case "$1" in
+  --kontrol)  KONTROL=1; shift;;
+  --devral)   DEVRAL=1;  shift;;
+  --arkaplan) ARKAPLAN=1; shift;;
+  --dk)       SURE="${2:?--dk için dakika ver}"; shift 2;;
+  --faz)      FAZ_HEDEF="${2:?--faz için faz sayısı ver}"; shift 2;;
+  --yol)      YOL_GOSTER=1; shift;;
+  --tani)     TANI_GOSTER=1; shift;;
+  --zorla)    ZORLA=1; shift;;
+  --devralma-yok) OTO_DEVRAL=0; shift;;
+  --*)        echo "bilinmeyen seçenek: $1" >&2
+              echo "geçerli: --kontrol --devral --arkaplan --faz <n> --yol --tani --zorla --dk <dk> --liste --kur" >&2; exit 1;;
+  *)          _ARGS+=("$1"); shift;;
+esac; done
+set -- ${_ARGS+"${_ARGS[@]}"}
+
+# argümanları ayrıştır: ilk argüman sayıysa proje adı verilmemiştir
+PROJE=""; TUR=""
+if [[ "${1:-}" =~ ^[0-9]+$ ]]; then TUR="$1"
+else PROJE="${1:-}"; [[ "${2:-}" =~ ^[0-9]+$ ]] && TUR="$2"; fi
+
+# proje verilmediyse bulunduğun dizinden tespit et
+if [ -z "$PROJE" ]; then
+  for f in "$PROFILLER"/*.env; do [ -e "$f" ] || continue
+    k=$(grep -m1 '^TUR_KOK=' "$f" 2>/dev/null | cut -d'"' -f2 || true); k="${k/#\$HOME/$HOME}"
+    ust=$(cd "$k/../../.." 2>/dev/null && pwd || echo /yok)
+    case "$PWD/" in "$k"/*|"$ust"/*) PROJE=$(basename "$f" .env); break;; esac
+  done
+  [ -z "$PROJE" ] && { echo "Proje tespit edilemedi. Adıyla çağır veya proje dizinine gir." >&2; echo >&2; listele >&2; exit 1; }
+  echo "· bulunduğun dizinden tespit edildi: $PROJE"
+fi
+
+P="$PROFILLER/$PROJE.env"
+[ -f "$P" ] || { echo "Profil yok: $P" >&2; echo >&2; listele >&2; exit 1; }
+# Ortamda ELLE verilen TUR_* degiskenleri profili EZER (tek seferlik deneme icin).
+# Profil yüklenince bu ortam ezmelerini geri uygula.
+_ORTAM_TUR=()
+while IFS= read -r _k; do case "$_k" in TUR_*) _ORTAM_TUR+=("$_k=${!_k}");; esac; done < <(compgen -v)
+tur_profil_yukle "$P" || exit 2
+for _kv in ${_ORTAM_TUR+"${_ORTAM_TUR[@]}"}; do export "$_kv"
+  printf "· ortam ezmesi: %s\n" "${_kv%%=*}"
+done
+[ -n "$TUR" ] && export TUR_MAX="$TUR"
+[ -n "$SURE" ] && export TUR_SURE_DK="$SURE"
+export TUR_KOK="${TUR_KOK/#\$HOME/$HOME}"
+
+if [ "${TUR_ETKIN:-1}" = "0" ]; then
+  echo "KİLİTLİ: $TUR_PROJE profili şu an başlatılamaz." >&2
+  [ -n "${TUR_NOT:-}" ] && echo "Sebep: $TUR_NOT" >&2
+  echo "Açmak için profildeki TUR_ETKIN=1 yap ve TUR_IZINLI_YOLLAR'ı doldur." >&2
+  exit 1
+fi
+[ -d "$TUR_KOK" ] || { echo "HATA: worktree yok → $TUR_KOK" >&2
+  echo "Önce oluştur:  git -C <repo> worktree add \"$TUR_KOK\" -b claude/<dal>" >&2; exit 1; }
+
+DOKTOR="${TUR_DOKTOR:-$TUR_BECERI_KOK/scripts/tur-doktor.sh}"
+[ "$TANI_GOSTER" = 1 ] && exec "$DOKTOR" "$PROJE"
+
+# ── KAPI KİTİ ZORUNLU (5.29.0 · 17 Eyl 2026 Gemini dersleri) ────────────────
+# Ezilme, bağsız modül, beyan istismarı ve kapı gevşetme KAPISIZ bir projede gözetimsiz
+# koşuda yeniden yaşanır; uyarı olarak basmak yetmedi (tani uyarılarını kimse okumuyordu).
+# Köprü modunda kod başka depoda yaşar: kapılar oranın CI'ında olmalı (tani hatırlatır).
+# Kendi eşdeğer kapısı olan proje (kit yerine) TUR_KAPI_DURUM + TUR_KAPI_TUR_SONU verir;
+# ikisi de proje kökünde koşar ve çıkış 0 "sağlıklı/temiz" demektir.
+if [ "${TUR_MOD:-kod}" != kopru ] && [ "${TUR_KAPI_ZORUNLU:-1}" != 0 ] && [ -n "${TUR_KAPI_DURUM:-}" ]; then
+  if [ -z "${TUR_KAPI_TUR_SONU:-}" ]; then
+    echo "REDDEDİLDİ: TUR_KAPI_DURUM verildi ama TUR_KAPI_TUR_SONU yok — tur sonu kapısız kalır." >&2
+    exit 1
+  fi
+  if ! _KD=$(cd "$TUR_KOK" && bash -c "$TUR_KAPI_DURUM" 2>&1); then
+    echo "REDDEDİLDİ: $TUR_PROJE proje kapısı sağlıksız (TUR_KAPI_DURUM):" >&2
+    printf '%s\n' "$_KD" | tail -8 | sed 's/^/  /' >&2
+    exit 1
+  fi
+elif [ "${TUR_MOD:-kod}" != kopru ] && [ "${TUR_KAPI_ZORUNLU:-1}" != 0 ]; then
+  _KIT="$TUR_KOK/tools/tur_kapilari.py"
+  if [ ! -f "$_KIT" ]; then
+    # 5.30.0 YUMUŞATMA (17 Eyl 2026 kullanıcı kararı "bu kadar kasmayalım"): kitsiz projede
+    # döngüyü REDDETMEK yerine kiti ASGARİ KİPTE kendimiz kurarız. Asgari kip = ezilme + beyan
+    # + kapı ayarı + kilit; bağsız ölçümü KAPALI (kökleri insan doldurur, `tur kapi olc`).
+    # Kurulum insan komutunun (tur baslat) parçasıdır, döngünün değil — beyanı da o taşır.
+    echo "· kapı kiti yok → asgari kipte kuruluyor (bağsız ölçümü kapalı): $TUR_KOK"
+    if ! _KK=$(cd "$TUR_KOK" && "${TUR_PYTHON:-python3}" "$TUR_BECERI_KOK/kapilar/tur_kapilari.py" kur 2>&1); then
+      echo "REDDEDİLDİ: kapı kiti kurulamadı:" >&2; printf '%s\n' "$_KK" | tail -6 | sed 's/^/  /' >&2
+      echo "  Elle: tur kapi kur $PROJE · muafiyet: TUR_KAPI_ZORUNLU=0 + TUR_KAPI_NOT=\"sebep\"" >&2
+      exit 1
+    fi
+    printf '%s\n' "$_KK" | sed 's/^/  /'
+    ( cd "$TUR_KOK" && "${TUR_PYTHON:-python3}" - <<'PY'
+import json, pathlib
+p = pathlib.Path(".tur-kapilar.json"); d = json.loads(p.read_text())
+d["bagsiz"]["kapali_sebebi"] = ("asgari kurulum (tur baslat): ürün kökleri ölçülmedi — "
+                               "`tur kapi olc` ile açılır")
+p.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n")
+PY
+      git add .tur-kapilar.json tools/tur_kapilari.py tools/faz_kimlik.py .githooks >/dev/null 2>&1
+      git commit -q -m "chore(kapi): tur kapı kiti asgari kipte kuruldu (tur baslat)" \
+        -m "Bağsız ölçümü kapalı: ürün kökleri henüz ölçülmedi (tur kapi olc)." \
+        -m "Kapi-Degisikligi: kapı kiti kuruldu — tur baslat otomatik kurulumu $(date +%F)" >/dev/null 2>&1 \
+        && echo "  kurulum commit'i atıldı" || echo "  ⚠ kurulum commit'i atılamadı — dosyalar çalışma ağacında"
+    )
+  fi
+  if ! _KD=$(cd "$TUR_KOK" && TUR_KAPI_KOK="$TUR_KOK" "${TUR_PYTHON:-python3}" "$_KIT" durum --kati 2>&1); then
+    echo "REDDEDİLDİ: $TUR_PROJE KAPI KİTİ sağlıksız:" >&2
+    printf '%s\n' "$_KD" | grep -E '🔴|⛔' | sed 's/^/  /' >&2
+    exit 1
+  fi
+fi
+if [ -f "$TUR_KOK/.tur-KAPI-DUR" ]; then
+  echo "REDDEDİLDİ: önceki turda kapı kiti döngüyü durdurdu ($TUR_KOK/.tur-KAPI-DUR)." >&2
+  sed -n '1,8p' "$TUR_KOK/.tur-KAPI-DUR" | sed 's/^/  /' >&2
+  echo "  İncele: tur kapi beyanlar $PROJE · kararı ver · dosyayı sil. (--zorla bunu ATLAMAZ)" >&2
+  exit 1
+fi
+
+# ── YOL HARİTASI ───────────────────────────────────────────────────────────
+YH="${TUR_YH_BETIK:-$TUR_BECERI_KOK/scripts/yol-haritasi.py}"
+YOLH="${TUR_YOL_HARITASI:-$TUR_KOK/YOL_HARITASI.md}"
+export TUR_YOL_HARITASI="$YOLH"
+
+if [ "$YOL_GOSTER" = 1 ]; then
+  [ -f "$YOLH" ] || { echo "yol haritası yok: $YOLH" >&2
+    echo "kurmak için:  $YH --dosya '$YOLH' kur --proje $TUR_PROJE" >&2; exit 1; }
+  exec "$YH" --dosya "$YOLH" durum
+fi
+
+if [ -n "$FAZ_HEDEF" ]; then
+  case "$FAZ_HEDEF" in ''|*[!0-9]*) echo "--faz sayı ister: $FAZ_HEDEF" >&2; exit 1;; esac
+  [ "$FAZ_HEDEF" -gt 0 ] || { echo "--faz en az 1 olmalı" >&2; exit 1; }
+  [ -f "$YOLH" ] || { echo "HATA: --faz verildi ama yol haritası yok: $YOLH" >&2
+    echo "kurmak için:  $YH --dosya '$YOLH' kur --proje $TUR_PROJE" >&2; exit 1; }
+  "$YH" --dosya "$YOLH" dogrula >/dev/null 2>&1 || { echo "HATA: yol haritası biçimi bozuk:" >&2
+    "$YH" --dosya "$YOLH" dogrula >&2; exit 1; }
+  # Bagimlilik gozetmeyen sayim: zincirli haritada su an yalniz 1 faz "uygun" olur
+  # ama kosu ilerledikce sirasi gelir. Butce bu sayiya bakmali.
+  ACIK_FAZ=$("$YH" --dosya "$YOLH" durum --sayi-kalan 2>/dev/null || echo 0)
+  [ "$ACIK_FAZ" -gt 0 ] || { echo "HATA: yol haritasında açık faz kalmadı." >&2
+    "$YH" --dosya "$YOLH" durum >&2; exit 1; }
+  "$YH" --dosya "$YOLH" sonraki -n 1 --liste >/dev/null 2>&1 || {
+    echo "HATA: açık faz var ama hiçbiri başlatılabilir değil (bağımlılıklar kilitli):" >&2
+    "$YH" --dosya "$YOLH" durum >&2; exit 1; }
+  if [ "$ACIK_FAZ" -lt "$FAZ_HEDEF" ]; then
+    echo "· uyarı: $FAZ_HEDEF faz istendi, yalnız $ACIK_FAZ açık faz var — hedef $ACIK_FAZ yapıldı"
+    FAZ_HEDEF="$ACIK_FAZ"
+  fi
+  # Surucu faz sayacini taniyor mu? Tanimiyorsa --faz SESSIZCE calismaz:
+  # talimat sabitlenir, sayac hic islemez, dongu tur tavaninda durur.
+  _SUR="${TUR_SURUCU:-$SURUCU}"; _SUR="${_SUR/#\$HOME/$HOME}"
+  if [ -f "$_SUR" ] && ! grep -q "TUR_FAZ_HEDEF" "$_SUR"; then
+    echo "HATA: --faz verildi ama sürücü faz sayacını tanımıyor: $_SUR" >&2
+    echo "  profildeki TUR_SURUCU satırını sil ya da güncel sürücüyü göster." >&2
+    exit 1
+  fi
+  export TUR_FAZ_HEDEF="$FAZ_HEDEF"
+  # Tur tavanı faz sayısından BÜYÜK olmalı: düzeltme turları da tur harcar (SKILL §6.D D11).
+  if [ -z "$TUR" ]; then
+    export TUR_MAX=$(( FAZ_HEDEF + ${TUR_FAZ_YEDEK:-2} ))
+    echo "· tur tavanı fazdan türetildi: $FAZ_HEDEF faz + ${TUR_FAZ_YEDEK:-2} düzeltme payı = $TUR_MAX tur"
+  fi
+  # D1: talimat, inceleyicinin FİİLEN OKUDUĞU dosyanın tepesine sabitlenir.
+  # --kontrol "hiçbir şey başlatma" demektir; salt-okunur kalmalı, projeye yazmamalı.
+  if [ "$KONTROL" = 1 ]; then
+    echo "· (--kontrol: talimat YAZILMADI — gerçek koşuda $FAZ_HEDEF faz sabitlenecek)"
+    "$YH" --dosya "$YOLH" sonraki -n "$FAZ_HEDEF" --liste | sed 's/^/    /'
+  else
+    "$YH" --dosya "$YOLH" talimat --acik "$TUR_KOK/ACIK_SORUNLAR.md" -n "$FAZ_HEDEF" || exit 1
+  fi
+fi
+
+# Inceleyici KOK icinde calisir ve {YOL_HARITASI} adini oradan cozer. Yol KOK
+# DISINDAYSA basename onu YANLIS dosyaya goturur (PROJED, 11 Eyl). Iceride ise
+# gorece, disarida ise mutlak yol verilir. Satir ici `case` komut ikamesini bolduyor
+# icin ayri fonksiyon: olculdu 11 Eyl, devral rc=0 ile sessizce dusuyordu.
+yolh_etiket(){ case "${1#$2/}" in /*) printf '%s' "$1";; *) printf '%s' "${1#$2/}";; esac; }
+
+if [ "$DEVRAL" = 1 ]; then
+  cd "$TUR_KOK" || exit 2
+  # Tek surucu kaldi (5.1.0): tur sayaci fazdan BAGIMSIZ, desen de oyle.
+  # Konulu rapor adi da ayni turu sayar (bkz. tur-dongu.sh son_no).
+  RAPOR_ARACI="$TUR_BECERI_KOK/scripts/rapor_rolu.py"
+  SON=$(python3 -I "$RAPOR_ARACI" son --proje "$TUR_PROJE"); SON=${SON:-0}
+  SONRAKI=$(printf '%02d' $((10#$SON + 1)))
+  PNO=""
+  for f in prompts/${TUR_PROJE}_*_Tur*.md; do
+    [ -e "$f" ] || continue
+    case "$f" in *ACTIVE_TURN.md) continue;; esac
+    if cmp -s "$f" prompts/ACTIVE_TURN.md; then
+      PNO=$(basename "$f" | sed -n 's/.*_Tur0*\([0-9]\{1,\}\)_.*/\1/p'); break; fi
+  done
+  if [ -n "$PNO" ] && [ "$((10#$PNO))" = "$((10#$SONRAKI))" ]; then
+    echo "· devral: zaten hizalı (Tur$SONRAKI) — inceleyici atlandı"
+  else
+    # Ikiz varsa (kanonik + konulu) BUYUK olani secilir: bilgi tasiyan odur.
+    RAPOR=$(python3 -I "$RAPOR_ARACI" rapor --proje "$TUR_PROJE")
+    [ -n "$RAPOR" ] || { echo "devral: Tur$SON raporu yok — elle hizala." >&2; exit 1; }
+    SABLON="${TUR_TALIMAT_SABLON:-$TUR_BECERI_KOK/resources/inceleyici_talimat.md}"
+    [ -f "$SABLON" ] || { echo "devral: inceleyici şablonu yok: $SABLON" >&2; exit 1; }
+    [ -f ACIK_SORUNLAR.md ] || printf '# Açık Sorunlar\n\n_(henüz yok)_\n' > ACIK_SORUNLAR.md
+    FAZ_R=$(printf '%s' "$RAPOR" | sed -n "s/^${TUR_PROJE}_\([A-Za-z0-9]*\)_Tur.*/\1/p")
+
+    # FAZ KIMLIGINI RAPORDAN TURET. Eskiden devral inceleyiciye "{FAZ_ID} = —" geciyordu
+    # ve inceleyicinin cimdik atacagi hicbir capa olmuyordu. Olculdu 12 Eyl 2026,
+    # PROJED: capasiz inceleyici sabitlenmis talimati yanlis okudu (yeni kosu F43+F58
+    # derken "F34+F43 tamamlandi" dedi), DONGU_BITTI yazdi ve prompt uretmedi.
+    # Kimlik iki yerden aranir: rapor DOSYA ADI (..._F43_Tur133_...) ve rapor GOVDESI.
+    # SIRA ONEMLI: GOVDE once, DOSYA ADI sonra. Olculdu 12 Eyl 2026, PROJED:
+    # ikiz raporlardan buyugu "..._F01_Tur133_..." adini tasiyordu ama icerigi F43'u
+    # anlatiyordu; ada guvenmek fazi F01 diye cozer ve inceleyiciyi yanlis faza baglar.
+    # Govde yazarin beyanidir, ad yalnizca bir etikettir.
+    # DIKKAT: bu betik `set -e` ile kosar ve `set -o pipefail` acik. grep eslesme
+    # bulamazsa rc=1 verir, boru hatti da 1 doner ve atama SESSIZCE betigi oldurur:
+    # cikti yok, rc=1. Olculdu 12 Eyl 2026 (tur sinavi): devral hic konusmadan
+    # dustu ve sebebi gorunmedi. Her arama "|| true" ile bagislanir.
+    FAZ_ID_D=$( { grep -m1 -oE 'FAZ_ID:[[:space:]*_`"'"'"']*'"${FAZ_KIMLIK_ERE}" "reports/$RAPOR" 2>/dev/null || true; } | { grep -oE "${FAZ_KIMLIK_ERE}" || true; } )
+    if [ -z "$FAZ_ID_D" ]; then
+      FAZ_ID_D=$( { head -5 "reports/$RAPOR" 2>/dev/null || true; } | { grep -oE "${FAZ_KIMLIK_ERE}[0-9]" || true; } | { head -1 || true; } )
+    fi
+    if [ -z "$FAZ_ID_D" ]; then
+      FAZ_ID_D=$( printf '%s' "$RAPOR" | { grep -oE "_${FAZ_KIMLIK_ERE}_" || true; } | { head -1 || true; } | tr -d '_' )
+    fi
+    [ -n "$FAZ_ID_D" ] && echo "· devral: raporun fazı $FAZ_ID_D olarak çözüldü" \
+                       || echo "· devral: raporda faz kimliği bulunamadı — inceleyici çapasız koşacak" >&2
+    sed -e "s|{KOK}|$TUR_KOK|g" -e "s|{DAL}|$(git branch --show-current)|g" \
+        -e "s|{MOD}|${TUR_MOD:-kod}|g" -e "s|{RAPOR}|reports/$RAPOR|g" \
+        -e "s|{PROJE}|$TUR_PROJE|g" -e "s|{FAZ}|${FAZ_R:-$TUR_FAZ}|g" \
+        -e "s|{NO}|$(printf '%02d' $((10#$SON)))|g" -e "s|{SONRAKI}|$SONRAKI|g" \
+        -e "s|{IZINLI_YOLLAR}|${TUR_IZINLI_YOLLAR:-}|g" \
+        -e "s|{FAZ_ID}|${FAZ_ID_D:-—}|g" -e "s|{YOL_HARITASI}|$(yolh_etiket "${TUR_YOL_HARITASI:-$TUR_KOK/YOL_HARITASI.md}" "$TUR_KOK")|g" \
+        -e "s|{HEAD_BAS}|HEAD~5|g" \
+        "$SABLON" > .tur-inceleyici.md
+    INC="${TUR_INCELEYICI_RUNNER:-$TUR_BECERI_KOK/runners/openclaw.sh}"
+    echo "· devral: son rapor Tur$SON → Tur$SONRAKI promptu üretiliyor ($(basename "$INC"))…"
+    ONCE=$(md5 -q prompts/ACTIVE_TURN.md 2>/dev/null || md5sum prompts/ACTIVE_TURN.md | cut -d" " -f1)
+    _RAPOR_ONCE=$(python3 -I "$RAPOR_ARACI" anlik --proje "$TUR_PROJE")
+    _INC_RC=0
+    "$INC" .tur-inceleyici.md .tur-ozet.md || _INC_RC=$?
+    printf '%s' "$_RAPOR_ONCE" | python3 -I "$RAPOR_ARACI" kaydet --proje "$TUR_PROJE"
+    [ "$_INC_RC" = 0 ] || { echo "devral: inceleyici hata verdi." >&2; exit 1; }
+    SONRA=$(md5 -q prompts/ACTIVE_TURN.md 2>/dev/null || md5sum prompts/ACTIVE_TURN.md | cut -d" " -f1)
+
+    # MUHUR, PROMPTTAN BAGIMSIZDIR. Inceleyici fazi olcup ".tur-faz-sonuc" dosyasina
+    # "F43 bitti · kanit" yazabilir ve YINE DE sonraki promptu uretmeyebilir (ornegin
+    # kosunun bittigine hukmederse). Eski akis o durumda hata verip cikiyor, kararı
+    # HIC ISLEMIYORDU: olculdu 12 Eyl 2026, PROJED — inceleyici F43'u 16/16 ve tam
+    # paket 1960/1960 ile dogrulamis, karari yazmis, ama defterde faz ACIK kaldi ve
+    # butun kanit diskte oldu. Kanit uretildiyse muhur her kosulda atilir.
+    _YH="$TUR_BECERI_KOK/scripts/yol-haritasi.py"
+    _YOLH="${TUR_YOL_HARITASI:-$TUR_KOK/YOL_HARITASI.md}"
+    if [ -s .tur-faz-sonuc ] && [ -f "$_YOLH" ]; then
+      _KARAR=$(head -1 .tur-faz-sonuc)
+      if "$_YH" --dosya "$_YOLH" uygula .tur-faz-sonuc --tur "Tur${SON}" >/dev/null 2>&1; then
+        echo "· devral: yol haritası mührü işlendi → $_KARAR"
+      else
+        echo "· devral: karar işlenemedi → $_KARAR" >&2
+      fi
+    fi
+
+    if [ "$ONCE" = "$SONRA" ]; then
+      YENI=$(ls -1 prompts 2>/dev/null | grep -E "^${TUR_PROJE}_[A-Za-z0-9]*_Tur0*${SONRAKI}_.*\.md$" | head -1 || true)
+      if [ -n "$YENI" ]; then cp "prompts/$YENI" prompts/ACTIVE_TURN.md; echo "· devral: pointer bağlandı → $YENI"
+      else
+        # "Yapacak is kalmadi" bir HUKUMDUR, olcum degil. Deftere bakip dogrula:
+        # acik ve engelsiz faz varsa inceleyici yanilmistir (ornegin onceki kosunun
+        # sabitlenmis talimatini okumustur). Sebebi soylemeden cikmak, insani
+        # "is bitti" sanip birakmaya iter.
+        # grep -c sifir eslesmede 1 ile cikar; "|| echo 0" eklemek ciktiya IKINCI bir
+        # satir basar ve "[ 0\n0 -gt 0 ]" karsilastirmasi "integer expression expected"
+        # verir (olculdu 12 Eyl 2026). Tek satira indirgemek tek dogru yol.
+        _ACIK=$("$_YH" --dosya "$_YOLH" sonraki -n 99 --liste 2>/dev/null | grep -c '·' | tail -1)
+        _ACIK=${_ACIK:-0}
+        if [ "${_ACIK:-0}" -gt 0 ]; then
+          echo "devral: Tur$SONRAKI promptu üretilmedi — AMA defterde $_ACIK koşulabilir faz var." >&2
+          echo "  İnceleyici işin bittiğine hükmetmiş; bu büyük olasılıkla yanlış okuma." >&2
+          echo "  Özetine bak:  cat $TUR_KOK/.tur-ozet.md" >&2
+          echo "  Tekrar dene:  tur devral $TUR_PROJE" >&2
+        else
+          echo "devral: Tur$SONRAKI promptu üretilmedi — defterde koşulabilir faz kalmamış." >&2
+        fi
+        exit 1
+      fi
+    fi
+    # BLOK A KORUMASI (5.34.0) — döngüdekiyle aynı: donmuş metni model değil betik koyar.
+    _BLOKA_DOS="${TUR_BLOKA_DOSYASI:-$(dirname "$P")/${PROJE}.blok-a.md}"
+    if [ -f "$_BLOKA_DOS" ]; then
+      _BLOKA_SONUC=$(python3 "$TUR_BECERI_KOK/scripts/blok-a-sabitle.py" --donmus "$_BLOKA_DOS" \
+                     --proje "$TUR_PROJE" prompts 2>&1) || true
+      echo "· devral: $_BLOKA_SONUC"
+    fi
+    rm -f .tur-inceleyici.md .tur-ozet.md .tur-faz-sonuc
+    echo "· devral: hizalandı → Tur$SONRAKI"
+  fi
+  # --devral TEK BASINA "hizala ve dur" demektir. Tur sayisi acikca verilmediyse
+  # dongu BASLATILMAZ; yoksa profil tavani (orn. 12 tur) devreye girer ve
+  # sadece pointer duzeltmek isteyen kullanici saatlerce surecek bir kosu baslatir.
+  if [ -z "$TUR" ]; then
+    echo "· devral: hizalama tamam — döngü BAŞLATILMADI."
+    echo "  Koşmak için tur sayısını açıkça ver:  tur-baslat $PROJE --devral <tur>"
+    exit 0
+  fi
+fi
+
+echo "┌─ tur döngüsü ─────────────────────────────"
+printf '│ proje      : %s (%s)\n' "$TUR_PROJE" "$TUR_FAZ"
+printf '│ dizin      : %s\n' "${TUR_KOK/#$HOME/~}"
+printf '│ dal        : %s\n' "$(git -C "$TUR_KOK" branch --show-current 2>/dev/null || echo '?')"
+[ -n "${TUR_MOD:-}" ] && printf '│ mod        : %s\n' "$TUR_MOD"
+printf '│ tavan      : %s tur / %s dk\n' "${TUR_MAX:-12}" "${TUR_SURE_DK:-240}"
+if [ -f "$YOLH" ]; then
+  printf '│ yol harit. : %s · bitmiş %s faz\n' "$(basename "$YOLH")" \
+    "$("$YH" --dosya "$YOLH" durum --sayi-bitti 2>/dev/null || echo '?')"
+  [ -n "${TUR_FAZ_HEDEF:-}" ] && printf '│ faz hedefi : %s faz kapanınca dur\n' "$TUR_FAZ_HEDEF"
+fi
+UM="${TUR_UYGULAYICI_MODEL:-sonnet}"
+UR="$(basename "${TUR_UYGULAYICI_RUNNER:-claude.sh}" .sh)"
+IR="$(basename "${TUR_INCELEYICI_RUNNER:-claude-inceleyici.sh}" .sh)"
+# 5.35.0: her adaptör modeli kendi değişkeninden okur; bant da oradan göstersin
+# (eskiden codex inceleyicide TUR_INCELEYICI_MODEL'deki ölü değer görünüyordu).
+IEK=""
+[ "$IR" = muhur-kapili-inceleyici ] && { IR="$(basename "${TUR_INCELEYICI_ASIL_RUNNER:-?}" .sh)"; IEK=" + mühür kapısı"; }
+case "$IR" in
+  claude-inceleyici) IM="${TUR_INCELEYICI_MODEL_CLAUDE:-sonnet}";;
+  codex-inceleyici)  IM="${TUR_INCELEYICI_MODEL_CODEX:-gpt-5.6-terra}";;
+  *)                 IM="${TUR_INCELEYICI_MODEL:-?}";;
+esac
+case "$UR" in
+  bekle) printf '│ uygulayıcı : ELLE — %s\n' "${TUR_BEKLE_ETIKET:-sen}";;
+  *)     printf '│ uygulayıcı : %s  [%s]\n' "$UM" "$UR";;
+esac
+case "$IR" in
+  openclaw) printf '│ inceleyici : %s  [Alibaba token paketi]\n' "${TUR_INCELEYICI_MODEL:-?}";;
+  *)        printf '│ inceleyici : %s  [%s%s]\n' "$IM" "$IR" "$IEK";;
+esac
+if [ -n "${TUR_GOREV_SOZLESME:-}" ]; then
+  printf '│ Claude izin: %s\n' "${TUR_IZIN:-acceptEdits}"
+  printf '│ araçlar    : %s\n' "${TUR_CLAUDE_IZINLI_ARACLAR:-liste yok}"
+fi
+[ -n "${TUR_SSH_HEDEF:-}" ] && printf '│ sunucu     : %s (salt SSH)\n' "$TUR_SSH_HEDEF"
+printf '│ dokunulur  : %s\n' "${TUR_IZINLI_YOLLAR:-—}"
+printf '│ durdur     : touch %s/.tur-DUR\n' "${TUR_KOK/#$HOME/~}"
+echo "└───────────────────────────────────────────"
+# ── UÇUŞ ÖNCESİ DENETİM ────────────────────────────────────────────────────
+# Bozuk işaretçi, yanlış dal, eksik köprü, çakışan profil — hepsi döngüyü ya
+# durduruyor ya da sessizce yanlış koşturuyordu. Artık başlamadan önce bakılır.
+# Kapatmak için: TUR_TANI=0
+if [ "${TUR_TANI:-1}" != 0 ] && [ -x "$DOKTOR" ]; then
+  # set -e altinda basarisiz komut ikamesi betigi SESSIZCE dusurur; kapatip aliyoruz.
+  set +e; TANI_CIKTI=$("$DOKTOR" "$PROJE" 2>&1); TANI_RC=$?; set -e
+  # TEK ONARILABILIR HATA: isaretci hizasiz. Doktor zaten "sunu kostur" diyor,
+  # nobetci de bunu kendiliginden yapiyordu; `baslat`in reddedip kullaniciya ayni
+  # komutu yazdirmasi tutarsizlikti. Baska bir hata varsa yine reddedilir.
+  if [ "$TANI_RC" != 0 ] && [ "$OTO_DEVRAL" = 1 ] && [ "$DEVRAL" = 0 ] && [ "$ZORLA" = 0 ] \
+     && [ "$KONTROL" = 0 ]; then   # --kontrol salt-okunur kalir (5.3.1)
+    _HB=$(printf '%s\n' "$TANI_CIKTI" | sed -n '/^HATA (/,$p')
+    _H_TOPLAM=$(printf '%s\n' "$_HB" | grep -c '^  ✗ ' || true)
+    _H_ISARET=$(printf '%s\n' "$_HB" | grep -c '^  ✗ .*işaretçi hizasız' || true)
+    if [ "${_H_TOPLAM:-0}" -gt 0 ] && [ "$_H_TOPLAM" = "$_H_ISARET" ]; then
+      echo
+      echo "· işaretçi hizasız — devralma kendiliğinden koşuyor (bir inceleyici çağrısı)"
+      echo "  istemiyorsan: --devralma-yok"
+      set +e; "$0" "$PROJE" --devral; _DRC=$?
+      TANI_CIKTI=$("$DOKTOR" "$PROJE" 2>&1); TANI_RC=$?; set -e
+      [ "$_DRC" = 0 ] && [ "$TANI_RC" = 0 ] && echo "· devralma tamam — döngü başlıyor"
+    fi
+  fi
+  if [ "$TANI_RC" != 0 ]; then
+    echo
+    printf '%s\n' "$TANI_CIKTI" | sed -n '/^HATA (/,$p'
+    if [ "$ZORLA" = 1 ]; then
+      echo "· --zorla verildi: hatalara rağmen başlatılıyor"
+    else
+      echo "REDDEDİLDİ: yukarıdaki hata(lar) düzeltilmeden döngü başlamaz."
+      echo "  tam rapor  : tur-doktor $PROJE"
+      echo "  yine de koş: tur-baslat $PROJE ... --zorla"
+      exit 6
+    fi
+  else
+    UYARI_N=$(printf '%s\n' "$TANI_CIKTI" | sed -n 's/^UYARI (\([0-9]*\)).*/\1/p')
+    [ -n "$UYARI_N" ] && echo "· denetim temiz · $UYARI_N uyarı (tur-doktor $PROJE ile gör)" \
+                      || echo "· denetim temiz"
+  fi
+fi
+
+[ "$KONTROL" = 1 ] && { echo "(--kontrol: profil yüklendi, döngü BAŞLATILMADI)"; exit 0; }
+SURUCU="${TUR_SURUCU:-$SURUCU}"   # profil kendi surucusunu secebilir
+if [ "$ARKAPLAN" = 1 ]; then
+  LOG="$TUR_KOK/reports/dongu-$(date +%Y%m%d-%H%M%S).log"
+  cd "$TUR_KOK" || exit 2
+  nohup "$SURUCU" >"$LOG" 2>&1 &
+  echo "· arka planda başladı (pid $!) — terminali kapatabilirsin"
+  echo "· günlük: ${LOG/#$HOME/~}"
+  echo "· durdur : touch $TUR_KOK/.tur-DUR"
+  exit 0
+fi
+exec "$SURUCU"
