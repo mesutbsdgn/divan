@@ -188,3 +188,16 @@ def test_askeri_harita_kapali_hedefi_durdurur(ortam):
 def test_cok_satirli_ya_da_kotu_model_adi_reddedilir(ortam, kotu):
     r = ortam.dagit("codex", "-m", kotu, "-d", str(ortam.proje), NORMAL)
     assert r.returncode == 64 and not ortam.model_cagrilari()
+
+
+@pytest.mark.parametrize("hedef", ["neon", "argon", "carbon", "hidrojen", "hydra", "agy"])
+def test_yazan_gemini_hedefi_varsayilan_kapali(ortam, hedef):
+    r = ortam.dagit(hedef, "-d", str(ortam.proje), "kısa bir dosya yaz, testleri çalıştır, çıktı tek satır")
+    assert r.returncode == 64, r.stderr
+    assert "salt okunur" in r.stderr.lower() and "DAGIT_GEMINI_YAZMA" in r.stderr
+
+
+def test_salt_okunur_gemini_ve_acik_izin_kapiya_takilmaz(ortam):
+    for args, env in ((("neon-oku",), {}), (("carbon",), {"DAGIT_GEMINI_YAZMA": "1"})):
+        r = ortam.dagit(*args, "-d", str(ortam.proje), "incele ve tek satır yaz", env={**env, "DAGIT_AGY_BIN": str(ortam.tmp / "yok-agy")})
+        assert "yazan Gemini hedefi kapalı" not in r.stderr, (args, r.stderr)

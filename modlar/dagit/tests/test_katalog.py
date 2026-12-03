@@ -79,7 +79,8 @@ def test_haiku_ve_gemini_tabloda_ve_is_turlerinde_yer_alir():
     for ad in ("Claude Haiku 5.5", "Gemini 4 Neon", "Gemini 4 Carbon", "Gemini 4 Hydrogen", "Gemini 4 Argon"):
         assert ad in md, ad
     adaylar = {a["hedef"] for it in katalog.is_turleri() for a in it["adaylar"]}
-    assert {"haiku", "carbon", "neon", "hidrojen-oku"} <= adaylar
+    assert {"haiku", "carbon-oku", "neon-oku", "hidrojen-oku"} <= adaylar
+    assert not {"neon", "carbon", "hidrojen", "argon", "agy"} & adaylar, "yazan Gemini hedefi aday olamaz"
 
 
 def test_uretilen_tablo_dosyasi_guncel():

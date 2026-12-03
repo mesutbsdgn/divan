@@ -478,8 +478,8 @@
   ],
   "kod-zor": [
    {
-    "hedef": "neon",
-    "kosul": "if GPT and Claude quotas are constrained; separate Google quota (no measured benchmark); output is verified with git diff and tests"
+    "hedef": "neon-oku",
+    "kosul": "read-only second opinion or plan when GPT and Claude quotas are constrained; Gemini does not write files (DAGIT_GEMINI_YAZMA=1 to override)"
    }
   ]
  },
@@ -490,21 +490,20 @@
    "salt_okunur": false,
    "adaylar": [
     {
-     "hedef": "carbon",
-     "kosul": "default"
-    },
-    {
-     "hedef": "neon",
-     "kosul": "if Carbon is inaccessible or for a second opinion"
-    },
-    {
      "hedef": "codex",
-     "kosul": "if Antigravity quota is exhausted"
+     "kosul": "default for writing the automation"
+    },
+    {
+     "hedef": "carbon-oku",
+     "kosul": "read-only design review (Carbon leads on AutomationBench)"
+    },
+    {
+     "hedef": "neon-oku",
+     "kosul": "second opinion"
     }
    ],
    "yedek_zinciri": [
-    "neon",
-    "codex"
+    "sonnet"
    ]
   }
  ],

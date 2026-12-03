@@ -73,7 +73,7 @@ diwan route codex -d ~/project -e yuksek "find the bug"    # GPT Luna
 diwan route sol-oku -m gpt-6.2-sol -d . "critical review"  # GPT Sol 6.2, read-only
 diwan route opus-oku -d . "write an architecture decision" # Claude Opus 5.5, read-only
 diwan route neon-oku -d . "DX review"                      # Gemini 4 Neon, read-only
-diwan route carbon -d . "automate this workflow"           # Gemini 4 Carbon (workflow automation)
+diwan route carbon-oku -d . "review this workflow"         # Gemini 4 Carbon, read-only (writing Gemini targets need DAGIT_GEMINI_YAZMA=1)
 
 diwan jobs                         # ✓ done · ✗ failed (with reason) · ■ interrupted · ⚠ dropped
 diwan wait 20261201-101035-ab12 --sure 900   # returns the job's exit code (124 timeout, 125 dropped)
@@ -103,7 +103,7 @@ diwan test --hizli       # ~40 s: core + security/catalog + gate kit + guard + d
 diwan test               # everything (~4 min); diwan test --modul dagit | --liste
 # one by one:
 python3 -I -m pytest -q tests                          # launcher, jobs, update, doctor, tree guard, gate (69)
-(cd modlar/dagit && python3 -I -m pytest -q tests)     # route: routing, catalog, error classes, terms, security gates (658)
+(cd modlar/dagit && python3 -I -m pytest -q tests)     # route: routing, catalog, error classes, terms, security gates (665)
 python3 -I modlar/dongu/kapilar/kapsam_test.py         # gate kit (40/40)
 diwan loop test --dongu                               # loop exam on a fake project (74)
 diwan guard oz-test                                    # poisoned sample must be caught

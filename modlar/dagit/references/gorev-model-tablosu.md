@@ -46,7 +46,7 @@
 | kod-rutin | `kod` | `kod17`, `codex` | `kod17`, `codex` | no |
 | kod-inceleme-ucuz | `kod17-oku` | `kod-oku`, `codex-oku`, `hidrojen-oku` | `kod-oku`, `codex-oku` | yes |
 | cok-dosya-ozet | `codex-oku` | `kod17-oku`, `neon-oku` | `kod17-oku` | yes |
-| kod-zor | `codex` | `sonnet`, `sol`, `neon` | `sonnet`, `sol` | no |
+| kod-zor | `codex` | `sonnet`, `sol`, `neon-oku` | `sonnet`, `sol` | no |
 | depo-inceleme-zor | `codex-oku` | `sonnet-oku`, `sol-oku`, `neon-oku` | `sonnet-oku`, `sol-oku` | yes |
 | on-yuz | `sonnet` | `codex`, `glm` | `codex` | no |
 | kod-en-zor | `sol` | `opus` | `opus` | no |
@@ -63,10 +63,10 @@
 | gorsel-anlama | `bl-gorsel-anlama` | — | — | yes |
 | video-uretme | `bl-video` | — | — | yes |
 | video-duzenleme | `bl-video-duzenle` | — | — | yes |
-| is-akisi-otomasyonu | `carbon` | `neon`, `codex` | `neon`, `codex` | no |
+| is-akisi-otomasyonu | `codex` | `carbon-oku`, `neon-oku` | `sonnet` | no |
 
 ## Decision rules
 - Climb to a higher tier only when the lower one is not enough: high-volume/cheap work (DeepSeek, Qwen, Haiku) is not changed by benchmark charts.
 - Haiku 5.5: short, high-volume work (summaries, classification, SQL, quick web scans, sub-agent discovery). Not for hard multi-step coding, architecture or subtle debugging.
-- Gemini 4: quota comes from a Google account (separate from Claude/GPT/Alibaba). Carbon for workflow automation, Neon is the general default, Hydrogen for cheap volume; Argon is absent on some machines.
+- Gemini 4: READ-ONLY by default (`*-oku`); writing targets need DAGIT_GEMINI_YAZMA=1. Quota comes from a Google account (separate from Claude/GPT/Alibaba). Carbon for workflow automation, Neon is the general default, Hydrogen for cheap volume; Argon is absent on some machines.
 - Delegated output is a claim: verify with `git diff` and tests.

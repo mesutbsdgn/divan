@@ -6,7 +6,7 @@ description: >-
   `loop` (dongu) runs an unattended multi-agent development loop; `guard` (koru) scans skills and plugins for malware and
   prompt injection. Use when work should be handed to a cheaper or better-suited model, a second opinion is needed,
   the user says "delegate", "have Codex/Gemini/DeepSeek/Claude do it", "start the loop", or "scan this skill".
-version: "0.3.0"
+version: "0.3.1"
 metadata:
   author: mesutbsdgn
   tags: [routing, delegation, multi-agent, loop, security, divan, diwan]
@@ -25,6 +25,8 @@ Regardless of which agent calls it (Claude, Codex, Gemini, OpenCode…), the com
 
 Administration: `divan doktor` · `divan isler` · `divan izle ID` · `divan bekle ID` · `divan karar …` · `divan hakem …` · `divan hedefler` (which task uses which model, price, military-content permission) · `divan maliyet` · `divan sinav` · `divan guncelle` · `divan kur` · `divan yardim`. `--help` is available for every mode.
 Model selection tables and effort rules: `modlar/dagit/MOD.md`; target details: `modlar/dagit/references/targets.md`; loop: `modlar/dongu/MOD.md`.
+
+Gemini (`neon`/`carbon`/`hidrojen`) is **read-only by default**: use the `-oku` form; writing forms need `DAGIT_GEMINI_YAZMA=1`.
 
 ## NON-NEGOTIABLE RULES
 1. **Military/regulatory content may only be processed with Claude, GPT, or Gemini.** (Military manuals, regulations, doctrine, operations, unit/command content; including summaries, question generation, review, translation, and data in code.) It must not be sent to DeepSeek, Qwen, GLM, Kimi, or similar models — including explicit model selection or fallback chains. `divan dagit` enforces this: if content is classified as military, targets such as `kod`, `ara`, `q4`, `qmax`, `glm`, `kimi`… stop with `rc=67`, and DeepSeek/Qwen steps are removed from fallback chains. Classification: `DAGIT_ICERIK=askeri`, a `.divan-icerik` file in the working directory (first line `askeri`), or terms in the prompt. Reclassifying text caught by the content filter under another label (e.g. fiction) to bypass provider restrictions is **prohibited**.

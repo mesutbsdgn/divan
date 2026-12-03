@@ -63,7 +63,7 @@ divan dagit codex -d ~/proje -e yuksek "hatayı bul"    # GPT Luna
 divan dagit sol-oku -m gpt-6.2-sol -d . "kritik inceleme"   # GPT Sol 6.2, salt okunur
 divan dagit opus-oku -d . "mimari karar belgesi yaz"   # Claude Opus 5.5, salt okunur
 divan dagit neon-oku -d . "DX incelemesi"              # Gemini 4 Neon, salt okunur
-divan dagit carbon -d . "iş akışını otomatikleştir"   # Gemini 4 Carbon (iş akışı otomasyonu)
+divan dagit carbon-oku -d . "iş akışını incele"       # Gemini 4 Carbon, salt okunur (yazan Gemini: DAGIT_GEMINI_YAZMA=1)
 
 divan isler                       # ✓ bitti · ✗ hata (nedenli) · ■ kesildi · ⚠ dustu
 divan bekle 20261201-101035-ab12 --sure 900      # bitince işin çıkış koduyla döner (124 süre, 125 düştü)
@@ -93,7 +93,7 @@ divan sinav --hizli       # ≈40 sn: çekirdek + güvenlik/katalog + kapı kiti
 divan sinav               # hepsi (≈4 dk); divan sinav --modul dagit | --liste
 # tek tek:
 python3 -I -m pytest -q tests                          # başlatıcı, işler, güncelleme, doktor, ağaç bekçisi, kapı (69)
-(cd modlar/dagit && python3 -I -m pytest -q tests)     # dagit: yönlendirme, katalog, hata sınıfı, terimler, güvenlik kapıları (658)
+(cd modlar/dagit && python3 -I -m pytest -q tests)     # dagit: yönlendirme, katalog, hata sınıfı, terimler, güvenlik kapıları (665)
 python3 -I modlar/dongu/kapilar/kapsam_test.py         # kapı kiti (40/40)
 divan dongu sinav --dongu                              # sahte projede döngü sınavı (74)
 divan koru oz-test                                     # zehirli örnekte prompt injection yakalanır

@@ -33,6 +33,7 @@
 #   opus       Claude Opus 5.5 (claude -p) — en zor kod, mimari, güvenlik incelemesi. Yazma yalnız -d içinde.
 #   opus-oku   Claude Opus 5.5, SALT OKUNUR — kritik inceleme ve ikinci görüş.
 #              Claude API kredisi için ANTHROPIC_API_KEY'i Keychain'den tek çağrılık ver; SKILL.md örneği.
+# NOT: Gemini hedefleri VARSAYILAN olarak yalnız -oku biçimleriyle çalışır; yazan biçimler DAGIT_GEMINI_YAZMA=1 ister.
 #   neon       Antigravity (agy) + Gemini 4 Neon — Antigravity'nin VARSAYILAN hedefi; `agy` aynı şeydir. Yazma yalnız -d içinde.
 #   argon      Antigravity (agy) + Gemini 4 Argon. Yazma yalnız -d içinde (agy model listesinde yoksa Neon'a düşer).
 #   carbon     Antigravity (agy) + Gemini 4 Carbon (low|medium|high; xhigh yok). İş akışı otomasyonunda önde (AutomationBench 53,9). Yazma yalnız -d içinde.
@@ -207,6 +208,12 @@ AGY_AILE="${AGY_AILE:-}"
 [ "$MODEL" = q4 ] && MODEL="$QWEN4"
 [ "$MODEL" = qmax ] && MODEL="$QWEN_MAX"
 [ "$MODEL" = "$QWEN4_ESKI" ] && { echo "dagit: qwen4-max-preview önizlemesi bitti (25 Kas 2026) → qwen3.8-max" >&2; MODEL="$QWEN_MAX"; }
+# Gemini (Antigravity) yalnız SALT OKUNUR: başsız yazan koşu izinleri kendiliğinden onaylar ve komut çalıştırır; "yalnız -d içine
+# yaz" kuralı teknik olarak zorlanamaz. Bilerek açmak: DAGIT_GEMINI_YAZMA=1 (ya da $DIVAN_YAPILANDIRMA/ortam.env).
+if [ "$HEDEF" = agy ] && [ "${DAGIT_GEMINI_YAZMA:-0}" != 1 ]; then
+  echo "dagit: yazan Gemini hedefi kapalı. Salt okunur kullan: ${AGY_AILE/hydrogen/hidrojen}-oku (kod yazdırmak için codex/sonnet/kod). Bilerek açmak: DAGIT_GEMINI_YAZMA=1" >&2
+  exit 64
+fi
 case "$EFOR" in ""|dusuk|orta|yuksek|xhigh|max) ;; *) echo "dagit: -e dusuk|orta|yuksek|xhigh|max olmalı" >&2; exit 64;; esac
 case "$EFOR" in
   xhigh|max)
