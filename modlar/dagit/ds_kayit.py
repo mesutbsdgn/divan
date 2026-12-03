@@ -23,7 +23,8 @@ from pathlib import Path
 def _varsayilan_kok():
     if os.environ.get("DIVAN_DURUM"):
         return Path(os.environ["DIVAN_DURUM"]).expanduser() / "dagit" / "ds-kayit"
-    return Path.home() / "Library/Logs/dagit-kayit"
+    # Divan'ın durum klasörü: betik doğrudan (başlatıcısız) çalıştırılsa da aynı kayıtlar okunur.
+    return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "divan" / "dagit" / "ds-kayit"
 
 
 KOK = Path(os.environ.get("DAGIT_KAYIT_KOK") or _varsayilan_kok())
