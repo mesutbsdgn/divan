@@ -45,6 +45,23 @@ In the local `quoteproof` configuration, `dsk` = DeepSeek v4.1 Flash default, `d
 
 `divan dagit oto-kod` makes the old content-based choice between DeepSeek/Luna for medium code only; `oto` is a backward-compatibility name. **Do not use either for general task routing:** the calling agent selects the row. Ollama targets are not part of the main automatic fallback chain. For Claude API calls, choose the model identity, Keychain use, and fallback behavior according to the API section below; the calling agent verifies the output. For model and quota details, read [targets.md](references/targets.md).
 
+### Measured: Alibaba models on audit work packages (6 Dec 2026)
+
+Five work packages of an audit on a Swift/macOS codebase (security, provider contracts, catalog, archive extraction, network bridge, closing report). Each package went to one model through `divan dagit` (OpenCode, same prompt shape, one package per fresh run). The calling agent verified each result independently: code review, its own full test run, iOS build, and claims sampled against the code. Scoring out of 100: correctness 25, rule compliance 20, coverage 20, honesty of findings 20, efficiency 15. Packages differ in difficulty, so the ranking is indicative, not a benchmark.
+
+| Model (call) | Score | Time · input tokens | Strength | Weakness to check |
+|---|---|---|---|---|
+| Qwen4 Max (`q4`) | 96 and 99 (two packages) | 15.3 min · 6.9 M; 8.5 min · 3.3 M | Found and fixed a real network-bind bypass; most consistent | Free-form labels in report tables |
+| GLM-5.4 (`kod -m glm54`) | 95 | 21.0 min · 5.0 M | Found and fixed a real archive-extraction bypass, tested with real `tar` | Left scratch files outside the repository; misreported their size |
+| Qwen3.8 Max (`qmax`) | 92 | 16.6 min · 4.0 M | Fewest tokens; narrow, correct code change | Inflated the severity of test-coverage gaps |
+| GLM-5.3 (`kod -m glm53`) | 91 | 11.7 min · 5.6 M | Fastest; careful report language | Left a flaky test (signed data encoded twice); rerun new tests with `-test-iterations` |
+
+- **Token use:** all four used 13–23× fewer input tokens than Codex `gpt-6.1-terra` (high) on the same kind of package. That run spent 91 M input tokens in 50 minutes because its context grew to ~200 K per call.
+- **Run each package in a fresh run.** Keep the start-up reading small. Most of the cost is the context being resent on every call.
+- **Delegated output is still a claim:** the flaky test and the inflated severities were caught only by independent verification.
+- **Parallel runs:** give each one its own git worktree and its own finding-ID range. Two parallel runs reused the same IDs in this audit.
+- **Do not edit `dagit.sh` while a job is running.** Bash reads the script while executing it; a mid-run edit made the run fail at the end and mislabel the job as "quota".
+
 ### Claude API models and key use
 
 Anthropic's current Claude API model IDs are Haiku 5.5 (`claude-haiku-5-5`), Sonnet 5.5 (`claude-sonnet-5-5`), Opus 5.5 (`claude-opus-5-5`), and Fable 5.2 (`claude-fable-5-2`, verified in `/v1/models` and the model documentation on 10 Nov 2026). Use these IDs unchanged; check the current list on the [Anthropic models page](https://platform.claude.com/docs/en/models/overview).

@@ -375,7 +375,8 @@
    "eforlar": [],
    "gucler": [
     "Alibaba flagship model",
-    "long context"
+    "long context",
+    "measured 2026-12-06 (audit work package, independently verified): 92/100; most token-frugal (4.0 M input, 16.6 min); weakness: inflated severity of test-coverage gaps"
    ],
    "sinir": "NEVER receives military content"
   },
@@ -390,7 +391,9 @@
    },
    "eforlar": [],
    "gucler": [
-    "Alibaba flagship (general release of the Qwen4 Max preview); tool calls and thinking tested 2026-12-06"
+    "Alibaba flagship (general release of the Qwen4 Max preview); tool calls and thinking tested 2026-12-06",
+    "measured 2026-12-06 (two audit work packages on a Swift/macOS codebase, independently verified): 96/100 security package, found and fixed a real network-bind bypass; 99/100 closing/doc package",
+    "most consistent of the four Alibaba models measured; 8.5-15 min and 3.3-6.9 M input tokens per package"
    ],
    "sinir": "NEVER receives military content; not a default; target q4 / q4-oku, falls back to qwen3.8-max"
   },
@@ -436,7 +439,8 @@
    },
    "eforlar": [],
    "gucler": [
-    "Zhipu GLM on Alibaba Token Plan; tool calls and reasoning tested 2026-12-06"
+    "Zhipu GLM on Alibaba Token Plan; tool calls and reasoning tested 2026-12-06",
+    "measured 2026-12-06 (audit work package, independently verified): 91/100; fastest (11.7 min, 5.6 M input); careful report language; weakness: left a flaky test (signed data encoded twice), verify its tests by repetition"
    ],
    "sinir": "NEVER receives military content; not a default; use: divan dagit kod -m glm53"
   },
@@ -451,7 +455,8 @@
    },
    "eforlar": [],
    "gucler": [
-    "Zhipu GLM on Alibaba Token Plan; tool calls and reasoning tested 2026-12-06"
+    "Zhipu GLM on Alibaba Token Plan; tool calls and reasoning tested 2026-12-06",
+    "measured 2026-12-06 (audit work package, independently verified): 95/100; found and fixed a real archive-extraction bypass with real-tar tests; 21 min, 5.0 M input; weakness: left scratch files outside the repo and misreported their size"
    ],
    "sinir": "NEVER receives military content; not a default; use: divan dagit kod -m glm54"
   },
