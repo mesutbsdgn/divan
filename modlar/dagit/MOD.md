@@ -21,7 +21,7 @@ Fallbacks must preserve the same capability and authorization boundary: sourced 
 | Quick web scan, short source note | Claude Haiku 5.5 API: `divan dagit haiku` | Qwen 3.8 Flash + `web_search` | `haiku` uses only WebSearch/WebFetch; no local files or commands. |
 | Independent second opinion on research | GPT-6 Luna: `DAGIT_CODEX_ARAMA=1 divan dagit codex-oku` | Same research pipeline with Qwen | Enable live search only for research; request URLs and dates. |
 
-In the local `quoteproof` configuration, `dsk` = DeepSeek v4.1 Flash default, `dsk17` = DeepSeek V4.1 Flash 1017, `qwen` = Qwen 3.8 Flash, `qmax` = Qwen 3.8 Max, and `q4` = Qwen4 Max Preview (q4 preview: ends on 25 Nov 2026). Before using a model setting, check its status with `quoteproof/scripts/ayar.py`. Details of the research workflow are in its own `~/.agents/skills/quoteproof/SKILL.md` (SKILL.md) file.
+In the local `quoteproof` configuration, `dsk` = DeepSeek v4.1 Flash default, `dsk17` = DeepSeek V4.1 Flash 1017, `qwen` = Qwen 3.8 Flash, `qmax` = Qwen 3.8 Max, and `q4` = Qwen4 Max (the preview retired on 25 Nov 2026). Before using a model setting, check its status with `quoteproof/scripts/ayar.py`. Details of the research workflow are in its own `~/.agents/skills/quoteproof/SKILL.md` (SKILL.md) file.
 
 ## 2. Code, review, and specialist agents
 
@@ -29,7 +29,8 @@ In the local `quoteproof` configuration, `dsk` = DeepSeek v4.1 Flash default, `d
 |---|---|---|
 | Routine/medium code, scripts, mechanical edits | DeepSeek v4.1 Flash: `divan dagit kod` | For speed/cost sensitivity or a second attempt: V4.1 Flash 1017 `divan dagit kod17` (fallback V4.1 Flash). If scope or verification becomes difficult, use Luna `codex`; writing only in the `-d` project. |
 | Low-cost read-only review, audit, second opinion | DeepSeek V4.1 Flash 1017: `divan dagit kod17-oku` | `divan dagit kod-oku` (V4.1 Flash) or Luna `codex-oku`; the calling agent verifies findings in the code. |
-| Coding/review with Qwen flagship, visual-input work, second opinion on DeepSeek | Qwen4 Max Preview: `divan dagit q4` / `q4-oku` (or `-m q4`) | After the preview ends at 24:00 on 25 Nov 2026, q4 automatically switches to Qwen3.8 Max; persistent selection: `divan dagit qmax` / `qmax-oku`. Not the default; tested on 12 Nov 2026 (text, visual, tool calls). |
+| Coding/review with Qwen flagship, second opinion on DeepSeek | Qwen4 Max: `divan dagit q4` / `q4-oku` (or `-m q4`) | General release (6 Dec 2026, tool calls and thinking tested); falls back to Qwen3.8 Max (`divan dagit qmax` / `qmax-oku`). Not the default. |
+| Second Chinese-model opinion or comparison | GLM-5.3 / GLM-5.4 on Alibaba: `divan dagit kod -m glm53` (or `glm54`) | Added 6 Dec 2026; model alias, not a target. Never receives military content. |
 | Review, second opinion or analysis on Google quota (without spending Claude, GPT or Alibaba quota); when the user asks for Antigravity or Gemini | Gemini 4 Neon, **read-only**: `divan dagit neon-oku` | `carbon-oku`, `hidrojen-oku` (`hydra-oku`) through the same path; Argon is not in the model list. Writing Gemini targets are **closed by default** (rc=64): a headless writing run auto-approves every tool and executes commands; opt in with `DAGIT_GEMINI_YAZMA=1` and verify with `git diff` and tests. Fallback: Neon, then Luna. |
 | Difficult code / repository review | GPT-6 Luna: `codex` / `codex-oku` | If Xhigh is insufficient or a critical final review is needed, use Sol; `-oku` is read-only. |
 | Most difficult code / critical final review | GPT-6.1 Sol: `sol` / `sol-oku` | Hourly quota is limited; if unavailable, replan with Luna. |

@@ -379,12 +379,27 @@
    ],
    "sinir": "NEVER receives military content"
   },
+  "qwen4-max": {
+   "ad": "Qwen4 Max",
+   "aile": "alibaba",
+   "fiyat": {
+    "girdi": null,
+    "cikti": null,
+    "onbellek": null,
+    "durum": "bilinmiyor"
+   },
+   "eforlar": [],
+   "gucler": [
+    "Alibaba flagship (general release of the Qwen4 Max preview); tool calls and thinking tested 2026-12-06"
+   ],
+   "sinir": "NEVER receives military content; not a default; target q4 / q4-oku, falls back to qwen3.8-max"
+  },
   "qwen4-max-preview": {
    "ad": "Qwen4 Max Preview",
    "aile": "alibaba",
    "durum": "emekli",
    "emeklilik": "2026-11-25",
-   "yerine": "qwen3.8-max",
+   "yerine": "qwen4-max",
    "fiyat": {
     "girdi": null,
     "cikti": null,
@@ -393,7 +408,7 @@
    },
    "eforlar": [],
    "gucler": [],
-   "sinir": "preview ended; dagit falls back to qwen3.8-max"
+   "sinir": "preview ended on 2026-11-25; dagit maps the old name to qwen4-max"
   },
   "qwen3.8-flash": {
    "ad": "Qwen3.8 Flash",
@@ -546,6 +561,7 @@
   "qwen-token-plan/deepseek-v4.1-flash": "deepseek-v4.1-flash",
   "qwen-token-plan/deepseek-v4.1-flash-1017": "deepseek-v4.1-flash-1017",
   "qwen-token-plan/qwen3.8-max": "qwen3.8-max",
+  "qwen-token-plan/qwen4-max": "qwen4-max",
   "qwen-token-plan/qwen4-max-preview": "qwen4-max-preview",
   "qwen-token-plan/qwen3.8-flash": "qwen3.8-flash",
   "qwen-token-plan/glm-5.3": "glm-5.3",

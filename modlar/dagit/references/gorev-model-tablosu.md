@@ -28,6 +28,7 @@
 | DeepSeek V4.1 Flash | alibaba | 0.283 / 1.131 ᵃ | ⛔ | `ara`, `kod` | basic/moderate coding, scripts, tests; mechanical edits; inexpensive read-only audits | NEVER receives military content; do not trust read-only claims (behavior audit, 2026-11-01) |
 | DeepSeek V4.1 Flash 1017 | alibaba | 0.283 / 1.131 ~ | ⛔ | `kod17` | faster, shorter output; second opinion/inexpensive audit | NEVER receives military content |
 | Qwen3.8 Max | alibaba | 2 / 6 ? | ⛔ | `qmax` | Alibaba flagship model; long context | NEVER receives military content |
+| Qwen4 Max | alibaba | — | ⛔ | `q4` | Alibaba flagship (general release of the Qwen4 Max preview); tool calls and thinking tested 2026-12-06 | NEVER receives military content; not a default; target q4 / q4-oku, falls back to qwen3.8-max |
 | Qwen3.8 Flash | alibaba | 0.15 / ? ? | ⛔ | — | low-risk text, summarization, translation, single-fact lookup | NEVER receives military content; not a first choice for code |
 | GLM-5.3 (Alibaba Token Plan) | alibaba | — | ⛔ | — | Zhipu GLM on Alibaba Token Plan; tool calls and reasoning tested 2026-12-06 | NEVER receives military content; not a default; use: divan dagit kod -m glm53 |
 | GLM-5.4 (Alibaba Token Plan) | alibaba | — | ⛔ | — | Zhipu GLM on Alibaba Token Plan; tool calls and reasoning tested 2026-12-06 | NEVER receives military content; not a default; use: divan dagit kod -m glm54 |

@@ -69,30 +69,30 @@
     "q4": {
       "tur": "dagit",
       "dagit_hedefi": "q4",
-      "model": "qwen-token-plan/qwen4-max-preview",
+      "model": "qwen-token-plan/qwen4-max",
       "yol": "cli",
       "komut": "dagit.sh q4 -d PROJE",
       "salt_okunur": false,
       "yazma_kapsami": "-d proje kökü",
       "faturalama": "alibaba-token-plan",
-      "kota_maliyet": "Alibaba token planı (kredi). Önizleme faturası standardın %20'si (üretici belgesi).",
-      "dagit_yedek_zinciri": ["opencode|qwen-token-plan/qwen4-max-preview", "opencode|qwen-token-plan/qwen3.8-max", "codex|gpt-6-luna"],
+      "kota_maliyet": "Alibaba token planı (kredi). Fiyat doğrulanmadı.",
+      "dagit_yedek_zinciri": ["opencode|qwen-token-plan/qwen4-max", "opencode|qwen-token-plan/qwen3.8-max", "codex|gpt-6-luna"],
       "yasakli_is_turleri": [],
-      "uyari": "Qwen4 Max Preview ÖNİZLEME: yalnız Token Plan, 25 Kas 2026 24:00 (UTC+8) sonra emekli; dagit o tarihten sonra qwen3.8-max'e döner. Varsayılan değildir."
+      "uyari": "Qwen4 Max (genel sürüm; 6 Ara 2026 Token Plan model listesinde, araç çağrısı ve düşünme sınandı). Önizleme 25 Kas 2026'da emekli oldu; eski ad qwen4-max'e gider. Varsayılan değildir."
     },
     "q4-oku": {
       "tur": "dagit",
       "dagit_hedefi": "q4-oku",
-      "model": "qwen-token-plan/qwen4-max-preview",
+      "model": "qwen-token-plan/qwen4-max",
       "yol": "cli",
       "komut": "dagit.sh q4-oku -d PROJE",
       "salt_okunur": true,
       "yazma_kapsami": "yok",
       "faturalama": "alibaba-token-plan",
-      "kota_maliyet": "Alibaba token planı (kredi). Önizleme faturası standardın %20'si (üretici belgesi).",
-      "dagit_yedek_zinciri": ["opencode-oku|qwen-token-plan/qwen4-max-preview", "opencode-oku|qwen-token-plan/qwen3.8-max", "codex-oku|gpt-6-luna"],
+      "kota_maliyet": "Alibaba token planı (kredi). Fiyat doğrulanmadı.",
+      "dagit_yedek_zinciri": ["opencode-oku|qwen-token-plan/qwen4-max", "opencode-oku|qwen-token-plan/qwen3.8-max", "codex-oku|gpt-6-luna"],
       "yasakli_is_turleri": [],
-      "uyari": "Qwen4 Max Preview ÖNİZLEME: yalnız Token Plan, 25 Kas 2026 24:00 (UTC+8) sonra emekli; dagit o tarihten sonra qwen3.8-max'e döner. Varsayılan değildir. Salt okunurluk OpenCode plan ajanına dayanır."
+      "uyari": "Qwen4 Max (genel sürüm; 6 Ara 2026 Token Plan model listesinde, araç çağrısı ve düşünme sınandı). Önizleme 25 Kas 2026'da emekli oldu; eski ad qwen4-max'e gider. Varsayılan değildir. Salt okunurluk OpenCode plan ajanına dayanır."
     },
     "qmax": {
       "tur": "dagit",
