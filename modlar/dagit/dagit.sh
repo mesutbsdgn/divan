@@ -4,7 +4,8 @@
 # 25 Eyl 2026 (v2: bekçi, devre kesici + otomatik yedek, çıktı doğrulama, proje haritası, düşünme gücü, sağlık).
 #
 # Kullanım:
-#   (-m 1017 kısaltması = qwen-token-plan/deepseek-v4.1-flash-1017; -m q4 = qwen4-max-preview, -m qmax = qwen3.8-max)
+#   (-m 1017 kısaltması = qwen-token-plan/deepseek-v4.1-flash-1017; -m q4 = qwen4-max-preview, -m qmax = qwen3.8-max,
+#    -m glm53 = qwen-token-plan/glm-5.3, -m glm54 = qwen-token-plan/glm-5.4; Alibaba Token Plan, kod/kod-oku ile)
 #   divan dagit HEDEF [-d DİZİN] [-e dusuk|orta|yuksek|xhigh|max] [-t SANİYE] [-m MODEL] [-o ÇIKTI] [-H] (PROMPT_DOSYASI | - | "metin")
 #   divan dagit harita [-d DİZİN] [--yenile]      proje haritası çıkar/yenile (codex-oku, bir kez)
 #   divan dagit saglik [--derin]                   arka uçları yokla (varsayılan token harcamaz)
@@ -82,6 +83,11 @@ DSK_1017="qwen-token-plan/deepseek-v4.1-flash-1017"
 QWEN_MAX="qwen-token-plan/qwen3.8-max"
 QWEN4_ESKI="qwen-token-plan/qwen4-max-preview"
 QWEN4="$QWEN_MAX"
+# 6 Ara 2026: Zhipu GLM-5.3 ve GLM-5.4 Alibaba Token Plan'da (model listesinde var; araç çağrısı ve düşünme sınandı).
+# Ollama'daki glm hedefinden ayrıdır (kullanıcının Ollama üyeliği yok). Hedef değil, model kısaltması:
+# divan dagit kod -m glm53 … / kod-oku -m glm53 … (glm54 aynı biçimde). Varsayılan değil; askeri içerikte kapalı (YASAK_MODEL: glm).
+GLM_53="qwen-token-plan/glm-5.3"
+GLM_54="qwen-token-plan/glm-5.4"
 # tr_TR yerel ayarında GNU grep/sed'in [a-z] aralığı 'i'yi kapsamaz; sıralamayı C'ye al (UTF-8 kalır).
 [ -z "${LC_ALL:-}" ] && export LC_COLLATE=C.UTF-8
 
@@ -207,6 +213,7 @@ AGY_AILE="${AGY_AILE:-}"
 [ "$MODEL" = 1017 ] && MODEL="$DSK_1017"
 [ "$MODEL" = q4 ] && MODEL="$QWEN4"
 [ "$MODEL" = qmax ] && MODEL="$QWEN_MAX"
+case "$MODEL" in glm53|glm-5.3) MODEL="$GLM_53";; glm54|glm-5.4) MODEL="$GLM_54";; esac
 [ "$MODEL" = "$QWEN4_ESKI" ] && { echo "dagit: qwen4-max-preview önizlemesi bitti (25 Kas 2026) → qwen3.8-max" >&2; MODEL="$QWEN_MAX"; }
 # Gemini (Antigravity) yalnız SALT OKUNUR: başsız yazan koşu izinleri kendiliğinden onaylar ve komut çalıştırır; "yalnız -d içine
 # yaz" kuralı teknik olarak zorlanamaz. Bilerek açmak: DAGIT_GEMINI_YAZMA=1 (ya da $DIVAN_YAPILANDIRMA/ortam.env).

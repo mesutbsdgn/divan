@@ -410,6 +410,36 @@
    ],
    "sinir": "NEVER receives military content; not a first choice for code"
   },
+  "glm-5.3": {
+   "ad": "GLM-5.3 (Alibaba Token Plan)",
+   "aile": "alibaba",
+   "fiyat": {
+    "girdi": null,
+    "cikti": null,
+    "onbellek": null,
+    "durum": "bilinmiyor"
+   },
+   "eforlar": [],
+   "gucler": [
+    "Zhipu GLM on Alibaba Token Plan; tool calls and reasoning tested 2026-12-06"
+   ],
+   "sinir": "NEVER receives military content; not a default; use: divan dagit kod -m glm53"
+  },
+  "glm-5.4": {
+   "ad": "GLM-5.4 (Alibaba Token Plan)",
+   "aile": "alibaba",
+   "fiyat": {
+    "girdi": null,
+    "cikti": null,
+    "onbellek": null,
+    "durum": "bilinmiyor"
+   },
+   "eforlar": [],
+   "gucler": [
+    "Zhipu GLM on Alibaba Token Plan; tool calls and reasoning tested 2026-12-06"
+   ],
+   "sinir": "NEVER receives military content; not a default; use: divan dagit kod -m glm54"
+  },
   "ollama-glm-5.3-flash": {
    "ad": "GLM 5.3 Flash (Ollama Cloud)",
    "aile": "ollama",
@@ -518,6 +548,8 @@
   "qwen-token-plan/qwen3.8-max": "qwen3.8-max",
   "qwen-token-plan/qwen4-max-preview": "qwen4-max-preview",
   "qwen-token-plan/qwen3.8-flash": "qwen3.8-flash",
+  "qwen-token-plan/glm-5.3": "glm-5.3",
+  "qwen-token-plan/glm-5.4": "glm-5.4",
   "ollama/glm-5.3-flash:cloud": "ollama-glm-5.3-flash",
   "ollama/kimi-k2.7-code:cloud": "ollama-kimi-k2.7-code",
   "ollama/kimi-k3:cloud": "ollama-kimi-k3",

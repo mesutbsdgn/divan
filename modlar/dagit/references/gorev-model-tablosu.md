@@ -29,6 +29,8 @@
 | DeepSeek V4.1 Flash 1017 | alibaba | 0.283 / 1.131 ~ | ⛔ | `kod17` | faster, shorter output; second opinion/inexpensive audit | NEVER receives military content |
 | Qwen3.8 Max | alibaba | 2 / 6 ? | ⛔ | `qmax` | Alibaba flagship model; long context | NEVER receives military content |
 | Qwen3.8 Flash | alibaba | 0.15 / ? ? | ⛔ | — | low-risk text, summarization, translation, single-fact lookup | NEVER receives military content; not a first choice for code |
+| GLM-5.3 (Alibaba Token Plan) | alibaba | — | ⛔ | — | Zhipu GLM on Alibaba Token Plan; tool calls and reasoning tested 2026-12-06 | NEVER receives military content; not a default; use: divan dagit kod -m glm53 |
+| GLM-5.4 (Alibaba Token Plan) | alibaba | — | ⛔ | — | Zhipu GLM on Alibaba Token Plan; tool calls and reasoning tested 2026-12-06 | NEVER receives military content; not a default; use: divan dagit kod -m glm54 |
 | GLM 5.3 Flash (Ollama Cloud) | ollama | — | ⛔ | `glm` | frontend/visual iteration | secondary; low Ollama quota; NEVER receives military content |
 | Kimi K2.7 Code (Ollama Cloud) | ollama | — | ⛔ | `kimi` | tool/MCP-heavy coding | secondary; NEVER receives military content |
 | Kimi K3 (Ollama Cloud) | ollama | — | ⛔ | `k3` | large repositories/long context | secondary; NEVER receives military content |
