@@ -113,6 +113,9 @@ if d == "timeout":
     time.sleep(120)
     sys.exit(0)
 
+if os.environ.get("SAHTE_BEKLE"):   # model "düşünürken" bekletir (iş sürerken dagit.sh düzenleme testi)
+    time.sleep(float(os.environ["SAHTE_BEKLE"]))
+
 
 def yaz(s):
     sys.stdout.write(s)
@@ -1316,3 +1319,34 @@ def test_bekci_cagiran_dagit_ortam_degiskenini_alir(ortam):
     assert r.returncode == 0
     ana = ortam.model_cagrilari()[0]["ana"]
     assert ana.isdigit() and int(ana) > 1, "model süreci DAGIT_ANA_PID (dagit.sh PID'i) ile başlamalı"
+
+
+# 6 Ara 2026: uzun bir iş sürerken dagit.sh düzenlendi; bash betiği parça parça okuduğu için çalışan süreç kaymış
+# konumdan okudu, sonda "syntax error" verdi, model rc=0 iken iş "kota" diye kaydedildi. Gövde artık `ana()` içinde.
+def test_is_surerken_betik_duzenlenince_kosu_bozulmaz(ortam):
+    import time
+    betik = ortam.repo / "dagit.sh"
+    e = dict(ortam.env, SAHTE_BEKLE="4")
+    p = subprocess.Popen(["bash", str(betik), "kod", "-d", str(ortam.proje), "test yaz"], cwd=str(ortam.tmp), env=e,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         text=True, encoding="utf-8", errors="replace")
+    son = time.time() + 60
+    while not ortam.model_cagrilari() and time.time() < son:   # model çağrısı başlayana dek bekle
+        time.sleep(0.1)
+    assert ortam.model_cagrilari(), "sahte model çağrılmadı"
+    # Model çalışırken dosyanın başına satır ekle: sonraki her baytın konumu kayar (gerçek düzenlemenin etkisi).
+    satirlar = betik.read_text(encoding="utf-8").split("\n")
+    satirlar[1:1] = ["# iş sürerken eklenen satır " + "x" * 60] * 20
+    betik.write_text("\n".join(satirlar), encoding="utf-8")
+    out, err = p.communicate(timeout=120)
+    assert "syntax error" not in err, err[-800:]
+    assert p.returncode == 0, err[-800:]
+    assert "SAHTE-YANIT-OK" in out
+
+
+def test_betik_govdesi_fonksiyonda_ve_son_satir_cagri():
+    satirlar = (KOK / "dagit.sh").read_text(encoding="utf-8").rstrip("\n").split("\n")
+    assert satirlar[-1] == 'ana "$@"; exit $?'
+    assert satirlar[-2] == "}"
+    ilk_kod = next(l for l in satirlar[1:] if l.strip() and not l.startswith("#"))
+    assert ilk_kod == "ana(){", "yorum başlığından sonraki ilk kod satırı fonksiyon açılışı olmalı (yardım metni başlıktan okunur)"

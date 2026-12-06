@@ -60,7 +60,7 @@ Five work packages of an audit on a Swift/macOS codebase (security, provider con
 - **Run each package in a fresh run.** Keep the start-up reading small. Most of the cost is the context being resent on every call.
 - **Delegated output is still a claim:** the flaky test and the inflated severities were caught only by independent verification.
 - **Parallel runs:** give each one its own git worktree and its own finding-ID range. Two parallel runs reused the same IDs in this audit.
-- **Do not edit `dagit.sh` while a job is running.** Bash reads the script while executing it; a mid-run edit made the run fail at the end and mislabel the job as "quota".
+- **Editing `dagit.sh` during a run is safe since 6 Dec 2026.** Bash reads a script while executing it, so a mid-run edit used to make the run fail at the end and mislabel the job as "quota". The body is now inside `ana()` and the last line is `ana "$@"; exit $?`. Test: `test_is_surerken_betik_duzenlenince_kosu_bozulmaz`.
 
 ### Claude API models and key use
 

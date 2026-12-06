@@ -58,6 +58,11 @@
 # Not: -m gpt-6.2-sol ile Sol'un 6.2 sürümü seçilir. Argon Antigravity model listesinde yoksa Neon'a düşülür (`divan doktor`).
 # Çıkış: 0 tamam · 2 kota · 3 görev hatası · 5 kimlik · 6 süre aşımı/takılma · 64 kullanım
 #        65 istemde gizli/kişisel veri · 66 sır tarayıcısı ya da içerik sınıflandırıcı çalışamadı · 67 içerik kısıtı (askeri içerik, kapalı hedef)
+ana(){
+# 6 Ara 2026: Betiğin gövdesi bu fonksiyonun içindedir; dosyanın son satırı `ana "$@"; exit $?`.
+# Bash betiği çalışırken dosyayı parça parça okur: uzun bir iş sürerken dagit.sh düzenlenince çalışan süreç kaymış
+# konumdan okuyup sonda sözdizimi hatası veriyor, işi yanlışlıkla "kota" diye kaydediyordu. Fonksiyon tanımı
+# çalışmadan önce bütünüyle ayrıştırılır; çağrı ve exit aynı satırda olduğundan dosyanın geri kalanı bir daha okunmaz.
 set -uo pipefail
 KOK="$(cd "$(dirname "$0")" && pwd)"
 # Durum (kayıt, devre kesici, önbellek, harita) KOD klasörüne değil DIVAN_DURUM/dagit altına yazılır;
@@ -778,3 +783,5 @@ if [ "$RC" = 0 ]; then
 fi
 echo "dagit: toplam süre=$(( $(date +%s) - BAS ))s deneme=$DENEME rc=$RC" >&2
 exit "$RC"
+}
+ana "$@"; exit $?
