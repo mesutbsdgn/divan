@@ -66,7 +66,8 @@
     "multi-file coding",
     "frontend/React",
     "documents/slides/spreadsheets",
-    "Terminal-Bench 70.6%"
+    "Terminal-Bench 70.6%",
+    "first writer for multi-file PHP/Twig, design polish and security-relevant code (ACB chain, 9–10 Dec 2026)"
    ]
   },
   "claude-haiku-5-5": {
@@ -456,7 +457,7 @@
    "eforlar": [],
    "gucler": [
     "Zhipu GLM on Alibaba Token Plan; tool calls and reasoning tested 2026-12-06",
-    "measured 2026-12-06 (audit work package, independently verified): 95/100; found and fixed a real archive-extraction bypass with real-tar tests; 21 min, 5.0 M input; weakness: left scratch files outside the repo and misreported their size"
+    "measured 2026-12-06 (audit work package, independently verified): 95/100; found and fixed a real archive-extraction bypass with real-tar tests; 21 min, 5.0 M input; weakness: left scratch files outside the repo and misreported their size; in the ACB chain (9–10 Dec 2026) 4 of 6 runs were stopped by the watchdog with 0 tokens (cause unproven; public reports show similar stalls): small read-only/reviewer jobs only"
    ],
    "sinir": "NEVER receives military content; not a default; use: divan dagit kod -m glm54"
   },

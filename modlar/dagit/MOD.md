@@ -27,14 +27,14 @@ In the local `quoteproof` configuration, `dsk` = DeepSeek v4.1 Flash default, `d
 
 | Task | First choice and path | Reassignment / condition |
 |---|---|---|
-| Routine/medium code, scripts, mechanical edits | DeepSeek v4.1 Flash: `divan dagit kod` | For speed/cost sensitivity or a second attempt: V4.1 Flash 1017 `divan dagit kod17` (fallback V4.1 Flash). If scope or verification becomes difficult, use Luna `codex`; writing only in the `-d` project. |
+| Mechanical, narrow code: scripts, meta/seed text, translation scaffolds, single-module tests (**not** multi-file template/PHP, design or security code; see "Measured: overnight build chain") | DeepSeek v4.1 Flash: `divan dagit kod` | For speed/cost sensitivity or a second attempt: V4.1 Flash 1017 `divan dagit kod17` (fallback V4.1 Flash). If scope or verification becomes difficult, use Luna `codex`; writing only in the `-d` project. |
 | Low-cost read-only review, audit, second opinion | DeepSeek V4.1 Flash 1017: `divan dagit kod17-oku` | `divan dagit kod-oku` (V4.1 Flash) or Luna `codex-oku`; the calling agent verifies findings in the code. |
-| Coding/review with Qwen flagship, second opinion on DeepSeek | Qwen4 Max: `divan dagit q4` / `q4-oku` (or `-m q4`) | General release (6 Dec 2026, tool calls and thinking tested); falls back to Qwen3.8 Max (`divan dagit qmax` / `qmax-oku`). Not the default. |
-| Second Chinese-model opinion or comparison | GLM-5.3 / GLM-5.4 on Alibaba: `divan dagit kod -m glm53` (or `glm54`) | Added 6 Dec 2026; model alias, not a target. Never receives military content. |
-| Review, second opinion or analysis on Google quota (without spending Claude, GPT or Alibaba quota); when the user asks for Antigravity or Gemini | Gemini 4 Neon, **read-only**: `divan dagit neon-oku` | `carbon-oku`, `hidrojen-oku` (`hydra-oku`) through the same path; Argon is not in the model list. Writing Gemini targets are **closed by default** (rc=64): a headless writing run auto-approves every tool and executes commands; opt in with `DAGIT_GEMINI_YAZMA=1` and verify with `git diff` and tests. Fallback: Neon, then Luna. |
+| Coding/review with Qwen flagship, second opinion on DeepSeek | Qwen4 Max: `divan dagit q4` / `q4-oku` (or `-m q4`) | General release (6 Dec 2026, tool calls and thinking tested); falls back to Qwen3.8 Max (`divan dagit qmax` / `qmax-oku`). Not the default. Finishes work but is slow; its own passing tests are not an acceptance criterion. Qwen3.8 Max averaged 46 min per run in the ACB chain: not for long steps. |
+| Second Chinese-model opinion or comparison | GLM-5.3 / GLM-5.4 on Alibaba: `divan dagit kod -m glm53` (or `glm54`) | Added 6 Dec 2026; model alias, not a target. Never receives military content. GLM-5.4: small, read-only or reviewer jobs only until the stalls are explained (see "Cross-check" below). |
+| Review, second opinion or analysis on Google quota (without spending Claude, GPT or Alibaba quota); when the user asks for Antigravity or Gemini | Gemini 4 Neon, **read-only**: `divan dagit neon-oku` | `carbon-oku`, `hidrojen-oku` (`hydra-oku`) through the same path; Argon is not in the model list. Writing Gemini targets are **closed by default** (rc=64): a headless writing run auto-approves every tool and executes commands; opt in with `DAGIT_GEMINI_YAZMA=1` and verify with `git diff` and tests. Writing was approved by the user for the ACB lanes on 10 Dec 2026 (one job per lane, own worktree, 5-hour quota is the limit); it is a per-task decision, not a standing default. For review calls set `DAGIT_YEDEK=0` instead of falling back to Luna (a Luna fallback is not an independent second opinion). |
 | Difficult code / repository review | GPT-6 Luna: `codex` / `codex-oku` | If Xhigh is insufficient or a critical final review is needed, use Sol; `-oku` is read-only. |
 | Most difficult code / critical final review | GPT-6.1 Sol: `sol` / `sol-oku` | Hourly quota is limited; if unavailable, replan with Luna. |
-| Front end, React, multi-file interface edits | Claude Sonnet 5.5 API: `divan dagit sonnet` / `sonnet-oku` | If unsuitable, use Luna; `-oku` is read-only. |
+| Front end, React, multi-file interface edits; **multi-file PHP/Twig, design polish, security-relevant code (auth, session, CSRF, upload, admin bulk actions)** | Claude Sonnet 5.5 API: `divan dagit sonnet` / `sonnet-oku` | **First writer for these, not a rescue step.** If unsuitable, use Luna; `-oku` is read-only. DeepSeek must not be the first writer of security code. |
 | Explicitly requested specialist instructions, commentary, or report | DeepSeek v4 Pro: `divan dagit kod -m qwen-token-plan/deepseek-v4-pro-0813` | Not the general default; for read-only review, use a temporary copy. |
 | Visual-loop front-end/game code | GLM 5.3 Flash: `glm` | Secondary Ollama shortcut; tell the user. |
 | Tool- and MCP-heavy code | Kimi K2.7 Code: `kimi` | Secondary Ollama shortcut. |
@@ -81,8 +81,34 @@ A PHP/Twig catalog site (ACB) built by an unattended step chain: each step had a
 - **GLM-5.4 failures were infrastructure, not quality:** 4 of 6 runs were stopped by the watchdog with 0 tokens (no first output, rc=6); one hit the write guard (rc=3). Do not give it large steps until the cause is found.
 - **Gemini writing** (approved by the user on 10 Dec 2026): Carbon (panel guide, 658 lines) and Hydrogen (40+ tests, 8 min) passed review on turn 0, each in its own worktree. The 5-hour quota, not quality, is the limit; plan one Gemini job per lane.
 - **Security review on the merged tree.** Reviewing each lane before merge leaves the merged result unreviewed; add a read-only security review (Opus 4.8 per the user's rule) after the lanes merge and before release, plus a Sonnet fix step.
+- **Independent reading of this chain (Fable 5.2 review, 10 Dec 2026).** Direction is reliable, magnitude is not: samples are small (Sonnet 5, Luna 4, Gemini 2), step difficulty was not matched, and cheap models may have been given the hard steps first. Do not rank models from these counts alone; rerun with one paired A/B before changing a rule further.
+- **Closing rules:** the writer of a fix must not close its own finding. Critical/High findings close only with a test or reproduction; security findings go to the Opus read-only review. After the Sonnet fix step, Opus re-reviews the diff only. No release while any Critical is open. Open findings at the turn cap go to a debt ledger, not to "passed with warning".
 - **Practical traps:** a protected file named in a prompt (e.g. `composer.json`) makes every fix turn fail and get reverted — do protected edits yourself; production Twig cache (`storage/cache/twig`) survives deploys and serves old templates — clear it on deploy; static CSS/JS behind a CDN needs a content hash in the URL.
 - **Metrics to log next time:** turns per step, Sonnet tokens per fix turn, reviewer true/false-alarm ratio, findings Opus catches after Terra, first-try pass rate by model × step type, and one paired A/B (same step type, direct Sonnet vs. cheap draft + Sonnet).
+
+### Cross-check: own runs vs. public reports (10 Dec 2026)
+
+Public user and test reports were collected with quoteproof (4 topics, 43 independent sources, 106 of 130 claims verified in the source; Reddit, OpenRouter comments and GitHub search were not readable). Only findings that **match our own measurements** are kept here; single-source anecdotes (e.g. one HN user's "disaster" rollout, one 84% quiz score) are left out.
+
+| Model | Own measurement | Matching public report | Rule |
+|---|---|---|---|
+| Qwen3.8 Max | 46 min average per run (4 runs) | atomicagent.io: did not finish in any of 3 runs on the same task | Short, well-defined tool chains only; never a long step |
+| Qwen4 Max | 9 clean runs, 17 min; scored 96/99 on audit packages; the sweep's "fixed" claims needed a reviewer | atomicagent.io: passed 59/59 hidden tests, ~6× slower than Opus 5.5; elma.sh: writes tests that encode its own misunderstanding | Good for narrow audits and single-module fixes; "tests pass" is never the acceptance gate, an independent gate decides |
+| GLM-5.4 | 4 of 6 runs stopped by the watchdog with 0 tokens (rc=6) | DataCamp: 431 min vs. 109 for Gemini 4 Neon on the same bench, thinking always on, 180 s timeouts; opencode issues #54683 and #63985: empty tool calls hang a session 20+ min | Same symptom, but the cause is **unproven** (the issues are mostly about GLM-5.3 and OpenCode). Keep to small read-only/reviewer jobs; try a lower thinking effort before giving it a step |
+| DeepSeek 1017 | 14 clean exits, 0 steps passed on turn 0 | Worth The Prompt: skipped 1 of 3 files and still said it was finished | Mechanical, single-file, verifiable work only; always check the claim with `git diff` and tests |
+| Cheap model → pricier model split | Cheap drafts finished 2 of 33 runs' steps; Sonnet closed 24 | arXiv 2612.02273 (400 paired runs): delegation cut cost, no significant change in aggregate performance; read-only delegation usable at once for review/comprehension | Expensive plan/contract, cheap execution, independent gate; start delegation with read-only review jobs |
+
+Narrow tasks by model (what to hand over):
+
+| Model | Hand over | Do not hand over |
+|---|---|---|
+| Qwen4 Max | Independent audit (read-only), single-module fix, narrow vulnerability hunt, second opinion | Speed-critical work; using its own tests as proof |
+| Qwen3.8 Max | Short tool chain, narrow code change | Long steps; severity ratings taken at face value |
+| GLM-5.4 | Reviewer of another model's code, one hard bug with patience | Main agent, multi-step chains |
+| GLM-5.3 | Small clean repairs, quick read-only scans | Hard tasks (a public test saw no response on 3 of 3 runs) |
+| DeepSeek 1017 | Meta/seed text, translation scaffolds, summaries, simple commands, single-module tests | Multi-file work, security code, trusting "done" |
+
+Limits of this table: public sources are secondary (blogs, HN, issues); some Qwen4 Max reports are about the Preview build; per-model first-turn pass rates for the ACB chain were not separated. Re-measure with one paired A/B before tightening a rule further.
 
 ### Claude API models and key use
 

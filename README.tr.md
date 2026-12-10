@@ -58,7 +58,8 @@ Kurmadan önce denetle: `bash install.sh --check`. Güncelleme: `divan guncelle`
 ## 🧪 Kullanım
 
 ```bash
-divan dagit kod "slugify için pytest yaz"              # DeepSeek (ucuz kod)
+divan dagit kod "slugify için pytest yaz"              # DeepSeek (yalnız mekanik, tek modül işi)
+divan dagit sonnet -d ~/proje "çok dosyalı PHP/Twig değişikliği"  # Sonnet 5.5 (çok dosyalı, tasarım, güvenlik kodu)
 divan dagit codex -d ~/proje -e yuksek "hatayı bul"    # GPT Luna
 divan dagit sol-oku -m gpt-6.2-sol -d . "kritik inceleme"   # GPT Sol 6.2, salt okunur
 divan dagit opus-oku -d . "mimari karar belgesi yaz"   # Claude Opus 5.5, salt okunur
@@ -93,7 +94,7 @@ divan sinav --hizli       # ≈40 sn: çekirdek + güvenlik/katalog + kapı kiti
 divan sinav               # hepsi (≈4 dk); divan sinav --modul dagit | --liste
 # tek tek:
 python3 -I -m pytest -q tests                          # başlatıcı, işler, güncelleme, doktor, ağaç bekçisi, kapı (69)
-(cd modlar/dagit && python3 -I -m pytest -q tests)     # dagit: yönlendirme, katalog, hata sınıfı, terimler, güvenlik kapıları (665)
+(cd modlar/dagit && python3 -I -m pytest -q tests)     # dagit: yönlendirme, katalog, hata sınıfı, terimler, güvenlik kapıları (667)
 python3 -I modlar/dongu/kapilar/kapsam_test.py         # kapı kiti (40/40)
 divan dongu sinav --dongu                              # sahte projede döngü sınavı (74)
 divan koru oz-test                                     # zehirli örnekte prompt injection yakalanır

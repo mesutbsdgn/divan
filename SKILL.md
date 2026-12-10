@@ -6,7 +6,7 @@ description: >-
   `loop` (dongu) runs an unattended multi-agent development loop; `guard` (koru) scans skills and plugins for malware and
   prompt injection. Use when work should be handed to a cheaper or better-suited model, a second opinion is needed,
   the user says "delegate", "have Codex/Gemini/DeepSeek/Claude do it", "start the loop", or "scan this skill".
-version: "0.3.1"
+version: "0.3.2"
 metadata:
   author: mesutbsdgn
   tags: [routing, delegation, multi-agent, loop, security, divan, diwan]

@@ -68,7 +68,8 @@ Personal settings go in `~/.config/divan/ortam.env` (`KEY=VALUE`), e.g. `DAGIT_G
 ## 🧪 Usage
 
 ```bash
-diwan route kod "write pytest for slugify"                 # DeepSeek (cheap code)
+diwan route kod "write pytest for slugify"                 # DeepSeek (mechanical, single-module work only)
+diwan route sonnet -d ~/project "multi-file PHP/Twig change" # Sonnet 5.5 (multi-file, design, security-relevant code)
 diwan route codex -d ~/project -e yuksek "find the bug"    # GPT Luna
 diwan route sol-oku -m gpt-6.2-sol -d . "critical review"  # GPT Sol 6.2, read-only
 diwan route opus-oku -d . "write an architecture decision" # Claude Opus 5.5, read-only
@@ -103,7 +104,7 @@ diwan test --hizli       # ~40 s: core + security/catalog + gate kit + guard + d
 diwan test               # everything (~4 min); diwan test --modul dagit | --liste
 # one by one:
 python3 -I -m pytest -q tests                          # launcher, jobs, update, doctor, tree guard, gate (69)
-(cd modlar/dagit && python3 -I -m pytest -q tests)     # route: routing, catalog, error classes, terms, security gates (665)
+(cd modlar/dagit && python3 -I -m pytest -q tests)     # route: routing, catalog, error classes, terms, security gates (667)
 python3 -I modlar/dongu/kapilar/kapsam_test.py         # gate kit (40/40)
 diwan loop test --dongu                               # loop exam on a fake project (74)
 diwan guard oz-test                                    # poisoned sample must be caught

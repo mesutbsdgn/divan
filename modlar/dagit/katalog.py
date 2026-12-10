@@ -161,7 +161,7 @@ def hedefler_md():
 ## Decision rules
 - Climb to a higher tier only when the lower one is not enough: high-volume/cheap work (DeepSeek, Qwen, Haiku) is not changed by benchmark charts.
 - Haiku 5.5: short, high-volume work (summaries, classification, SQL, quick web scans, sub-agent discovery). Not for hard multi-step coding, architecture or subtle debugging.
-- Gemini 4: READ-ONLY by default (`*-oku`); writing targets need DAGIT_GEMINI_YAZMA=1. Quota comes from a Google account (separate from Claude/GPT/Alibaba). Carbon for workflow automation, Neon is the general default, Hydrogen for cheap volume; Argon is absent on some machines.
+- Gemini 4: READ-ONLY by default (`*-oku`); writing targets need DAGIT_GEMINI_YAZMA=1 (the user approved writing for the ACB lanes on 10 Dec 2026, one job per lane in its own worktree; a per-task decision, not a default). Quota comes from a Google account (separate from Claude/GPT/Alibaba). Carbon for workflow automation, Neon is the general default, Hydrogen for cheap volume; Argon is absent on some machines.
 - Delegated output is a claim: verify with `git diff` and tests.
 """
 
