@@ -62,6 +62,28 @@ Five work packages of an audit on a Swift/macOS codebase (security, provider con
 - **Parallel runs:** give each one its own git worktree and its own finding-ID range. Two parallel runs reused the same IDs in this audit.
 - **Editing `dagit.sh` during a run is safe since 6 Dec 2026.** Bash reads a script while executing it, so a mid-run edit used to make the run fail at the end and mislabel the job as "quota". The body is now inside `ana()` and the last line is `ana "$@"; exit $?`. Test: `test_is_surerken_betik_duzenlenince_kosu_bozulmaz`.
 
+### Measured: overnight build chain, cheap first draft vs. Sonnet (9–10 Dec 2026)
+
+A PHP/Twig catalog site (ACB) built by an unattended step chain: each step had a first writer, then a gate (php -l, composer, PHPUnit, PHPStan, secret scan), then a GPT-6.1 Terra review; on `DUZELT` up to 4 fix turns, escalating to Sonnet 5.5 (or Opus) after turn 2. 32 steps, ~16 hours, 230+ delegated runs.
+
+| First writer | Steps | Passed on turn 0 | Passed with ≤1 fix turn | Ended with open review findings (turn cap hit) |
+|---|---|---|---|---|
+| Cheap Alibaba (DeepSeek 1017, Qwen4 Max, Qwen3.8 Max, GLM) | 20 | 0 | 2 | 14 |
+| Sonnet 5.5 | 5 | 2 | 2 | 1 |
+| Luna (`codex`) | 4 | 0 | 0 | 3 |
+| Gemini Carbon / Hydrogen (docs, tests; isolated worktree) | 2 | 2 | 2 | 0 |
+
+- **Cheap first drafts did not finish steps.** 33 cheap runs (334 M input tokens) finished 2 steps themselves; Sonnet closed 24. Whether the draft reduced Sonnet's work is **unmeasured** (no paired runs). Steps differ in difficulty, so this is indicative, not causal.
+- **Routing rule from this run:** multi-file template/PHP work, design, and security-relevant code (auth, session, CSRF, upload, admin bulk actions) → **Sonnet first**. Cheap Alibaba first draft only for mechanical, narrow work (meta tags, seed text, translation scaffolds, single-module tests). DeepSeek is still under the behaviour audit: it must not be the first writer of security code.
+- **Turn cap hides debt.** 16 steps passed "with warning" at the 4-turn cap; their last reviews still held ~37 High/Critical rows. Run a debt-sweep step (verify each against current code: open / fixed / false alarm) before release; the false-alarm share is the reviewer's measured precision.
+- **Reviewer:** Terra averaged ~48 s per review (82 runs) and found real defects (stale shared cache of session-bound HTML; a migration that could overwrite panel-edited content). Its false-alarm rate is unmeasured until the debt sweep reports.
+- **Second opinion must not fall back to a weak model.** When Gemini's 5-hour quota ran out, `agy-oku` fell back to Luna 23 times. For review calls set `DAGIT_YEDEK=0` (skip the second opinion) instead.
+- **GLM-5.4 failures were infrastructure, not quality:** 4 of 6 runs were stopped by the watchdog with 0 tokens (no first output, rc=6); one hit the write guard (rc=3). Do not give it large steps until the cause is found.
+- **Gemini writing** (approved by the user on 10 Dec 2026): Carbon (panel guide, 658 lines) and Hydrogen (40+ tests, 8 min) passed review on turn 0, each in its own worktree. The 5-hour quota, not quality, is the limit; plan one Gemini job per lane.
+- **Security review on the merged tree.** Reviewing each lane before merge leaves the merged result unreviewed; add a read-only security review (Opus 4.8 per the user's rule) after the lanes merge and before release, plus a Sonnet fix step.
+- **Practical traps:** a protected file named in a prompt (e.g. `composer.json`) makes every fix turn fail and get reverted — do protected edits yourself; production Twig cache (`storage/cache/twig`) survives deploys and serves old templates — clear it on deploy; static CSS/JS behind a CDN needs a content hash in the URL.
+- **Metrics to log next time:** turns per step, Sonnet tokens per fix turn, reviewer true/false-alarm ratio, findings Opus catches after Terra, first-try pass rate by model × step type, and one paired A/B (same step type, direct Sonnet vs. cheap draft + Sonnet).
+
 ### Claude API models and key use
 
 Anthropic's current Claude API model IDs are Haiku 5.5 (`claude-haiku-5-5`), Sonnet 5.5 (`claude-sonnet-5-5`), Opus 5.5 (`claude-opus-5-5`), and Fable 5.2 (`claude-fable-5-2`, verified in `/v1/models` and the model documentation on 10 Nov 2026). Use these IDs unchanged; check the current list on the [Anthropic models page](https://platform.claude.com/docs/en/models/overview).
